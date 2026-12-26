@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Winamp for Mac — WinAmp-mac</title>
+  <meta name="description" content="A free, independent music player for Mac with the Winamp Modern skin. Play local files, YouTube and internet radio with a 10-band EQ and 38 themes.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="canonical" href="https://winamp-mac.vercel.app/">
+  <meta property="og:url" content="https://winamp-mac.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Winamp for Mac">
+  <meta property="og:description" content="The classic player, rebuilt for macOS. Play your music, YouTube and internet radio for free.">
+  <meta property="og:image" content="https://winamp-mac.vercel.app/assets/winamp-for-mac.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Winamp player with the equalizer, playlist and media library on Mac">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="assets/bolt.svg" alt="" width="38" height="38">
+      Winamp
+    </div>
+    <a class="github" href="https://github.com/peiris/winamp" target="_blank" rel="noopener" aria-label="Winamp on GitHub">
+      <img src="assets/github.svg" width="19" height="19" alt="">
+      <span>GitHub</span>
+    </a>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="hero-title">
+      <h1 id="hero-title">Winamp for Mac</h1>
+      <p>Play local music, YouTube, and internet radio.</p>
+      <a class="download" href="WinAmp-mac-1.0.zip" download id="download">
+        Download for free
+      </a>
+      <p class="requirements">macOS 14 or later · Apple silicon</p>
+    </section>
+
+    <section class="demo" aria-label="App screenshots">
+      <div class="showcase">
+        <button type="button" class="shot player" data-view="player" aria-label="Enlarge the player and equalizer">
+          <img width="1416" height="1120" fetchpriority="high" src="assets/screens/modern-player.webp" alt="Winamp player with its 10-band equalizer open">
+        </button>
+        <button type="button" class="shot list" data-view="list" aria-label="Enlarge the playlist">
+          <img width="1416" height="1062" src="assets/screens/modern-list.webp" alt="Playlist Editor with One More Time by Daft Punk selected">
+        </button>
+        <button type="button" class="shot library" data-view="library" aria-label="Enlarge YouTube search">
+          <img width="1416" height="932" src="assets/screens/modern-library.webp" alt="YouTube search results for Daft Punk in the Media Library">
+        </button>
+      </div>
+      <fieldset class="themes">
+        <legend class="sr-only">Preview a color theme</legend>
+        <label>
+          <input type="radio" name="theme" value="modern" checked>
+          <span class="sample" aria-hidden="true"></span>
+          Winamp Modern
+        </label>
+        <label>
+          <input type="radio" name="theme" value="nightvision">
+          <span class="sample" aria-hidden="true"></span>
+          NightVision
+        </label>
+        <label>
+          <input type="radio" name="theme" value="grapes">
+          <span class="sample" aria-hidden="true"></span>
+          Grapes
+        </label>
+        <label>
+          <input type="radio" name="theme" value="bubblegum">
+          <span class="sample" aria-hidden="true"></span>
+          BubbleGum
+        </label>
+        <label>
+          <input type="radio" name="theme" value="halloween">
+          <span class="sample" aria-hidden="true"></span>
+          Halloween
+        </label>
+        <label>
+          <input type="radio" name="theme" value="monodark">
+          <span class="sample" aria-hidden="true"></span>
+          MonoDark
+        </label>
+      </fieldset>
+    </section>
+  </main>
+
+  <footer>
+    <section id="install" aria-labelledby="install-title">
+      <h2 id="install-title">How to install</h2>
+      <p>Unzip <a href="WinAmp-mac-1.0.zip" download>WinAmp-mac 1.0</a> (2.5 MB). Drag the app into <strong>Applications</strong>, then open it from there.</p>
+      <p>Build 18 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, <a href="https://support.apple.com/en-us/102445">see Apple’s guide</a>.</p>
+    </section>
+    <section id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About &amp; credits</h2>
+      <p>An independent player with 38 themes and a 10-band EQ. Unaffiliated with Winamp or YouTube.</p>
+      <p>Presets from <a href="https://github.com/WACUP/Winamp-Modern-Skin">Winamp Modern++</a>. Bolt adapted from the <a href="https://commons.wikimedia.org/wiki/File:Winamp-logo.svg">Winamp logo</a> by Emrrans and Pduive23 (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). <a href="fonts/LICENSE.txt">Inter typeface</a>.</p>
+    </section>
+  </footer>
+
+  <dialog id="screens" aria-label="App screenshots">
+    <form method="dialog"><button aria-label="Close" class="close"></button></form>
+    <div class="views" role="group" aria-label="Screenshots">
+      <button type="button" aria-pressed="true" data-panel="player">Player</button>
+      <button type="button" aria-pressed="false" data-panel="list">Playlist</button>
+      <button type="button" aria-pressed="false" data-panel="library">YouTube</button>
+    </div>
+    <div class="screen-frame"></div>
+  </dialog>
+
+  <span class="sr-only" role="status"></span>
+</body>
+</html>
