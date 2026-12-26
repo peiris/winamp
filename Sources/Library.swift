@@ -207,6 +207,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             rows = tracks
         } else {
             let p = app.prefs
+            let chosen = selectedTracks.map(\.url)
             switch section {
             case "Bookmarks": rows = p.bookmarks
             case "Playlists": rows = p.queue.tracks
@@ -244,6 +245,16 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             }
             queueIndexes = section == "Playlists" ? indexes : []
             rows = indexes.map { rows[$0] }
+            if selectedTracks.map(\.url) != chosen {
+                var remaining = chosen.reduce(into: [URL: Int]()) { $0[$1, default: 0] += 1 }
+                selected = IndexSet(
+                    rows.indices.filter {
+                        guard let count = remaining[rows[$0].url], count > 0 else { return false }
+                        remaining[rows[$0].url] = count - 1
+                        return true
+                    })
+                anchor = selected.first ?? 0
+            }
         }
         offset = min(maxOffset, offset)
         selected = selected.intersection(IndexSet(integersIn: rows.indices))

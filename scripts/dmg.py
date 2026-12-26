@@ -1,0 +1,11 @@
+app = "dist/winamp-mac.app"
+files = [app]
+symlinks = {"Applications": "/Applications"}
+icon = app + "/Contents/Resources/AppIcon.icns"
+background = "Assets/Installer.tiff"
+format = "ULMO"
+default_view = "icon-view"
+window_rect = ((240, 240), (600, 408))
+icon_size = 128
+text_size = 13
+icon_locations = {"winamp-mac.app": (155, 180), "Applications": (445, 180)}

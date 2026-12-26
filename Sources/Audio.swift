@@ -7,19 +7,22 @@ final class Deck {
     let equalizer = AVAudioUnitEQ(numberOfBands: 10)
     let file: AVAudioFile
     let rate: Double
-    var offset: Double = 0
+    private var offset = 0.0
+    private var position = 0.0
+    private var observer: NSObjectProtocol?
     var serial = 0
     let samples = SampleWindow()
     lazy var kbps = Int(
         Double((try? file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) * 0.008 / duration)
     var duration: Double { Double(file.length) / rate }
     var elapsed: Double {
-        guard let stamp = node.lastRenderTime, let t = node.playerTime(forNodeTime: stamp) else {
-            return offset
+        if let stamp = node.lastRenderTime, let t = node.playerTime(forNodeTime: stamp) {
+            position = offset + Double(t.sampleTime) / t.sampleRate
         }
-        return offset + Double(t.sampleTime) / t.sampleRate
+        return position
     }
     var finished: (() -> Void)?
+    var interrupted: (() -> Void)?
     static let frequencies: [Float] = [70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 
     init(_ url: URL) throws {
@@ -42,6 +45,16 @@ final class Deck {
                 buffer.mutableAudioBufferList, frames: Int(buffer.frameLength), rate: buffer.format.sampleRate
             )
         }
+        // AVAudioEngine stops itself when the output device or its format changes.
+        observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            DispatchQueue.main.async { self?.interrupted?() }
+        }
+        try engine.start()
+    }
+    func restart() throws {
+        engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
         try engine.start()
     }
     func configure(_ prefs: Settings) {
@@ -57,6 +70,7 @@ final class Deck {
         samples.clear()
         let frame = max(0, min(file.length - 1, AVAudioFramePosition(position * rate)))
         offset = Double(frame) / rate
+        self.position = offset
         node.scheduleSegment(
             file, startingFrame: frame, frameCount: AVAudioFrameCount(clamping: file.length - frame), at: nil,
             completionCallbackType: .dataPlayedBack
@@ -70,5 +84,8 @@ final class Deck {
         node.stop()
         engine.stop()
     }
-    deinit { stop() }
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        stop()
+    }
 }

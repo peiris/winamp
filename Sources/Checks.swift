@@ -787,11 +787,22 @@ extension App {
                     precondition(self.prefs.queue.index == 1 && self.outgoing != nil)
                     self.stop()
                     print("Local crossfade passed")
-                    if CommandLine.arguments.contains("--online") {
-                        self.verifyNativeSearch()
-                    } else {
-                        print("App checks passed")
-                        exit(0)
+                    self.prefs.crossfade = false
+                    self.playAt(0)
+                    self.seek(1)
+                    let engine = self.deck!.engine
+                    engine.stop()
+                    NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                        precondition(engine.isRunning && self.status == .playing && self.elapsed > 1.2)
+                        self.stop()
+                        print("Output device change passed")
+                        if CommandLine.arguments.contains("--online") {
+                            self.verifyNativeSearch()
+                        } else {
+                            print("App checks passed")
+                            exit(0)
+                        }
                     }
                 }
             }

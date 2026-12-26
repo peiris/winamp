@@ -6,7 +6,7 @@
 <p align="center">Play local music, YouTube, and internet radio.</p>
 
 <p align="center">
-  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.zip"><img src="Docs/download.svg" width="208" height="50" alt="Download for free"></a><br>
+  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.dmg"><img src="Docs/download.svg" width="208" height="50" alt="Download for free"></a><br>
   macOS 14 or later, Apple silicon or Intel
 </p>
 
@@ -30,9 +30,9 @@
 
 ## How to install
 
-Unzip [winamp-mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.zip) (3.1 MB). Drag the app into **Applications**, then open it from there.
+Open [winamp-mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.dmg) (2.9 MB) and drag the app into **Applications**, then open it from there.
 
-Build 19 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
+Build 20 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
 
 ## About & credits
 

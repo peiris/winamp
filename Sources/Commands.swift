@@ -71,7 +71,8 @@ extension App: NSMenuDelegate {
             flash("Invalid URL")
             return
         }
-        prefs.bookmarks[i] = Track(link, title: title.stringValue)
+        let name = title.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        prefs.bookmarks[i] = Track(link, title: name.isEmpty ? nil : name)
         refresh()
     }
     func openFiles(append: Bool = false, folder: Bool = false, playlistOnly: Bool = false) {
@@ -345,7 +346,7 @@ extension App: NSMenuDelegate {
             prefs.globalKeys.toggle()
             registerKeys()
         case "ml":
-            prefs.showLibrary.toggle()
+            prefs.showLibrary = !lib.isVisible
             if prefs.showLibrary {
                 lib.keepOnScreen()
                 lib.makeKeyAndOrderFront(nil)
@@ -354,7 +355,7 @@ extension App: NSMenuDelegate {
                 lib.orderOut(nil)
             }
         case "pl":
-            prefs.showPlaylist.toggle()
+            prefs.showPlaylist = !list.isVisible
             if prefs.showPlaylist {
                 fitPlaylist()
                 list.makeKeyAndOrderFront(nil)
@@ -425,8 +426,9 @@ extension App: NSMenuDelegate {
             }
         case "jumpTime":
             if let text = prompt("Jump to Time", placeholder: "mm:ss") {
-                let seconds = text.split(separator: ":").reduce(0.0) { $0 * 60 + (Double($1) ?? 0) }
-                if seconds.isFinite { seek(seconds) }
+                let parts = text.split(separator: ":").map { Double($0) ?? .nan }
+                let seconds = parts.reduce(0) { $0 * 60 + $1 }
+                if !parts.isEmpty && seconds.isFinite { seek(seconds) } else { flash("Invalid time") }
             }
         case "jump":
             if let s = prompt("Jump to File", placeholder: "Title or track number") {
@@ -436,13 +438,13 @@ extension App: NSMenuDelegate {
                     $0.title.localizedCaseInsensitiveContains(s)
                 }) {
                     playAt(i)
+                } else {
+                    flash("No matching track")
                 }
             }
         case "info":
-            if let t =
-                ((owner as? LibraryView)?.selectedTracks.first
-                    ?? (NSApp.keyWindow === list ? playlist.selectedTracks.first : nil)) ?? current
-            {
+            let focused = owner as? LibraryView ?? NSApp.keyWindow?.contentView as? LibraryView
+            if let t = focused?.selectedTracks.first ?? current ?? table.selectedTracks.first {
                 PlayerDialog(
                     "File Info", text: t.title + "\n" + t.location + "\n" + (t.duration.map(clockText) ?? "")
                 ).run()

@@ -303,6 +303,34 @@
             press(playlist, "Rem")
             chooseItem("delete")
             precondition(prefs.queue.tracks.count == 1 && prefs.queue.tracks.first != first)
+            prefs.queue.tracks = (1...6).map { Track(URL(fileURLWithPath: "/missing-\($0).wav")) }
+            prefs.queue.tracks[1] = Track(Bundle.main.bundleURL, title: "Present")
+            prefs.queue.select(0)
+            refresh()
+            playlist.selected = [1, 3, 4]
+            action("crop")
+            precondition(playlist.selected == [0, 1, 2] && playlist.rows.count == 3)
+            playlist.selected = [0]
+            prefs.queue.tracks.insert(prefs.queue.tracks[2], at: 0)
+            refresh()
+            playlist.selected = [1]
+            removeMissing()
+            precondition(playlist.selectedTracks.map(\.title) == ["Present"])
+            let recent = (1...3).map { Track(URL(fileURLWithPath: "/recent-\($0).wav")) }
+            prefs.recent = recent
+            library.choose("Recently Played")
+            library.reveal(2)
+            prefs.recent = [recent[2], recent[0], recent[1]]
+            refresh()
+            precondition(library.selectedTracks == [recent[2]])
+            for (id, window) in [("ml", lib), ("pl", list)] {
+                let visible = window.isVisible
+                if !visible { action(id) }
+                window.orderOut(nil)
+                action(id)
+                precondition(window.isVisible && (id == "ml" ? prefs.showLibrary : prefs.showPlaylist))
+                if !visible { action(id) }
+            }
             print("Playlist menus, selection, independent duplicate removal and scrolling passed")
         }
 

@@ -30,6 +30,17 @@ import Foundation
         precondition(
             stream.count == 1 && stream.first?.duration == 185 && stream[0].title == "Station"
                 && stream[0].url.absoluteString == "https://example.org/radio")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let ansi = folder.appendingPathComponent("ansi.m3u")
+        try "#EXTM3U\r\n#EXTINF:10,Beyonc\u{e9}\r\nMusic\\Beyonc\u{e9}.mp3\r\n".data(using: .windowsCP1252)!
+            .write(to: ansi)
+        let imported = Playlist.read(ansi)
+        precondition(imported.map(\.title) == ["Beyonc\u{e9}"])
+        precondition(imported[0].url.path.hasSuffix("/Music/Beyonc\u{e9}.mp3"))
+        precondition(Playlist.read(folder.appendingPathComponent("cover.jpg")).isEmpty)
+        precondition(Playlist.read(folder.appendingPathComponent("song.MP3")).count == 1)
         var q = Queue()
         precondition(!q.advance(1))
         q.tracks = tracks

@@ -370,6 +370,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func removeQueue(_ indexes: IndexSet) {
         let old = prefs.queue.index
         if indexes.contains(old) { stop() }
+        let kept = IndexSet(prefs.queue.tracks.indices).subtracting(indexes)
+        playlist.selected = IndexSet(
+            kept.enumerated().filter { playlist.selected.contains($0.element) }.map(\.offset))
         for i in indexes.reversed() where prefs.queue.tracks.indices.contains(i) {
             prefs.queue.tracks.remove(at: i)
         }

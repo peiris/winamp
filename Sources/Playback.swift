@@ -103,9 +103,7 @@ extension App {
                 let ticket = generation
                 URLSession.shared.dataTask(with: track.url) { data, _, _ in
                     let items =
-                        data.flatMap { String(data: $0, encoding: .utf8) }.map {
-                            Playlist.parse($0, relativeTo: track.url)
-                        } ?? []
+                        data.map { Playlist.parse(Playlist.text($0), relativeTo: track.url) } ?? []
                     DispatchQueue.main.async {
                         guard self.generation == ticket else { return }
                         guard !items.isEmpty,
@@ -138,6 +136,13 @@ extension App {
             audio.configure(prefs)
             audio.node.volume = crossfade ? 0 : gain
             audio.finished = { [weak self] in self?.next(1, automatic: true) }
+            audio.interrupted = { [weak self, weak audio] in
+                guard let self, let audio, self.deck === audio, !audio.engine.isRunning else { return }
+                do {
+                    try audio.restart()
+                    self.seek(self.elapsed)
+                } catch { self.failed(error.localizedDescription) }
+            }
             audio.seek(0, playing: true)
             metadata(track.title)
             playing()

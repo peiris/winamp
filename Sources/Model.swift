@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 struct YouTube: Equatable {
     let video: String?
@@ -197,6 +198,12 @@ enum Playlist {
             if let link = Track.link(line) {
                 result.append(Track(link.url, title: title))
             } else if file.isFileURL {
+                if line.contains("\\"),
+                    !FileManager.default.fileExists(
+                        atPath: URL(fileURLWithPath: line, relativeTo: file.deletingLastPathComponent()).path)
+                {
+                    line = line.replacingOccurrences(of: "\\", with: "/")
+                }
                 let url =
                     line.hasPrefix("file://")
                     ? URL(string: line)
@@ -221,10 +228,17 @@ enum Playlist {
                 .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }.map { Track($0) }
         }
         if ["m3u", "m3u8", "pls"].contains(url.pathExtension.lowercased()) {
-            guard let string = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-            return parse(string, relativeTo: url)
+            guard let data = try? Data(contentsOf: url) else { return [] }
+            return parse(text(data), relativeTo: url)
         }
-        return [Track(url)]
+        let ext = url.pathExtension.lowercased()
+        let type = UTType(filenameExtension: ext)
+        return audio.contains(ext) || type?.conforms(to: .audiovisualContent) == true ? [Track(url)] : []
+    }
+    // Winamp saves .m3u and .pls files in the Windows ANSI code page.
+    static func text(_ data: Data) -> String {
+        String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
+            ?? String(decoding: data, as: UTF8.self)
     }
     static func write(_ tracks: [Track]) -> String {
         "#EXTM3U\n"

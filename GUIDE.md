@@ -113,16 +113,16 @@ To regenerate the zoomable previews, run `scripts/check.sh --previews` and then 
 
 [winamp-mac](https://winamp-mac.vercel.app/) is a static site in `site/`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
 
-To preview the page with a fresh build, run these commands from the repository root.
+To preview the page with a fresh build, install [pipx](https://pipx.pypa.io/) and run these commands from the repository root. `scripts/dmg.py` lays out the disk image window.
 
 ```sh
 SWIFT_FLAGS="-O -whole-module-optimization" scripts/build.sh
-ditto -c -k --sequesterRsrc --keepParent dist/winamp-mac.app dist/winamp-mac.zip
+pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp-mac dist/winamp-mac.dmg
 scripts/site.sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/website/winamp
 ```
 
-The staging script checks the signature, version, build number and architectures of the archived app. Build 19 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The ZIP and app stay out of Git.
+The staging script checks the signature, version, build number and architectures of the app in the disk image. Build 20 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The disk image and app stay out of Git.
 
 ### Adaptive app icon
 
