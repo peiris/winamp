@@ -1,0 +1,386 @@
+import AppKit
+
+typealias R = NSRect
+typealias P = NSPoint
+extension NSRect {
+    init(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
+        self.init(x: x, y: y, width: w, height: h)
+    }
+}
+
+extension NSColor {
+    convenience init(_ source: Int, theme: SkinTheme = .current) {
+        let rgb = theme.rgb(source)
+        self.init(
+            srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+            blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    }
+}
+func fill(_ rect: R, _ color: NSColor) {
+    color.setFill()
+    rect.fill()
+}
+func gradient(_ rect: R, _ first: Int, _ last: Int) {
+    NSGradient(starting: NSColor(first), ending: NSColor(last))?.draw(in: rect, angle: 90)
+}
+func outline(_ rect: R, _ color: NSColor) {
+    color.setStroke()
+    let path = NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5))
+    path.lineWidth = 1
+    path.stroke()
+}
+func label(
+    _ text: String, _ rect: R, _ size: CGFloat = 11, _ color: NSColor = .black, center: Bool = false,
+    bold: Bool = false, menuFont: NSFont? = nil
+) {
+    let style = NSMutableParagraphStyle()
+    style.lineBreakMode = .byTruncatingTail
+    style.alignment = center ? .center : .left
+    let font =
+        menuFont ?? NSFont(name: bold ? "Arial-BoldMT" : "ArialMT", size: size)
+        ?? NSFont.systemFont(ofSize: size)
+    let str = NSAttributedString(
+        string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+    let shift = max(0, floor((rect.height - str.size().height) / 2))
+    str.draw(in: R(rect.minX, rect.minY + shift, rect.width, rect.height - shift))
+}
+
+final class AmpWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+    init(_ title: String, _ size: NSSize) {
+        super.init(
+            contentRect: R(origin: .zero, size: size), styleMask: [.borderless, .miniaturizable],
+            backing: .buffered, defer: false)
+        self.title = title
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        acceptsMouseMovedEvents = true
+        isMovableByWindowBackground = false
+        isRestorable = false
+    }
+    var top: P { P(x: frame.minX, y: frame.maxY) }
+    var preferredSize: NSSize?
+    private(set) var zoomFactor: CGFloat = 1
+    private var canvas: NSSize?
+    var logicalSize: NSSize { canvas ?? frame.size }
+
+    // The skin, subviews, event conversion and accessibility frames share one coordinate system.
+    func resize(_ size: NSSize) {
+        canvas = size
+        preferredSize = size
+        zoomFactor = app.prefs.scale
+        let extent = NSSize(
+            width: (size.width * zoomFactor).rounded(), height: (size.height * zoomFactor).rounded())
+        setFrame(
+            R(x: frame.minX, y: frame.maxY - extent.height, width: extent.width, height: extent.height),
+            display: false)
+        applyZoom()
+    }
+    func resizeToFit(_ size: NSSize) {
+        guard let area = (screen ?? app.main.screen ?? NSScreen.main)?.visibleFrame else {
+            resize(size)
+            return
+        }
+        resize(
+            NSSize(
+                width: min(size.width, area.width / app.prefs.scale),
+                height: min(size.height, area.height / app.prefs.scale)))
+        preferredSize = size
+    }
+    func applyZoom() {
+        guard let view = contentView as? Surface else { return }
+        view.bounds = R(origin: .zero, size: logicalSize)
+        view.needsLayout = true
+        view.layoutSubtreeIfNeeded()
+        view.needsDisplay = true
+    }
+    func keepOnScreen() {
+        guard let area = (screen ?? app.main.screen ?? NSScreen.main)?.visibleFrame else { return }
+        let x = max(area.minX, min(frame.minX, area.maxX - frame.width))
+        let y = min(area.maxY, max(frame.maxY, area.minY + frame.height))
+        setFrameTopLeftPoint(P(x: x, y: y))
+    }
+}
+
+class Surface: NSView {
+    var hits: [(String, R)] = []
+    private var controls: [String: SkinControl] = [:]
+    override func accessibilityChildren() -> [Any]? {
+        var visible = [String: SkinControl]()
+        var children = super.accessibilityChildren() ?? []
+        for (id, rect) in hits
+        where !["drag", "resize", "divider", "sidebar", "scroll", "thumb", "hthumb", "hscroll"].contains(id)
+            && visible[id] == nil
+        {
+            let control = controls[id] ?? SkinControl(id, view: self)
+            control.bounds = rect
+            visible[id] = control
+            children.append(control)
+        }
+        controls = visible
+        return children
+    }
+    var pressed = "", hover = ""
+    var openHeading: String? { didSet { needsDisplay = true } }
+    var origin = P.zero
+    var initial = R.zero
+    var size: NSSize { bounds.size }
+    var w: CGFloat { bounds.width }
+    var h: CGFloat { bounds.height }
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override init(frame: R) {
+        super.init(frame: frame)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        registerForDraggedTypes([.fileURL, .URL, .string])
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.inVisibleRect, .mouseMoved, .mouseEnteredAndExited, .activeAlways],
+                owner: self, userInfo: nil))
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func draw(_ dirtyRect: R) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.clear(dirtyRect)
+        context.setShouldAntialias(true)
+        hits = []
+        rounded(bounds, 7.6).clipped { paint() }
+    }
+    func paint() {}
+    func hit(_ id: String, _ rect: R) { hits.append((id, rect)) }
+    func target(_ point: P) -> String { hits.last(where: { $0.1.contains(point) })?.0 ?? "" }
+    func point(_ event: NSEvent) -> P { convert(event.locationInWindow, from: nil) }
+    override func mouseExited(with event: NSEvent) {
+        hover = ""
+        needsDisplay = true
+    }
+    override func mouseMoved(with event: NSEvent) {
+        let id = target(point(event))
+        if id != hover {
+            hover = id
+            toolTip = app.hint(id)
+            needsDisplay = true
+        }
+    }
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        origin = NSEvent.mouseLocation
+        initial = window!.frame
+        let p = point(event)
+        pressed = target(p)
+        if pressed == "" && !app.easyMove {
+            pressed = "inactive"
+            return
+        }
+        if pressed == "drag" || pressed == "" {
+            if event.clickCount == 2 {
+                doubleTitle()
+                return
+            }
+            app.beginDrag(window!)
+        } else if pressed.hasPrefix("menu:") {
+            showHeading(pressed)
+        } else {
+            started(p, event)
+        }
+        needsDisplay = true
+    }
+    func started(_ p: P, _ event: NSEvent) { dragged(p, event) }
+    func dragged(_ p: P, _ event: NSEvent) {}
+    func doubleTitle() {}
+    override func mouseDragged(with event: NSEvent) {
+        let loc = NSEvent.mouseLocation
+        let dx = loc.x - origin.x
+        let dy = loc.y - origin.y
+        switch pressed {
+        case "drag", "": app.drag(window!, to: P(x: initial.minX + dx, y: initial.minY + dy))
+        case "resize":
+            let scale = (window as? AmpWindow)?.zoomFactor ?? 1
+            resizeWindow((initial.width + dx) / scale, (initial.height - dy) / scale)
+        default: dragged(point(event), event)
+        }
+        needsDisplay = true
+    }
+    func resizeWindow(_ width: CGFloat, _ height: CGFloat) {
+        (window as? AmpWindow)?.resize(NSSize(width: max(430, width), height: max(190, height)))
+    }
+    override func mouseUp(with event: NSEvent) {
+        let id = pressed
+        pressed = ""
+        needsDisplay = true
+        if !id.isEmpty && id == target(point(event)) { clicked(id, event) }
+    }
+    func clicked(_ id: String, _ event: NSEvent) {
+        if id == "system" {
+            app.popup.open("System", in: self, at: point(event))
+        } else {
+            app.action(id)
+        }
+    }
+    override func rightMouseDown(with event: NSEvent) {
+        app.popup.open("System", in: self, at: point(event))
+    }
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { .copy }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let board = sender.draggingPasteboard
+        let replace = self === app.player && !NSEvent.modifierFlags.contains(.shift)
+        if let urls = board.readObjects(forClasses: [NSURL.self]) as? [URL], !urls.isEmpty {
+            app.add(urls.flatMap(Playlist.read), replace: replace)
+            return true
+        }
+        if let s = board.string(forType: .string), let t = Track.link(s) {
+            app.add([t], replace: replace)
+            return true
+        }
+        return false
+    }
+    func button(_ id: String, _ text: String, _ r: R, enabled: Bool = true) {
+        let down = pressed == id
+        if text.isEmpty {
+            Hardware.key.draw(r, radius: 1.25, down: down, hot: hover == id)
+        } else {
+            Hardware.panelKey.draw(r, radius: min(8, r.height / 2), down: down, hot: hover == id)
+        }
+        let ink: NSColor = enabled ? .black : NSColor(0x585c66)
+        let directions = [
+            "up": P(x: 0, y: -1), "down": P(x: 0, y: 1), "left": P(x: -1, y: 0), "right": P(x: 1, y: 0),
+        ]
+        if let direction = directions[id] {
+            triangle(
+                P(x: r.midX, y: r.midY + (down ? 0.8 : 0)), width: 4.3, height: 6, direction: direction,
+                ink: ink)
+        } else if !text.isEmpty {
+            label(
+                text, r.offsetBy(dx: 0, dy: down ? 1 : 0), 10.5, ink, center: true,
+                menuFont: NSFont(name: "Tahoma", size: 10.5))
+        }
+        if enabled { hit(id, r) }
+    }
+    func titlebar(_ title: String, _ close: String, controls: Bool = false) {
+        let active = NSApp.isActive ? window?.isKeyWindow == true : self === app.player
+        NSBezierPath(rect: R(0, 0, w, 18)).clipped {
+            let bar = rounded(R(0.45, 0.45, w - 0.9, 30), 7.6)
+            bar.clipped {
+                rounded(R(0, 0, w, 18), 0).metal([0x737f99, 0x33446b, 0x23365c, 0x132448, 0x304366])
+            }
+            bar.edge(NSColor(0x090e1d), 0.95)
+            rounded(R(1.35, 1.35, w - 2.7, 30), 6.7).edge(NSColor(0x95a1bc).withAlphaComponent(0.64), 0.65)
+            line(0.5, 17.6, w - 0.5, 17.6, NSColor(0x0c1426), 0.8)
+        }
+        hit("drag", R(0, 0, w, 18))
+        let length = ceil(CGFloat(title.count) * 7.5) + 9
+        let x = round((w - length) / 2)
+        let right: CGFloat = controls ? 46 : close == "pl" ? 34 : 22
+        for r in [R(20, 5, x - 20, 9), R(x + length, 5, w - right - x - length, 9)] where r.width > 20 {
+            let slot = r.insetBy(dx: 2, dy: 1.65)
+            Hardware.trim.draw(slot, hot: active)
+        }
+        label(title, R(x + 0.35, 0.65, length, 18), 11, NSColor(0x060b19), center: true, bold: true)
+        label(
+            title, R(x, -0.3, length, 18), 11, active ? NSColor(0xe1e5ed) : NSColor(0x9da4b3), center: true,
+            bold: true)
+        windowKey("system", R(5.5, 3, 12, 12))
+        if controls {
+            windowKey("minimize", R(w - 41.8, 3, 12, 12))
+            windowKey("shade", R(w - 29.8, 3, 12, 12))
+        }
+        if close == "pl" { windowKey("shade", R(w - 29.8, 3, 12, 12)) }
+        windowKey(close, R(w - 17.8, 3, 12, 12))
+    }
+    func showHeading(_ id: String) {
+        guard let r = hits.first(where: { $0.0 == id })?.1 else { return }
+        app.popup.open(String(id.dropFirst(5)), in: self, at: P(x: r.minX, y: r.maxY), bar: true)
+    }
+    func menubar(_ names: [String]) {
+        fill(R(0, 18, w, 17), NSColor(0x191f2e))
+        gradient(R(0.9, 18, w - 1.8, 16.35), 0xdce0e8, 0xffffff)
+        var left: CGFloat = 1
+        for name in names {
+            let text = name.components(separatedBy: ".").last!
+            let width: CGFloat =
+                ["File": 31, "Play": 35, "View": 38, "Help": 37, "Options": 51, "Playlist": 48, "Sort": 34][
+                    text] ?? 42
+            let r = R(left, 18, width, 16)
+            let id = "menu:" + name
+            if openHeading == id || (openHeading == nil && hover == id) {
+                let down = openHeading == id
+                gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2)
+                outline(r, NSColor(0x748095))
+            }
+            SkinType.heading(text, in: r)
+            hit(id, r)
+            left += width
+        }
+    }
+}
+
+func drawScope(_ r: R) {
+    if app.prefs.visual == 2 { return }
+    let meter = app.spectrum
+    if app.prefs.visual == 1 {
+        let path = NSBezierPath()
+        for i in 0..<80 {
+            let sample = meter.wave[i]
+            let p = P(
+                x: r.minX + CGFloat(i) * r.width / 80,
+                y: r.midY + CGFloat(min(1, max(-1, sample))) * r.height / 2)
+            if i == 0 { path.move(to: p) } else { path.line(to: p) }
+        }
+        NSColor.white.setStroke()
+        path.stroke()
+    } else {
+        let gap: CGFloat = r.height > 40 ? 1.5 : 1
+        let bands = r.height == 25 ? 18 : Spectrum.bands
+        let step = (r.width + gap) / CGFloat(bands)
+        let pitch = max(2, floor(r.height / 36))
+        let rows = Int(r.height / pitch) - (pitch > 2 ? 1 : 0)
+        let body = CGMutablePath()
+        let markers = CGMutablePath()
+        for column in 0..<bands {
+            // The compact display has 18 columns. Include all 20 bands even here.
+            let bins = (column * Spectrum.bands / bands)..<((column + 1) * Spectrum.bands / bands)
+            let x = r.minX + CGFloat(column) * step
+            let width = max(1, step - gap)
+            let count = Int((CGFloat(rows) * CGFloat(meter.levels[bins].max() ?? 0)).rounded())
+            for j in 0..<count {
+                body.addRect(R(x, r.maxY - pitch + 1 - CGFloat(j) * pitch, width, pitch - 1))
+            }
+            let peak = CGFloat((CGFloat(rows) * CGFloat(meter.peaks[bins].max() ?? 0)).rounded())
+            if peak > 0 {
+                markers.addRect(R(x, r.maxY - pitch + 1 - peak * pitch, width, pitch - 1))
+            }
+        }
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.setFillColor(NSColor(0xd6e6ff).cgColor)
+        context.addPath(body)
+        context.fillPath()
+        context.setFillColor(NSColor.white.cgColor)
+        context.addPath(markers)
+        context.fillPath()
+    }
+}
+final class ScopeView: Surface {
+    override func rightMouseDown(with event: NSEvent) {
+        if target(point(event)) == "visual" {
+            app.popup.open("Visualization", in: self, at: point(event))
+        } else {
+            super.rightMouseDown(with: event)
+        }
+    }
+    override func paint() {
+        let enclosure = rounded(bounds.insetBy(dx: 0.45, dy: 0.45), 7.2)
+        enclosure.metal([0x0d1f49, 0x163268, 0x132958])
+        enclosure.edge(NSColor(0x0a1326), 0.9)
+        Hardware.glass.draw(bounds, radius: 7.6)
+        titlebar("VISUALIZATION", "video")
+        drawScope(R(12, 26, w - 24, h - 40))
+        hit("visual", R(0, 18, w, h - 18))
+        grip(R(w - 17, h - 17, 17, 17))
+        hit("resize", R(w - 17, h - 17, 17, 17))
+    }
+}

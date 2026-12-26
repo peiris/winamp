@@ -1,0 +1,240 @@
+import Foundation
+
+struct YouTube: Equatable {
+    let video: String?
+    let list: String?
+    let start: Int
+    static func owns(_ url: URL) -> Bool {
+        guard let host = url.host?.lowercased() else { return false }
+        return ["youtube.com", "youtu.be", "youtube-nocookie.com"].contains {
+            host == $0 || host.hasSuffix("." + $0)
+        }
+    }
+    init?(_ url: URL) {
+        guard Self.owns(url), ["https", "http"].contains(url.scheme?.lowercased()) else { return nil }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func field(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        let path = url.pathComponents.dropFirst()
+        var id = field("v")
+        if url.host?.hasSuffix("youtu.be") == true {
+            id = path.first
+        } else if ["live", "embed", "shorts", "v"].contains(path.first) {
+            id = path.dropFirst().first
+        }
+        func valid(_ s: String?, _ pattern: String) -> String? {
+            guard let s, s.range(of: pattern, options: .regularExpression) != nil else { return nil }
+            return s
+        }
+        video = valid(id, "^[a-zA-Z0-9_-]{11}$")
+        list = valid(field("list"), "^[a-zA-Z0-9_-]{2,128}$")
+        guard video != nil || list != nil else { return nil }
+        let time = field("t") ?? field("start") ?? ""
+        var seconds = 0
+        for match in time.matches(of: /([0-9]{1,7})([hms]?)/) {
+            seconds += (Int(match.1) ?? 0) * (match.2 == "h" ? 3600 : match.2 == "m" ? 60 : 1)
+        }
+        start = min(seconds, 86400)
+    }
+}
+
+struct Track: Codable, Equatable {
+    var url: URL
+    var title: String
+    var duration: Double?
+    var youtube: YouTube? { YouTube(url) }
+    var location: String { url.isFileURL ? url.path : url.absoluteString }
+    init(_ url: URL, title: String? = nil) {
+        self.url = url
+        let yt = YouTube(url)
+        self.title =
+            title
+            ?? (yt.map { "YouTube • " + ($0.video ?? $0.list ?? "") }
+                ?? (url.isFileURL
+                    ? url.deletingPathExtension().lastPathComponent : url.host ?? url.absoluteString))
+    }
+    static func link(_ value: String) -> Track? {
+        var text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        for domain in [
+            "youtube.com/", "youtu.be/", "music.youtube.com/", "www.youtube.com/", "m.youtube.com/",
+        ] where text.lowercased().hasPrefix(domain) { text = "https://" + text }
+        guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()),
+            url.host != nil,
+            !YouTube.owns(url) || YouTube(url) != nil
+        else { return nil }
+        return Track(url)
+    }
+}
+
+struct Queue: Codable {
+    var tracks: [Track] = []
+    var index = 0
+    var shuffle = false
+    var loop = 0
+    var bag: [Int] = []
+    var history: [Int] = []
+    var current: Track? { tracks.indices.contains(index) ? tracks[index] : nil }
+    mutating func resetShuffle() {
+        bag = tracks.indices.filter { $0 != index }.shuffled()
+        history = []
+    }
+    mutating func select(_ i: Int) {
+        index = tracks.indices.contains(i) ? i : 0
+        resetShuffle()
+    }
+    mutating func advance(_ delta: Int, automatic: Bool = false) -> Bool {
+        guard !tracks.isEmpty else { return false }
+        if automatic && loop == 2 { return true }
+        if shuffle {
+            if delta < 0 {
+                guard let last = history.popLast() else { return true }
+                bag.append(index)
+                index = last
+            } else {
+                if bag.isEmpty {
+                    if automatic && loop == 0 { return false }
+                    resetShuffle()
+                }
+                history.append(index)
+                index = bag.popLast() ?? index
+            }
+        } else {
+            if automatic && index == tracks.count - 1 && loop == 0 { return false }
+            index = (index + delta + tracks.count) % tracks.count
+        }
+        return true
+    }
+}
+
+struct Settings: Codable {
+    var queue = Queue()
+    var bookmarks: [Track] = []
+    var library: [Track] = []
+    var recent: [Track] = []
+    var counts: [String: Int] = [:]
+    var volume = 55
+    var muted = false
+    var remaining = false
+    var onTop = false
+    var showLibrary = true
+    var showPlaylist = false
+    var showEQ = false
+    // Keep saved window sizes in points. 100% now draws the original skin at 5:4.
+    static let defaultScale = 1.25
+    static let scalePercentages = [100, 125, 150, 200]
+    static let scales = scalePercentages.map { defaultScale * Double($0) / 100 }
+    var scale: Double = Self.defaultScale
+    private var scaleDefaultsVersion: Int? = 3
+
+    mutating func migratePlayerScale() {
+        guard (scaleDefaultsVersion ?? 0) < 3 else { return }
+        scale = Self.scales.min { abs($0 - scale) < abs($1 - scale) } ?? Self.defaultScale
+        scaleDefaultsVersion = 3
+    }
+
+    var theme = 0
+    var eq = false
+    var autoEQ = false
+    var gains = Array(repeating: 0.0, count: 11)
+    var presets: [String: [Double]] = [:]
+    var byTrack: [String: [Double]] = [:]
+    var balance: Double = 0
+    var crossfade = false
+    var fadeSeconds = 3
+    var visual = 0
+    var scrollTitle = true
+    var globalKeys = true
+    var windowScale: Double?
+    var frames: [String: String] = [:]
+}
+
+enum Playlist {
+    static let audio = ["mp3", "wav", "m4a", "mp4", "aac", "flac", "aif", "aiff", "caf", "alac"]
+    static func parse(_ content: String, relativeTo file: URL) -> [Track] {
+        var title: String?
+        var length: Double?
+        var result: [Track] = []
+        let lines = content.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+        if lines.contains(where: { $0.hasPrefix("#EXT-X-") }) { return [Track(file)] }
+        var names = [String: String]()
+        var lengths = [String: Double]()
+        for row in lines where row.lowercased().hasPrefix("length") {
+            let pair = row.dropFirst(6).split(separator: "=", maxSplits: 1)
+            if pair.count == 2 { lengths[String(pair[0])] = Double(pair[1]) }
+        }
+        for row in lines where row.lowercased().hasPrefix("title") {
+            let pair = row.dropFirst(5).split(separator: "=", maxSplits: 1)
+            if pair.count == 2 { names[String(pair[0])] = String(pair[1]) }
+        }
+        for var line in lines where !line.isEmpty {
+            if line.hasPrefix("#EXTINF:") {
+                let fields = line.dropFirst(8).split(
+                    separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
+                length = fields.first.flatMap { Double($0) }
+                title = fields.dropFirst().first.map(String.init)
+                continue
+            }
+            if line.hasPrefix("#") { continue }
+            if file.pathExtension.lowercased() == "pls" {
+                let pair = line.split(separator: "=", maxSplits: 1)
+                guard pair.count == 2, pair[0].lowercased().hasPrefix("file") else { continue }
+                title = names[String(pair[0].dropFirst(4))]
+                length = lengths[String(pair[0].dropFirst(4))]
+                line = String(pair[1])
+            }
+            let start = result.count
+            defer {
+                if result.count > start, let length, length.isFinite && length > 0 {
+                    result[start].duration = length
+                }
+                title = nil
+                length = nil
+            }
+            if let link = Track.link(line) {
+                result.append(Track(link.url, title: title))
+            } else if file.isFileURL {
+                let url =
+                    line.hasPrefix("file://")
+                    ? URL(string: line)
+                    : URL(fileURLWithPath: line, relativeTo: file.deletingLastPathComponent()).absoluteURL
+                if let url, url.isFileURL { result.append(Track(url, title: title)) }
+            } else if let relative = URL(string: line, relativeTo: file)?.absoluteURL,
+                let link = Track.link(relative.absoluteString)
+            {
+                result.append(Track(link.url, title: title))
+            }
+        }
+        return result
+    }
+    static func read(_ url: URL) -> [Track] {
+        if !url.isFileURL { return Track.link(url.absoluteString).map { [$0] } ?? [] }
+        if url.hasDirectoryPath,
+            let items = FileManager.default.enumerator(
+                at: url, includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        {
+            return items.compactMap { $0 as? URL }.filter { audio.contains($0.pathExtension.lowercased()) }
+                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }.map { Track($0) }
+        }
+        if ["m3u", "m3u8", "pls"].contains(url.pathExtension.lowercased()) {
+            guard let string = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+            return parse(string, relativeTo: url)
+        }
+        return [Track(url)]
+    }
+    static func write(_ tracks: [Track]) -> String {
+        "#EXTM3U\n"
+            + tracks.map {
+                "#EXTINF:\(Int($0.duration ?? -1)),\($0.title.replacingOccurrences(of:"\n",with:" "))\n\($0.url.absoluteString)\n"
+            }.joined()
+    }
+}
+func clockText(_ seconds: Double) -> String {
+    let t = seconds.isFinite ? Int(max(0, min(seconds, 1e8))) : 0
+    return String(format: "%02d:%02d", t / 60, t % 60)
+}
+
+func trackTime(_ seconds: Double) -> String {
+    let time = seconds.isFinite ? Int(min(1e8, max(0, seconds))) : 0
+    if time >= 3600 { return String(format: "%d:%02d:%02d", time / 3600, time / 60 % 60, time % 60) }
+    return String(format: "%d:%02d", time / 60, time % 60)
+}

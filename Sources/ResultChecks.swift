@@ -1,0 +1,116 @@
+#if CHECKS
+    import AppKit
+    import Carbon
+    import MediaPlayer
+
+    extension App {
+        // Use distinct local copies of the generated audio fixture for deterministic
+        // transport checks. The online checks also run the real YouTube resolver.
+        func checkResultTransport(_ url: URL) {
+            mediaKeys.connect()
+            let system = MPRemoteCommandCenter.shared()
+            precondition(system.previousTrackCommand.isEnabled && system.nextTrackCommand.isEnabled)
+            precondition(system.togglePlayPauseCommand.isEnabled && system.playCommand.isEnabled)
+            precondition(system.pauseCommand.isEnabled && system.stopCommand.isEnabled)
+            mediaKeys.disconnect()
+            precondition(mediaKeys.handle(.toggle) == .noActionableNowPlayingItem)
+            let saved = prefs
+            let section = library.section
+            defer {
+                stop()
+                prefs = saved
+                library.choose(section)
+                refresh()
+            }
+            let sound = try! Data(contentsOf: url)
+            let tracks = ["Match C", "Match A", "Omit", "Match B"].enumerated().map { i, title in
+                let path = url.deletingLastPathComponent().appendingPathComponent("result-\(i).wav")
+                try! sound.write(to: path)
+                return Track(path, title: title)
+            }
+            library.choose("YouTube")
+            lib.makeFirstResponder(library)
+            library.showResults(tracks)
+            precondition(prefs.queue.tracks.isEmpty)
+            library.filter = "Match"
+            library.sortColumn = "title"
+            library.ascending = true
+            library.rebuild()
+            let order = [tracks[1], tracks[3], tracks[0]].map(\.url)
+            precondition(library.rows.map(\.url) == order)
+            click(library, library.left + 10, library.top + 20, "row1", count: 2)
+            precondition(prefs.queue.tracks.map(\.url) == order && current?.url == order[1])
+            click(player, 140, 141, "next")
+            precondition(current?.url == order[2] && library.selected.first == 2)
+            click(player, 19, 141, "previous")
+            precondition(current?.url == order[1] && playlist.selected.first == 1)
+            mediaKeys.handle(.pause)
+            mediaKeys.handle(.pause)
+            precondition(status == .paused)
+            mediaKeys.handle(.seek(2))
+            precondition(elapsed == 2 && status == .paused)
+            mediaKeys.handle(.scan(-5))
+            mediaKeys.handle(.endScan)
+            precondition(elapsed == 0)
+            mediaKeys.handle(.play)
+            let ticket = generation
+            mediaKeys.handle(.play)
+            precondition(status == .playing && generation == ticket)
+            action("shuffle")
+            mediaKeys.handle(.next)
+            precondition(current?.url != order[1])
+            mediaKeys.handle(.previous)
+            precondition(current?.url == order[1])
+            action("shuffle")
+            prefs.queue.loop = 2
+            next(1, automatic: true)
+            precondition(current?.url == order[1])
+            prefs.queue.loop = 0
+            next(1, automatic: true)
+            precondition(current?.url == order[2] && library.selected.first == 2)
+            next(1, automatic: true)
+            precondition(status == .stopped)
+            library.reveal(0)
+            click(player, 51, 141, "play")
+            precondition(current?.url == order[0])
+            // Send function-key events through the app monitor with the text field active.
+            lib.makeKeyAndOrderFront(nil)
+            lib.makeFirstResponder(library.search)
+            func press(_ code: Int, repeated: Bool = false) {
+                NSApp.sendEvent(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: .function,
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: lib.windowNumber,
+                        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: repeated,
+                        keyCode: UInt16(code))!)
+            }
+            press(kVK_F9)
+            press(kVK_F9, repeated: true)
+            precondition(current?.url == order[1])
+            press(kVK_F7)
+            precondition(current?.url == order[0])
+            press(kVK_F8)
+            precondition(status == .paused)
+            press(kVK_F8)
+            precondition(status == .playing)
+            mediaKeys.handle(.stop)
+            let level = prefs.volume
+            press(kVK_F11)
+            precondition(prefs.volume == level - 5)
+            press(kVK_F12)
+            precondition(prefs.volume == level)
+            press(kVK_F10)
+            precondition(prefs.muted && library.search.currentEditor() != nil)
+            lib.makeFirstResponder(library)
+            library.selected = IndexSet([0, 2])
+            library.perform("playSelection")
+            precondition(prefs.queue.tracks.map(\.url) == [order[0], order[2]])
+            library.reveal(1)
+            library.activateMusic(enqueue: true)
+            precondition(prefs.queue.tracks.map(\.url) == [order[0], order[2], order[1]])
+            library.showResults(Array(tracks.reversed()))
+            precondition(current?.url == order[0] && status == .playing)
+            print("Search order, selection, transport, shuffle, repeat, media commands and F7–F12 passed")
+        }
+    }
+#endif

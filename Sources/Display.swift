@@ -1,0 +1,154 @@
+import AppKit
+
+// Unlit cells visible through the glass of the player and library displays.
+func lcdGrid(_ r: R, inset: CGFloat) {
+    let grid = NSBezierPath()
+    for y in stride(from: r.minY + inset, to: r.maxY - inset + 0.6, by: 2.0) {
+        grid.move(to: P(x: r.minX + inset, y: y))
+        grid.line(to: P(x: r.maxX - inset, y: y))
+    }
+    grid.setLineDash([0.08, 1.92], count: 2, phase: 0)
+    grid.edge(NSColor(0x060b24).withAlphaComponent(0.32), 1.02)
+}
+
+extension PlayerView {
+    func paintDisplay() {
+        let r = R(6, 39, w - 51, 64)
+        let screen = rounded(r.insetBy(dx: 2.2, dy: 2.2), 9.8)
+        screen.clipped {
+            screen.metal([0x314e84, 0x31508a, 0x1a3872, 0x274584, 0x071b49])
+        }
+        Hardware.bezel.draw(r, radius: 12)
+        screen.clipped {
+            fill(R(r.minX, 81, r.width, 21), NSColor(0x000c2a).withAlphaComponent(0.40))
+            lcdGrid(r, inset: 4.6)
+            line(11, 80.7, r.maxX - 4, 80.7, NSColor(0x395991), 0.6)
+            drawClock()
+            paintFormat()
+            let vis = R(w - 137, 51, 71, 25)
+            for step in 0...5 {
+                let y = vis.minY + CGFloat(step) * 5
+                line(vis.minX - 3, y, vis.maxX + 3, y, NSColor(0x99b7ec).withAlphaComponent(0.15), 0.55)
+                for x in [vis.minX - 3, vis.maxX + 2] { line(x, y, x + 1, y, NSColor(0x90afe3), 0.8) }
+            }
+            drawScope(vis)
+            hit("visual", vis.insetBy(dx: -3, dy: -3))
+            ticker(R(15, 81, w - 65, 17))
+            hit("info", R(10, 80, w - 55, 21))
+        }
+    }
+
+    private func drawClock() {
+        let remaining = app.prefs.remaining && app.duration > 0
+        let time = remaining ? max(0, app.duration - app.elapsed) : app.elapsed
+        let digits = clockText(time).suffix(time < 600 ? 4 : 6)
+        let dim =
+            app.status == .paused && Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1) > 0.6
+        let ink = NSColor(0xeaf4ff).withAlphaComponent(dim ? 0.28 : 1)
+        let status = P(x: 28, y: 62.5)
+        switch app.status {
+        case .playing: triangle(status, width: 6, height: 5.5, direction: P(x: 1, y: 0), ink: .white)
+        case .paused: for x in [25.0, 28.0] { fill(R(x, 61, 1.8, 7), .white) }
+        case .loading: for x in [24.0, 27.0, 30.0] { rounded(R(x, 64, 1.8, 1.8), 1).paint(.white) }
+        case .stopped: rounded(R(25, 61.5, 5, 5), 0.55).paint(.white)
+        }
+        if remaining { line(17, 64, 21, 64, ink, 1.35) }
+        var x: CGFloat = digits.count > 5 ? 33 : digits.count == 4 ? 36 : 34
+        for ch in digits {
+            if let n = ch.wholeNumberValue {
+                digit(n, x: x, ink: ink)
+                x += digits.count > 5 ? 11.8 : 13
+            } else {
+                for y in [60.0, 67.5] { rounded(R(x + 0.4, y, 2.2, 2.2), 1.1).paint(ink) }
+                x += 5
+            }
+        }
+        hit("time", R(26, 52, 70, 26))
+    }
+
+    private func digit(_ n: Int, x: CGFloat, ink: NSColor) {
+        let bits = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f][n]
+        let dark = NSColor(0x91b6fa).withAlphaComponent(0.11)
+        for (i, a, b, c, d) in [
+            (0, 1.2, 0.0, 9.0, 0.0), (1, 9.4, 0.6, 9.4, 7.7), (2, 9.4, 8.8, 9.4, 15.9),
+            (3, 1.2, 16.5, 9.0, 16.5), (4, 0.8, 8.8, 0.8, 15.9), (5, 0.8, 0.6, 0.8, 7.7),
+            (6, 1.2, 8.25, 9.0, 8.25),
+        ] {
+            let horizontal = b == d
+            let length = horizontal ? c - a : d - b
+            func point(_ u: CGFloat, _ v: CGFloat) -> P {
+                P(x: x + a + (horizontal ? u : v), y: 55 + b + (horizontal ? v : u))
+            }
+            let path = polygon([
+                point(0, 0), point(0.93, -0.93), point(length - 0.93, -0.93), point(length, 0),
+                point(length - 0.93, 0.93), point(0.93, 0.93),
+            ])
+            path.paint(bits & (1 << i) != 0 ? ink : dark)
+        }
+    }
+
+    private func paintFormat() {
+        let d = app.deck
+        let sourceAudio = app.usingHLS ? nil : app.source
+        let rate =
+            d.map { String(Int($0.rate / 1000)) } ?? sourceAudio?.sampleRate.map { String($0 / 1000) } ?? "–"
+        let kb = d.map { String($0.kbps) } ?? sourceAudio?.kbps.map(String.init) ?? "–"
+        for (name, value, left) in [("KBPS", kb, 102), ("KHZ", rate, 152)] {
+            let x = CGFloat(left)
+            SkinType.micro(name, in: R(x, 54, 16, 7), ink: .white)
+            let tag = R(x + 21, 54, name == "KHZ" ? 15 : 19, 7)
+            rounded(tag, 0.9).paint(NSColor(0xe7f0ff))
+            SkinType.micro(value, in: tag, ink: NSColor(0x102653))
+        }
+        let source: String
+        if let deck = d {
+            source = deck.file.processingFormat.channelCount == 1 ? "MONO" : "STEREO"
+        } else {
+            source =
+                app.current?.youtube != nil
+                ? "YOUTUBE" : app.current?.url.isFileURL == false ? "STREAM" : "STEREO"
+        }
+        let badge = R(101, 64, 42, 9)
+        let blue = NSColor(0x102653)
+        rounded(badge, 1.3).paint(NSColor(0xe1ebff))
+        let stereo = source == "STEREO"
+        if stereo || source == "MONO" {
+            for x in stereo ? [104.4, 107.9] : [107.9] {
+                NSBezierPath(ovalIn: R(x, 66.55, 3.9, 3.9)).edge(blue, 0.8)
+            }
+        }
+        SkinType.micro(source, in: stereo || source == "MONO" ? R(113, 64, 29, 9) : badge, ink: blue)
+        let muted = NSColor(0x91b6fa).withAlphaComponent(0.18)
+        SkinType.micro("EQ", in: R(192, 54, 11, 7), ink: app.prefs.eq ? .white : muted)
+        let loop = app.prefs.queue.loop
+        repeatGlyph(P(x: 184, y: 70.5), loop > 0 ? .white : muted, single: loop == 2)
+        shuffleGlyph(P(x: 199, y: 70.5), app.prefs.queue.shuffle ? .white : muted)
+        hit("eq", R(192, 52, 15, 11))
+        hit("repeat", R(177, 63, 15, 12))
+        hit("shuffle", R(192, 63, 15, 12))
+    }
+
+    func ticker(_ r: R) {
+        var title = app.current?.title ?? "WINAMP"
+        if let duration = app.current?.duration, duration > 0 {
+            let suffix = " (" + trackTime(duration) + ")"
+            if !title.hasSuffix(suffix) { title += suffix }
+        }
+        if app.status == .loading { title = "Connecting • " + title }
+        if app.messageUntil > Date() { title = app.message }
+        if title != tickerLine.title || shaded != tickerLine.shaded {
+            titleStart = Date()
+            tickerLine = TickerLine(title, shaded: shaded)
+        }
+        tickerOverflows = tickerLine.width > r.width
+        let scroll = tickerOverflows && app.prefs.scrollTitle
+        let span = tickerLine.width + (shaded ? 24 : 36)
+        let shift = scroll ? max(0, -titleStart.timeIntervalSinceNow - 1.1) * 30 : 0
+        let x =
+            r.minX + max(0, (r.width - tickerLine.width) / 2) - shift.truncatingRemainder(dividingBy: span)
+        NSBezierPath(rect: r).clipped {
+            tickerLine.draw(x: x, midY: r.midY)
+            if scroll && x + span < r.maxX { tickerLine.draw(x: x + span, midY: r.midY) }
+        }
+    }
+}

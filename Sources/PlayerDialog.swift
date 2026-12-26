@@ -1,0 +1,125 @@
+import AppKit
+
+final class PlayerField: NSTextField {
+    override init(frame: R) {
+        super.init(frame: frame)
+        font = NSFont(name: "ArialMT", size: 11)
+        isBezeled = false
+        isBordered = false
+        focusRingType = .none
+        drawsBackground = false
+        textColor = .white
+        // Single-line mode uses the standard bezel's baseline even on borderless
+        // cells. Let the field scroll horizontally with the font's own metrics.
+        cell?.wraps = false
+        maximumNumberOfLines = 1
+        cell?.isScrollable = true
+        appearance = NSAppearance(named: .darkAqua)
+    }
+    override func textDidBeginEditing(_ notification: Notification) {
+        super.textDidBeginEditing(notification)
+        styleEditor()
+    }
+    func styleEditor() {
+        guard let editor = currentEditor() as? NSTextView else { return }
+        editor.insertionPointColor = .white
+        editor.selectedTextAttributes = [
+            .foregroundColor: NSColor.white, .backgroundColor: NSColor(0x507bc0),
+        ]
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+final class PlayerDialog: DialogSurface {
+    let fields: [PlayerField]
+    private let labels: [String]
+    private let body = NSScrollView()
+    private let message: NSTextField
+    private let panel: R
+    private let hasScroll: Bool
+    override var initialFocus: NSView { fields.first ?? self }
+
+    init(
+        _ caption: String, text: String = "", inputs: [(String, String)] = [], primary: String = "OK",
+        secondary: String? = nil
+    ) {
+        message = NSTextField(wrappingLabelWithString: text)
+        message.font = NSFont(name: "ArialMT", size: 12)
+        message.textColor = .white
+        message.isSelectable = true
+        message.lineBreakMode = .byCharWrapping
+        message.maximumNumberOfLines = 0
+        let fieldHeight = CGFloat(inputs.count * 26)
+        let available = (app.main.screen ?? NSScreen.main)?.visibleFrame.height ?? 740
+        let limit = floor(min(300, max(70, floor(available / app.prefs.scale) - fieldHeight - 86)) / 14) * 14
+        message.preferredMaxLayoutWidth = 390
+        hasScroll = ceil(message.fittingSize.height) > limit
+        if hasScroll { message.preferredMaxLayoutWidth -= LibraryScrollBar.width }
+        let full = ceil(message.fittingSize.height)
+        let height = text.isEmpty ? 0 : min(limit, full) + 12
+        panel = R(8, 24, 404 - (hasScroll ? LibraryScrollBar.width : 0), height)
+        message.frame = R(0, 0, panel.width - 14, full)
+        labels = inputs.map { $0.0 }
+        fields = inputs.enumerated().map { i, pair in
+            let x: CGFloat = inputs.count > 1 ? 60 : 14
+            let field = PlayerField(frame: R(x, 29 + height + CGFloat(i * 26), 406 - x, 13))
+            field.placeholderAttributedString = NSAttributedString(
+                string: pair.0, attributes: [.foregroundColor: NSColor(0xc0d5fb)])
+            field.setAccessibilityLabel(pair.0)
+            field.stringValue = pair.1
+            return field
+        }
+        super.init(
+            caption, size: NSSize(width: 420, height: 60 + height + fieldHeight), primary: primary,
+            secondary: secondary)
+        if !text.isEmpty {
+            body.frame = panel.insetBy(dx: 7, dy: 6)
+            body.drawsBackground = false
+            body.automaticallyAdjustsContentInsets = false
+            body.documentView = message
+            body.contentView.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification,
+                object: body.contentView)
+            addSubview(body)
+        }
+        for field in fields {
+            field.target = self
+            field.action = #selector(accept)
+            addSubview(field)
+        }
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func scrolled() { needsDisplay = true }
+    override var lineHeight: CGFloat { 14 }
+    override var scrollBar: LibraryScrollBar? {
+        guard hasScroll else { return nil }
+        let page = body.contentView.bounds.height
+        let maximum = message.frame.height - page
+        guard maximum > 0.5 else { return nil }
+        // NSClipView aligns its bounds to backing pixels. At fractional zoom a
+        // fully scrolled document can still report a fraction of a point left.
+        let y = body.contentView.bounds.minY
+        let position = y < 1 ? 0 : (maximum - y < 1 ? maximum : y)
+        return LibraryScrollBar(viewport: panel, page: page, maximum: maximum, position: position)
+    }
+    override func scroll(to position: CGFloat) {
+        guard let bar = scrollBar else { return }
+        body.contentView.scroll(to: P(x: 0, y: min(bar.maximum, max(0, position))))
+        body.reflectScrolledClipView(body.contentView)
+        needsDisplay = true
+    }
+    override func paintContent() {
+        if panel.height > 0 {
+            fill(panel, NSColor(0x1c3d7d))
+            outline(panel.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
+        }
+        for (i, field) in fields.enumerated() {
+            if fields.count > 1 {
+                label(labels[i], R(12, field.frame.midY - 7, 42, 14), 10.5, NSColor(0x131929), bold: true)
+            }
+            LibrarySearch.drawGlass(field.frame.insetBy(dx: -6, dy: -4.5))
+        }
+    }
+}

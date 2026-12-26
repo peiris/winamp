@@ -1,0 +1,327 @@
+import AppKit
+
+final class FileDialog: DialogSurface {
+    enum Mode {
+        case audio, playlists, folders, save
+
+        func accepts(_ url: URL) -> Bool {
+            let ext = url.pathExtension.lowercased()
+            switch self {
+            case .folders: return false
+            case .save: return ["m3u", "m3u8"].contains(ext)
+            case .playlists: return ["m3u", "m3u8", "pls"].contains(ext)
+            case .audio: return Playlist.audio.contains(ext) || Mode.playlists.accepts(url)
+            }
+        }
+    }
+    private static var lastFolder = FileManager.default.homeDirectoryForCurrentUser
+    let mode: Mode
+    private(set) var directory: URL
+    private(set) var items: [URL] = []
+    private(set) var urls: [URL] = []
+    private(set) var replacing = false
+    private var selection = IndexSet()
+    private var anchor = 0
+    private var cursor = -1
+    private var offset = 0
+    private var errorText = ""
+    private var showsHidden = false
+    private let page: Int
+    private let viewport: R
+    let location: PlayerField
+    let filename: PlayerField
+    override var initialFocus: NSView { mode == .save ? filename : self }
+
+    init(_ mode: Mode, append: Bool = false, directory: URL? = nil) {
+        self.mode = mode
+        let title: String
+        switch mode {
+        case .audio: title = append ? "Add Files" : "Open Files"
+        case .playlists: title = "Open Playlist"
+        case .folders: title = append ? "Add Folder" : "Open Folder"
+        case .save: title = "Save Playlist"
+        }
+        let available =
+            (app.main.screen ?? NSScreen.main)?.visibleFrame.size ?? NSSize(width: 1024, height: 768)
+        let width = max(354, min(492, floor(available.width / app.prefs.scale) - 10))
+        let extra: CGFloat = mode == .save ? 27 : 0
+        page = min(14, max(4, Int((available.height / app.prefs.scale - 114 - extra) / 16)))
+        viewport = R(8, 69, width - 16 - LibraryScrollBar.width, CGFloat(page * 16))
+        self.directory = directory ?? Self.lastFolder
+        location = PlayerField(frame: R(14, 28, width - 152, 13))
+        filename = PlayerField(frame: R(64, viewport.maxY + 9, width - 78, 13))
+        super.init(
+            title, size: NSSize(width: width, height: viewport.maxY + extra + 35),
+            primary: mode == .save ? "Save" : append ? "Add" : "Open", secondary: "Cancel")
+        location.setAccessibilityLabel("Folder path")
+        location.lineBreakMode = .byTruncatingHead
+        location.target = self
+        location.action = #selector(goToPath)
+        addSubview(location)
+        if mode == .save {
+            filename.setAccessibilityLabel("File name")
+            filename.stringValue = "Playlist.m3u8"
+            filename.target = self
+            filename.action = #selector(accept)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(editedName), name: NSControl.textDidChangeNotification,
+                object: filename)
+            addSubview(filename)
+        }
+        visit(self.directory)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func editedName() {
+        selection.removeAll()
+        errorText = ""
+        needsDisplay = true
+    }
+
+    private func visit(_ folder: URL) {
+        do {
+            let entries = try FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey],
+                options: showsHidden ? [] : [.skipsHiddenFiles])
+            items = entries.filter {
+                if $0.hasDirectoryPath {
+                    return (try? $0.resourceValues(forKeys: [.isPackageKey]).isPackage) != true
+                }
+                return mode.accepts($0)
+            }.sorted {
+                if $0.hasDirectoryPath != $1.hasDirectoryPath { return $0.hasDirectoryPath }
+                return $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent)
+                    == .orderedAscending
+            }
+            directory = folder
+            location.stringValue = directory.path
+            selection.removeAll()
+            cursor = -1
+            anchor = 0
+            offset = 0
+            errorText = ""
+            window?.makeFirstResponder(self)
+        } catch {
+            errorText = error.localizedDescription
+            if window == nil { location.stringValue = folder.path }
+        }
+        needsDisplay = true
+    }
+    @objc private func goToPath() {
+        let path = (location.stringValue as NSString).expandingTildeInPath
+        let url = URL(fileURLWithPath: path, relativeTo: directory).standardizedFileURL
+        if url.hasDirectoryPath {
+            visit(url)
+        } else if mode.accepts(url), FileManager.default.fileExists(atPath: url.path) {
+            visit(url.deletingLastPathComponent())
+            if let i = items.firstIndex(where: { $0.path == url.path }) { choose(i, flags: []) }
+        } else {
+            errorText = "Choose a folder or supported file."
+            needsDisplay = true
+        }
+    }
+    private func choose(_ i: Int, flags: NSEvent.ModifierFlags) {
+        guard items.indices.contains(i) else { return }
+        cursor = i
+        if mode != .save && flags.contains(.shift) {
+            selection = IndexSet(integersIn: min(i, anchor)...max(i, anchor))
+        } else if mode != .save && flags.contains(.command) {
+            if selection.contains(i) { selection.remove(i) } else { selection.insert(i) }
+            anchor = i
+        } else {
+            selection = IndexSet(integer: i)
+            anchor = i
+        }
+        if mode == .save && !items[i].hasDirectoryPath { filename.stringValue = items[i].lastPathComponent }
+        offset = min(i, max(offset, i - page + 1))
+        errorText = ""
+        needsDisplay = true
+    }
+    override func accept() {
+        if location.stringValue != directory.path {
+            goToPath()
+            return
+        }
+        guard FileManager.default.isReadableFile(atPath: directory.path) else {
+            errorText = "Choose a folder you can access."
+            needsDisplay = true
+            return
+        }
+        let selected = selection.map { items[$0] }
+        if mode != .folders, selected.count == 1, let folder = selected.first, folder.hasDirectoryPath {
+            visit(folder)
+            return
+        }
+        if mode == .save {
+            var name = filename.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else {
+                errorText = "Enter a file name."
+                needsDisplay = true
+                return
+            }
+            if !mode.accepts(directory.appendingPathComponent(name, isDirectory: false)) { name += ".m3u8" }
+            let url = directory.appendingPathComponent(name, isDirectory: false)
+            replacing = FileManager.default.fileExists(atPath: url.path)
+            if replacing {
+                guard
+                    PlayerDialog(
+                        "Replace Playlist",
+                        text: "Replace “" + name + "”? The existing file will be overwritten.",
+                        primary: "Replace", secondary: "Cancel"
+                    ).run()
+                else { return }
+            }
+            urls = [url]
+        } else if mode == .folders {
+            urls = selected.isEmpty ? [directory] : selected
+        } else {
+            urls = selected.filter { !$0.hasDirectoryPath }
+            guard !urls.isEmpty else {
+                errorText = "Select a file to open."
+                needsDisplay = true
+                return
+            }
+        }
+        Self.lastFolder = directory
+        super.accept()
+    }
+
+    override var scrollBar: LibraryScrollBar? {
+        LibraryScrollBar(
+            viewport: viewport, page: CGFloat(page), maximum: CGFloat(max(0, items.count - page)),
+            position: CGFloat(offset))
+    }
+    override func scroll(to position: CGFloat) {
+        offset = max(0, min(items.count - page, Int(position.rounded())))
+        needsDisplay = true
+    }
+    override func clicked(_ id: String, _ event: NSEvent) {
+        if id.hasPrefix("entry:"), let i = Int(id.dropFirst(6)), items.indices.contains(i) {
+            choose(i, flags: event.modifierFlags)
+            if event.clickCount == 2 {
+                if items[i].hasDirectoryPath { visit(items[i]) } else { accept() }
+            }
+            return
+        }
+        switch id {
+        case "parent": visit(directory.deletingLastPathComponent())
+        case "home": visit(FileManager.default.homeDirectoryForCurrentUser)
+        case "go": goToPath()
+        case "newFolder":
+            guard let name = app.prompt("New Folder", placeholder: "Folder name"),
+                name != ".", name != "..", !name.contains("/")
+            else { return }
+            let folder = directory.appendingPathComponent(name, isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+                visit(folder)
+            } catch {
+                errorText = error.localizedDescription
+                needsDisplay = true
+            }
+        default: super.clicked(id, event)
+        }
+    }
+    override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags
+        if flags.contains(.command) {
+            switch event.keyCode {
+            case 126:
+                visit(directory.deletingLastPathComponent())
+                return
+            case 125 where items.indices.contains(cursor) && items[cursor].hasDirectoryPath:
+                visit(items[cursor])
+                return
+            case 0 where mode != .save:
+                selection = IndexSet(
+                    items.indices.filter { items[$0].hasDirectoryPath == (mode == .folders) })
+                needsDisplay = true
+                return
+            case 47 where flags.contains(.shift):
+                showsHidden.toggle()
+                visit(directory)
+                return
+            default: break
+            }
+        }
+        let next: Int
+        switch event.keyCode {
+        case 125: next = cursor + 1
+        case 126: next = cursor - 1
+        case 115: next = 0
+        case 119: next = items.count - 1
+        case 116: next = cursor - page
+        case 121: next = cursor + page
+        case 36, 76:
+            if mode == .folders && items.indices.contains(cursor) && selection.count == 1 {
+                visit(items[cursor])
+            } else {
+                super.keyDown(with: event)
+            }
+            return
+        default:
+            super.keyDown(with: event)
+            return
+        }
+        choose(max(0, min(next, items.count - 1)), flags: flags)
+    }
+
+    override func paintContent() {
+        LibrarySearch.drawGlass(location.frame.insetBy(dx: -6, dy: -4.5))
+        footerBank(
+            R(w - 128, 26, 120, 17), keys: [("go", "Go", 34), ("parent", "Up", 34), ("home", "Home", 47)])
+        let header = R(viewport.minX - 1, viewport.minY - 20, w - 14, 20)
+        gradient(header, 0xdce0e8, 0xbac0cc)
+        outline(header, NSColor(0x292938))
+        let divider = viewport.maxX - 71
+        line(divider, header.minY, divider, header.maxY, NSColor(0x292938))
+        label("Name", R(header.minX + 6, header.minY, 80, header.height))
+        label("Type", R(divider + 6, header.minY, 64, header.height))
+        fill(viewport, NSColor(0x1c3d7d))
+        outline(viewport.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
+        if items.isEmpty {
+            let empty =
+                mode == .folders ? "No subfolders" : mode == .audio ? "No audio or playlists" : "No playlists"
+            label(empty, viewport, 11, .white, center: true)
+        }
+        for i in offset..<min(items.count, offset + page) {
+            let item = items[i]
+            let row = R(viewport.minX, viewport.minY + CGFloat(i - offset) * 16, viewport.width, 16)
+            let id = "entry:" + String(i)
+            if selection.contains(i) {
+                fill(row, NSColor(0x6788c9))
+            } else if hover == id {
+                fill(row, NSColor(0x365795))
+            }
+            let x = row.minX + 6
+            if item.hasDirectoryPath {
+                fill(R(x, row.midY - 4.5, 4.5, 2.5), NSColor(0xffda78))
+                gradient(R(x, row.midY - 3, 11, 7), 0xffedac, 0xe6a63d)
+            } else {
+                fill(R(x + 1, row.midY - 5, 8, 10), NSColor(0xd5e4ff))
+                for j in [-2, 0, 2] { fill(R(x + 2.5, row.midY + CGFloat(j), 5, 0.8), NSColor(0x28467d)) }
+            }
+            label(item.lastPathComponent, R(x + 16, row.minY, divider - x - 20, 16), 11, .white)
+            let kind = item.hasDirectoryPath ? "Folder" : item.pathExtension.uppercased()
+            label(kind, R(divider + 6, row.minY, 62, 16), 11, .white)
+            hit(id, row)
+        }
+        if mode == .save {
+            label("Name", R(12, filename.frame.midY - 7, 42, 14), 10.5, NSColor(0x131929), bold: true)
+            LibrarySearch.drawGlass(filename.frame.insetBy(dx: -6, dy: -4.5))
+        }
+    }
+    override func paintFooterSpace(_ space: R) {
+        if !errorText.isEmpty {
+            label(errorText, space.insetBy(dx: 4, dy: 0), 10, NSColor(0x151925))
+            return
+        }
+        let count = selection.isEmpty ? items.count : selection.count
+        let lcd = R(space.minX, space.minY, min(97, space.width - (mode == .save ? 82 : 0)), space.height)
+        let suffix = selection.isEmpty ? (count == 1 ? " ITEM" : " ITEMS") : " SELECTED"
+        footerDisplay(lcd, text: String(count) + suffix)
+        if mode == .save {
+            footerSocket("newFolder", "New Folder", in: R(space.maxX - 78, space.minY, 78, space.height))
+        }
+        footerTrim(from: lcd.maxX, to: space.maxX - (mode == .save ? 78 : 0), midY: space.midY)
+    }
+}

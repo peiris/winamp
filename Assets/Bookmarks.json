@@ -1,0 +1,74 @@
+[
+  {
+    "title": "Classic Vinyl HD",
+    "url": "https://icecast.walmradio.com:8443/classic"
+  },
+  {
+    "title": "SomaFM Groove Salad (128k MP3)",
+    "url": "https://ice6.somafm.com/groovesalad-128-mp3"
+  },
+  {
+    "title": "Smooth Jazz Lounge",
+    "url": "https://radio4.vip-radios.fm:18060/stream-128kmp3-SmoothJazzLounge"
+  },
+  {
+    "title": "RdMix Classic Rock 70s 80s 90s",
+    "url": "https://cast1.torontocast.com:4610/stream"
+  },
+  {
+    "title": "Heart 80s",
+    "url": "https://media-ssl.musicradio.com/Heart80sMP3"
+  },
+  {
+    "title": "EuroDance 90 radio",
+    "url": "https://stream-eurodance90.fr/radio/8000/128.mp3?1627933323"
+  },
+  {
+    "title": "Chillwave Radio",
+    "url": "https://radio.rklab.co.in/stream.mp3"
+  },
+  {
+    "title": "Slow Rock 90'",
+    "url": "https://stream.zeno.fm/hiut6cwfoneuv"
+  },
+  {
+    "title": "Hindi Gold Radio",
+    "url": "https://azuracast.vibesounds.in:8010/radio.mp3"
+  },
+  {
+    "title": "Radio Armisa",
+    "url": "https://onair.armisa.it/listen/armisa/radio.mp3"
+  },
+  {
+    "title": "BBC World Service",
+    "url": "https://stream.live.vc.bbcmedia.co.uk/bbc_world_service"
+  },
+  {
+    "title": "Diverse FM",
+    "url": "https://carol.epichosts.co.uk:8570/;"
+  },
+  {
+    "title": "Europe 1",
+    "url": "https://europe1.lmn.fm/europe1.mp3"
+  },
+  {
+    "title": "CAPITAL - The UK's No.1 Hit Music Station",
+    "url": "https://media-ssl.musicradio.com/CapitalUK"
+  },
+  {
+    "title": "Dance Wave!",
+    "url": "https://dancewave.online/dance.mp3"
+  },
+  {
+    "title": "Chillhouse Live",
+    "url": "https://stream.chillhouse-live.com/live"
+  },
+  {
+    "title": "Only Hits K-Pop",
+    "url": "https://kpop.onlyhit.us/play"
+  },
+  {
+    "title": "SWR3",
+    "url": "https://liveradio.swr.de/sw282p3/swr3/play.mp3"
+  }
+]

@@ -1,0 +1,114 @@
+# WinAmp-mac
+
+An independent macOS player based on the silver and blue Winamp Modern interface. Built in Swift with AppKit and AVFoundation. The minimum deployment target is macOS 14.
+
+[Stacked player and playlist](Docs/stacked.pdf) · [Player](Docs/player.pdf) · [Song ticker and menus](Docs/ticker.pdf) · [Equalizer](Docs/eq.pdf) · [Visualization](Docs/visualization.pdf) · [Video controls](Docs/video-frame.pdf) · [Playlist](Docs/playlist.pdf)
+
+The default 100% size is 443 × 205 points with the drawer closed, the same size as the previous 125% setting. Saved scales migrate to the closest new preset. Drag the lower-right grip to extend the seek bar and display. The EQ panel stays centered. Open **Options → Scaling** for 100%, 125%, 150% or 200%. Scaling applies to the player, EQ drawer, playlist, library, video, visualization, popups and app dialogs. The playlist docks below the player and follows its width until detached or resized separately. The in-window menus use the skin, with mouse, arrow keys, Return and Escape support.
+
+[Resized player and EQ](Docs/wide.pdf) · [Windowshade](Docs/shade.pdf) · [Wide Windowshade](Docs/shade-wide.pdf) · [Library](Docs/library.pdf) · [YouTube results](Docs/music-search.pdf) · [Options](Docs/options.pdf) · [Themes](Docs/themes.pdf)
+
+[Playback icons](Docs/icons-150.pdf) · [Eject, PL and ML](Docs/panel-keys.pdf) · [Repeat track, shuffle and mute](Docs/icons-active.pdf) · [Active EQ and crossfade](Docs/eq-active.pdf)
+
+## 3D controls
+
+The silver controls, glass rims, lights, slider caps and recessed channels use 3D profiles swept into triangle meshes. The renderer computes lighting from surface normals and projects each part into the original front view. Pressing a key lowers the cap in its socket. Quartz draws the shaded triangles at the window's current backing scale. The main song ticker, compact Windowshade ticker and menu headings use vector strokes on the original logical grid. The main ticker advances nine units per character. Other scripts use native text shaping so international titles remain readable. Meter marks and control symbols use paths. The skin has no bitmap assets. [All ten color themes](Docs/palettes.pdf) set the glass, case, lettering and control colors before drawing the paths and lighting the 3D meshes.
+
+Open **CONFIG → Color Themes** and use the list or the Up and Down keys to highlight a theme. Press **Switch** or **Return** to apply it, or double-click its name. The small left and right buttons immediately cycle through the themes. The four additional palettes are approximations. The [Grapes drawer](Docs/grapes.pdf) shows the four names from the reference image.
+
+## Play music
+
+Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. WinAmp requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
+
+Click a suggestion to search immediately. With the keyboard, highlight a suggestion using **↑** or **↓** and press **Return** or **Tab** to search. **Tab** with no selection searches the first suggestion. **Escape** dismisses the [suggestions dropdown](Docs/suggestions.pdf) without changing your text. Press **Return** with no suggestion selected or click the magnifier to search for exactly what you typed. Click **×** to clear the search.
+
+Double-click a result or press **Return** to play from that row. WinAmp puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
+
+Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. WinAmp saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
+
+Drop audio files onto the player to start them or onto the playlist to enqueue them. Open an M3U, M3U8 or PLS file from **File → Open Playlist**. The app saves playlists as UTF-8 M3U8. Control-click or right-click the eject button to enter a URL. Shift-click it to open a directory.
+
+The file dialogs use the Media Library skin. Double-click a folder to enter it, use **Up** to go back a level, or type a folder path and press **Go**. Shift-click selects a range and Command-click toggles single items. In the folder dialog, select folders and click **Open** or **Add**. With no selection the button uses the current folder. The save dialog asks before replacing an existing playlist.
+
+Double-click a bookmark or radio station to play it. Use **File → Play Bookmark → Add current as bookmark** to save the current item. The app starts with 18 editable station bookmarks. **Online Media → Radio Browser** fetches the current directory. Live station availability varies.
+
+The app remembers the queue, selected item, bookmarks, local library, recent history, volume, EQ presets and window frames in `~/Library/Application Support/WinAmp-mac/Library.json`. Playback starts stopped on launch. User audio stays at its original path.
+
+## Controls
+
+Open **Help → Keyboard Shortcuts** or press **F1** for the playback, window, playlist and equalizer keys. On a Mac, use **Option** for Winamp’s Alt and **Control** for Ctrl. If the top row controls brightness, use **Fn–F1**. The bindings follow the [Winamp keyboard reference](https://git.chrischro.me/ChrisChrome/winamp/src/branch/community/Src/Winamp/resource/TIPS.TXT). The Modern drawer hosts the classic equalizer keys. Visualization and skin commands use the built-in visualizer and color themes. A second player opened with Control–Option–N uses temporary settings and leaves the first player's library and global shortcuts alone.
+
+Use **Option–G** or click inside the EQ to focus it. The number row raises each band and Q through P lower the corresponding bands. Grave accent and Tab adjust the preamp. N toggles EQ, A toggles Auto and S opens presets. Click back in the main player to restore S for shuffle and R for repeat.
+
+In the playlist, L, Shift–L and Control–L append files, folders and URLs. Use Option–Up or Option–Down to move a selection. Control–Delete keeps only the selected rows. Option–Delete removes unavailable local entries from the queue. Control–E changes playlist locations without renaming files on disk. Control–W toggles the active playlist's Windowshade independently of the player.
+
+| Control | Behavior |
+| --- | --- |
+| Mac media keys | Previous, play or pause, next when macOS routes playback to WinAmp |
+| F7, F8, F9 | Previous, play or pause, next in WinAmp, including during search entry |
+| F10, F11, F12 | Mute, lower or raise WinAmp volume when delivered as regular function keys |
+| Z, X, C, V, B | Previous, play or restart, pause or resume, stop, next |
+| Left / Right | Seek five seconds |
+| Up / Down | Adjust volume in the player, move selection in a list |
+| Control–Option–Up / Down | Adjust volume across macOS when global hotkeys are available |
+| S, R | Shuffle and cycle repeat through off, playlist and track |
+| J, Control–J | Jump to a file or time |
+| Shift–V, Control–V | Fade to stop or stop after this track |
+| Option–E, Option–L, Option–G | Toggle playlist, library and CONFIG |
+| Command–L, Command–O, Command–S | Open a URL, open files, save the queue |
+| Double-click the title bar | Toggle the main player's windowshade |
+| Click the clock | Switch elapsed and remaining time |
+| Click the analyzer | Cycle spectrum, waveform and off |
+
+WinAmp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
+| Drag a title bar | Move a window. Drag the player to move attached windows. Shift suppresses snapping. |
+| CONFIG | Equalizer, balance, local crossfade, saved presets, scale and theme |
+| PL | Playlist editor with selection, reordering, sort, add, remove and playlist management |
+| ML | Media Library with search, bookmarks, radio, library and playback history |
+
+[Player and equalizer during playback](Docs/playing.pdf)
+
+### Equalizer and playback sources
+
+Click **ON** or the LCD's **EQ** indicator to toggle the equalizer. Drag the preamp or individual bands, scroll over a slider to adjust it, or double-click to reset. Click the +12, 0 or −12 dB label to set all ten bands while leaving the preamp unchanged. Double-click balance to center it. The crossfade arrows adjust the duration when crossfade is on.
+
+| Source | EQ and balance | AUTO and crossfade | Visualization |
+| --- | --- | --- | --- |
+| Local file | Ten bands, preamp and stereo balance | AUTO recalls gains by file. Crossfade overlaps adjacent local tracks. | Live FFT or waveform |
+| Radio | Available when AVPlayer supplies compatible floating-point mono or stereo samples. Balance requires stereo. | Unavailable | Live when sample data is available |
+| YouTube Music | Ten bands, preamp and balance with compatible AAC audio | Unavailable | Live FFT or waveform when samples are available |
+
+Audio continues when you hide or minimize the app. Use **VIDEO/VIS** to open the native video window when YouTube supplies a video stream. The video footer has Play and Pause, an elapsed or remaining time display, 1× and 2× window sizes, a seek bar for timed tracks, and **Open on YouTube**. For a track with separate AAC audio, the video runs muted and follows the existing audio clock. This keeps the EQ and analyzer active when you open or close the video window. When no video is available the button opens the visualization. The analyzer reads both channels after equalization. It matches buffered audio to the playback time and uses the sample rate to locate frequency bands. The oscilloscope shows the stronger channel. If a stream supplies no audio samples, the bars stay empty. Right-click the analyzer to check its mode. Live streams may lack seeking.
+
+## Build and test
+
+Run these from the project root on macOS with Xcode 26 or newer installed.
+
+```sh
+scripts/build.sh
+open dist/WinAmp-mac.app
+scripts/test-model.sh
+scripts/check.sh
+scripts/check.sh --online
+```
+
+The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and ad hoc signs the app for local use. The output targets the build Mac's architecture. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
+
+To regenerate the zoomable previews, run `scripts/check.sh --previews` and then `python3 scripts/previews.py` with pypdf 7 installed. The second step preserves the original triangle meshes during PDF export. Building and running the app requires no Python packages.
+
+### Adaptive app icon
+
+<img src="Assets/AppIcon.icon/Assets/Bolt.svg" width="128" alt="Winamp bolt artwork">
+
+The [Icon Composer document](Assets/AppIcon.icon) supplies light and dark backgrounds. On macOS 26, choose **System Settings → Appearance → Icon & widget style → Dark → Auto** to have icons follow the system appearance. This is a [system-wide setting](https://support.apple.com/guide/mac-help/mchlp1225/26/mac/26). Earlier versions use the default icon.
+
+## Reference and scope
+
+- The [linked WinAmp guide](https://www.ux1.eiu.edu/~bbeakley/howto/winamp/winamp1.htm) establishes the two-window arrangement, bookmarks workflow, global volume shortcuts and stopped startup.
+- The [Winamp Desktop manual](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp shortcut reference](https://git.chrischro.me/ChrisChrome/winamp/src/branch/community/Src/Winamp/resource/TIPS.TXT) informed the queue, shortcuts and window behavior.
+- The [Winamp Modern EQ script](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/scripts/eq.m) defines the three gain labels and original band centers.
+- Layout and proportions follow [WACUP Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). The upstream [license](Assets/Modern-License.txt) is included. The [app icon](Assets/AppIcon.icon) adapts the [Winamp SVG](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) with a graphite frame and adaptive backgrounds. See the [icon credits and license](Assets/Icon-Credits.txt). Winamp and YouTube belong to their respective owners.
+- Native YouTube Music search, playlists and stream selection adapt [ytms and YTMKit](https://github.com/kasvith/ytms/tree/798fdf0766fc1d0ad86166fef9269726a9a2c3aa/Sources/YTMKit) by Kasun Vithanage. The [MIT license](Assets/ytms-License.txt) is included. These endpoints are unofficial and can change. The player uses AVFoundation with the AAC or HLS URLs supplied by YouTube.
+- The [Radio Browser API](https://docs.radio-browser.info/) supplies station listings in place of the legacy SHOUTcast catalog. No station audio is bundled.
+
+This implements the main player and common library workflows. It does not implement Windows plug-ins, device synchronization, CD ripping, the original online services, every Windows preference, or every legacy menu and skin variation.

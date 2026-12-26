@@ -1,0 +1,422 @@
+import AVFoundation
+import AppKit
+import Carbon
+
+let application = NSApplication.shared
+let app = App()
+application.setActivationPolicy(.regular)
+application.delegate = app
+application.run()
+
+final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    #if CHECKS
+        let testing = CommandLine.arguments.contains("--test")
+    #else
+        let testing = false
+    #endif
+    var prefs = Settings()
+    let main = AmpWindow("WinAmp-mac", NSSize(width: 354, height: 164))
+    let lib = AmpWindow("Media Library", NSSize(width: 798, height: 349))
+    let list = AmpWindow("Playlist Editor", NSSize(width: 354, height: 265))
+    let video = AmpWindow("Video", VideoView.normalSize)
+    let player = PlayerView(frame: .zero)
+    let library = LibraryView(queue: false)
+    let playlist = LibraryView(queue: true)
+    let scope = ScopeView(frame: .zero)
+    let music = YouTubeMusic()
+    var resolution: Task<Void, Never>?
+    var preparing: Task<Void, Never>?
+    var source: YouTubeMusic.PlaybackSource?
+    var usingHLS = false
+    var deck: Deck?
+    var outgoing: Deck?
+    var spectrum = Spectrum()
+    var streamSamples: SampleWindow?
+    var stream: AVPlayer?
+    var streamEnd: NSObjectProtocol?
+    var status = Playback.stopped { didSet { if oldValue != status { player.needsDisplay = true } } }
+    var elapsed = 0.0, duration = 0.0
+    var generation = 0
+    var counted = false, stopAfter = false
+    var message = "", messageUntil = Date.distantPast
+    var grouped: [(AmpWindow, R)] = []
+    var windows: [AmpWindow] { [main, lib, list, video] }
+    var hotkeys: [EventHotKeyRef] = []
+    let mediaKeys = MediaKeys()
+    let popup = PlayerMenu()
+    var monitor: Any?
+    var pendingURLs: [URL] = []
+    var ready = false
+    var easyMove = true
+    let secondary = CommandLine.arguments.contains("--secondary")
+    var isMinimized = false
+    var fadeTimer: Timer?
+    var displacedLibrary: (P, P)?
+    var lastDisplayTime = Date.distantPast
+    var lastIdleTitle: String?
+    var hiddenWindows: [AmpWindow] = []
+    var settingsURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("WinAmp-mac/Library.json")
+    }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if !testing, let data = try? Data(contentsOf: settingsURL),
+            let restored = try? JSONDecoder().decode(Settings.self, from: data)
+        {
+            prefs = restored
+            prefs.migratePlayerScale()
+        } else if let file = Bundle.main.url(forResource: "Bookmarks", withExtension: "json"),
+            let data = try? Data(contentsOf: file)
+        {
+            prefs.bookmarks = (try? JSONDecoder().decode([Track].self, from: data)) ?? []
+        }
+        main.contentView = player
+        list.contentView = playlist
+        lib.contentView = library
+        video.contentView = scope
+        for window in windows { window.delegate = self }
+        position()
+        var restoredWindows = Set<String>()
+        for window in windows {
+            if let string = prefs.frames[window.title] {
+                let r = NSRectFromString(string)
+                if NSScreen.screens.contains(where: { $0.visibleFrame.contains(P(x: r.midX, y: r.maxY - 8)) })
+                {
+                    window.setFrame(r, display: false)
+                    restoredWindows.insert(window.title)
+                }
+            }
+        }
+        let previous = max(1, prefs.windowScale ?? 1)
+        let legacy = prefs.windowScale == nil
+        let restoreList = !legacy && restoredWindows.contains(list.title)
+        let docked = !restoreList || isDockedBelow(list, main.frame)
+        for win in [lib, video, list] {
+            let factor = restoredWindows.contains(win.title) ? previous : 1
+            let size = NSSize(width: win.frame.width / factor, height: win.frame.height / factor)
+            if win === list {
+                win.resize(restoreList ? size : NSSize(width: 354, height: 265))
+            } else {
+                win.resizeToFit(size)
+            }
+        }
+        let restoredWidth = restoredWindows.contains(main.title) ? main.frame.width / previous : 354
+        resizeMain(width: restoredWidth * prefs.scale)
+        if docked {
+            list.resize(NSSize(width: player.w, height: restoreList ? playlist.h : 265))
+            list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
+        }
+        lib.keepOnScreen()
+        configureWindows()
+        installMenus()
+        if !testing { installHotKeys() }
+        if !testing && !secondary { mediaKeys.connect() }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [
+            .keyDown, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .mouseMoved,
+            .leftMouseDragged, .scrollWheel,
+        ]) { event in
+            if event.type != .keyDown { return self.popup.mouse(event) ? nil : event }
+            if NSApp.modalWindow == nil, self.mediaKeys.functionKey(event) { return nil }
+            if self.popup.key(event) { return nil }
+            guard NSApp.modalWindow == nil, let win = event.window,
+                self.windows.contains(where: { $0 === win }), !(win.firstResponder is NSTextView)
+            else { return event }
+            return self.key(event) ? nil : event
+        }
+        refresh()
+        if prefs.showLibrary { lib.orderFront(nil) }
+        if prefs.showPlaylist {
+            fitPlaylist()
+            list.orderFront(nil)
+        }
+        main.makeKeyAndOrderFront(nil)
+        ready = true
+        if !pendingURLs.isEmpty {
+            add(pendingURLs.flatMap(Playlist.read), replace: true)
+            pendingURLs = []
+        }
+        let timer = Timer(timeInterval: 1.0 / 40, repeats: true) { _ in self.tick() }
+        RunLoop.main.add(timer, forMode: .common)
+        Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { _ in self.save() }
+        #if CHECKS
+            if testing { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.runChecks() } }
+        #endif
+    }
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        if ready { add(urls.flatMap(Playlist.read), replace: true) } else { pendingURLs += urls }
+    }
+    func applicationWillTerminate(_ notification: Notification) {
+        save()
+        mediaKeys.disconnect()
+        stop()
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if main.isMiniaturized { main.deminiaturize(nil) }
+        main.makeKeyAndOrderFront(nil)
+        return true
+    }
+    func windowWillMiniaturize(_ notification: Notification) {
+        guard notification.object as? NSWindow === main else { return }
+        hiddenWindows = windows.filter { $0 !== main && $0.isVisible }
+        for window in hiddenWindows { window.orderOut(nil) }
+        isMinimized = true
+    }
+    func windowDidDeminiaturize(_ notification: Notification) {
+        for window in hiddenWindows { window.orderFront(nil) }
+        hiddenWindows = []
+        isMinimized = false
+    }
+    func windowDidBecomeKey(_ notification: Notification) { refresh() }
+    func windowDidResignKey(_ notification: Notification) {
+        if notification.object as? NSWindow === lib { library.suggestions.dismiss(in: library) }
+        refresh()
+    }
+    func applicationDidBecomeActive(_ notification: Notification) { refresh() }
+    func applicationDidResignActive(_ notification: Notification) {
+        popup.close()
+        refresh()
+    }
+    func save() {
+        guard ready && !testing && !secondary else { return }
+        prefs.windowScale = prefs.scale
+        for win in windows { prefs.frames[win.title] = NSStringFromRect(win.frame) }
+        if let height = playlist.expandedHeight {
+            prefs.frames[list.title] = NSStringFromRect(
+                R(
+                    list.frame.minX, list.frame.maxY - height * prefs.scale, list.frame.width,
+                    height * prefs.scale))
+        }
+        if let (_, moved) = displacedLibrary, lib.top == moved {
+            prefs.frames[lib.title] = NSStringFromRect(
+                R(lib.frame.minX, main.frame.minY - lib.frame.height, lib.frame.width, lib.frame.height))
+        }
+        do {
+            try FileManager.default.createDirectory(
+                at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            let data = try encoder.encode(prefs)
+            if (try? Data(contentsOf: settingsURL)) != data {
+                try data.write(to: settingsURL, options: .atomic)
+            }
+        } catch { flash("Save failed: " + error.localizedDescription) }
+    }
+    func refresh() {
+        playlist.rebuild()
+        library.rebuild()
+        player.needsDisplay = true
+    }
+    func position() {
+        let screen = NSScreen.main?.visibleFrame ?? R(0, 0, 1440, 900)
+        let left = round(screen.midX - 399)
+        let top = min(screen.maxY, round(screen.midY + 260))
+        main.setFrameTopLeftPoint(P(x: left, y: top))
+        lib.setFrameTopLeftPoint(P(x: left, y: top - main.frame.height))
+        list.setFrameTopLeftPoint(P(x: left, y: main.frame.minY))
+        video.setFrameTopLeftPoint(P(x: main.frame.maxX, y: top))
+        if list.isVisible { fitPlaylist() }
+    }
+    func configureWindows() {
+        if !SkinTheme.all.indices.contains(prefs.theme) { prefs.theme = 0 }
+        SkinTheme.current = SkinTheme.all[prefs.theme]
+        for w in windows { w.level = prefs.onTop ? .floating : .normal }
+        for view in [player, library, playlist, scope] as [Surface] {
+            view.wantsLayer = true
+            view.layerContentsRedrawPolicy = .duringViewResize
+            view.needsDisplay = true
+        }
+        video.contentView?.needsDisplay = true
+        library.styleSearchEditor()
+    }
+    func resizeMain(width: CGFloat? = nil) {
+        let old = main.frame
+        let scale = prefs.scale
+        let docked = isDockedBelow(list, old)
+        let sameWidth = abs(list.frame.width - old.width) < 2
+        let units = width.map { $0 / scale } ?? main.logicalSize.width
+        main.resize(NSSize(width: max(354, units), height: player.bodyHeight))
+        for win in [lib, video, list] where win.zoomFactor != scale {
+            let size = win.preferredSize ?? win.logicalSize
+            if win === list {
+                win.resize(size)
+            } else {
+                win.resizeToFit(size)
+                win.keepOnScreen()
+            }
+        }
+        if docked {
+            if sameWidth {
+                list.resize(NSSize(width: main.logicalSize.width, height: list.logicalSize.height))
+            }
+            list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
+        }
+        playlist.rebuild()
+        library.rebuild()
+        if abs(lib.frame.maxY - old.minY) < 5 && displacedLibrary == nil {
+            lib.setFrameTopLeftPoint(P(x: lib.frame.minX, y: main.frame.minY))
+        }
+        if !docked && abs(list.frame.minX - old.maxX) < 5 {
+            list.setFrameTopLeftPoint(P(x: main.frame.maxX, y: list.frame.maxY))
+        }
+        if docked && list.isVisible { fitPlaylist() }
+        player.needsDisplay = true
+    }
+    func isDockedBelow(_ child: AmpWindow, _ parent: R) -> Bool {
+        abs(child.frame.maxY - parent.minY) < 5 && abs(child.frame.minX - parent.minX) < 5
+    }
+    func fitPlaylist() {
+        if isDockedBelow(list, main.frame), let area = main.screen?.visibleFrame {
+            let lift = min(max(0, area.minY - list.frame.minY), max(0, area.maxY - main.frame.maxY))
+            if lift > 0 {
+                main.setFrameOrigin(P(x: main.frame.minX, y: main.frame.minY + lift))
+                list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
+            }
+            if list.frame.minY < area.minY && playlist.expandedHeight == nil {
+                let height = max(164, (main.frame.minY - area.minY) / prefs.scale)
+                list.resize(NSSize(width: player.w, height: height))
+            }
+        } else {
+            list.keepOnScreen()
+        }
+        if lib.isVisible && lib.frame.intersects(list.frame) && !lib.frame.intersects(main.frame) {
+            lib.setFrameTopLeftPoint(P(x: main.frame.maxX, y: main.frame.maxY))
+            lib.keepOnScreen()
+        }
+    }
+    func beginDrag(_ win: NSWindow) {
+        grouped = []
+        if win === main {
+            var cluster = [main]
+            while let next = windows.first(where: { w in
+                w.isVisible && !cluster.contains(w)
+                    && cluster.contains(where: { w.frame.intersects($0.frame.insetBy(dx: -6, dy: -6)) })
+            }) {
+                grouped.append((next, next.frame))
+                cluster.append(next)
+            }
+        }
+    }
+    func drag(_ win: NSWindow, to point: P) {
+        var r = R(origin: point, size: win.frame.size)
+        if !NSEvent.modifierFlags.contains(.shift) {
+            for other in windows
+            where win !== other && other.isVisible && !grouped.contains(where: { $0.0 === other }) {
+                let o = other.frame
+                if abs(r.minX - o.minX) < 9 { r.origin.x = o.minX }
+                if abs(r.minX - o.maxX) < 9 { r.origin.x = o.maxX }
+                if abs(r.maxX - o.minX) < 9 { r.origin.x = o.minX - r.width }
+                if abs(r.maxY - o.maxY) < 9 { r.origin.y = o.maxY - r.height }
+                if abs(r.maxY - o.minY) < 9 { r.origin.y = o.minY - r.height }
+                if abs(r.minY - o.maxY) < 9 { r.origin.y = o.maxY }
+            }
+        }
+        win.setFrameOrigin(r.origin)
+        if let start = (win.contentView as? Surface)?.initial {
+            for (other, old) in grouped {
+                other.setFrameOrigin(P(x: old.minX + r.minX - start.minX, y: old.minY + r.minY - start.minY))
+            }
+        }
+    }
+    func hideVideo() {
+        video.orderOut(nil)
+        if let container = video.contentView as? VideoView {
+            container.detach()
+            video.contentView = scope
+            video.applyZoom()
+        }
+        if let (old, moved) = displacedLibrary, lib.top == moved {
+            lib.setFrameTopLeftPoint(P(x: old.x, y: main.frame.minY))
+        }
+        displacedLibrary = nil
+    }
+    func showVideo(movie: Bool = false) {
+        if movie, let hls = source?.hls {
+            let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
+            video.contentView = container
+            if usingHLS {
+                container.movie.player = stream
+            } else {
+                container.followAudio(from: hls, at: elapsed)
+            }
+        } else {
+            video.contentView = scope
+        }
+        video.applyZoom()
+        if video.frame.intersects(main.frame) || !video.isVisible {
+            let screen = main.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
+            let preferred = list.isVisible ? list.frame.maxX : main.frame.maxX
+            let x = min(screen.maxX - video.frame.width, preferred)
+            let top = max(screen.minY + video.frame.height, main.frame.maxY)
+            video.setFrameTopLeftPoint(P(x: max(screen.minX, x), y: top))
+            if lib.isVisible && lib.frame.intersects(video.frame) && abs(lib.frame.maxY - main.frame.minY) < 5
+            {
+                let old = lib.top
+                let available = screen.maxY - screen.minY
+                if available >= video.frame.height + lib.frame.height {
+                    let lift = max(0, screen.minY + lib.frame.height - video.frame.minY)
+                    if lift > 0 {
+                        for w in [main, list, video] {
+                            w.setFrameTopLeftPoint(P(x: w.frame.minX, y: w.frame.maxY + lift))
+                        }
+                    }
+                    lib.setFrameTopLeftPoint(P(x: old.x, y: video.frame.minY))
+                    displacedLibrary = (old, lib.top)
+                }
+            }
+        }
+        video.orderFront(nil)
+    }
+    func removeQueue(_ indexes: IndexSet) {
+        let old = prefs.queue.index
+        if indexes.contains(old) { stop() }
+        for i in indexes.reversed() where prefs.queue.tracks.indices.contains(i) {
+            prefs.queue.tracks.remove(at: i)
+        }
+        prefs.queue.select(
+            min(max(0, old - indexes.count(in: 0..<old)), max(0, prefs.queue.tracks.count - 1)))
+        refresh()
+    }
+    func reorder(_ from: Int, _ to: Int) {
+        let playing = prefs.queue.index
+        let item = prefs.queue.tracks.remove(at: from)
+        prefs.queue.tracks.insert(item, at: to)
+        prefs.queue.select(
+            playing == from
+                ? to
+                : playing + (from > playing && to <= playing ? 1 : from < playing && to >= playing ? -1 : 0))
+        refresh()
+    }
+    func installHotKeys() {
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            { _, event, _ in
+                var key = EventHotKeyID()
+                GetEventParameter(
+                    event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                    MemoryLayout<EventHotKeyID>.size, nil, &key)
+                let delta = key.id == 1 ? 5 : -5
+                DispatchQueue.main.async { app.changeVolume(app.prefs.volume + delta) }
+                return noErr
+            }, 1,
+            [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))],
+            nil, nil)
+        registerKeys()
+    }
+    func registerKeys() {
+        for key in hotkeys { UnregisterEventHotKey(key) }
+        hotkeys = []
+        guard prefs.globalKeys && !testing && !secondary else { return }
+        for (i, key) in [kVK_UpArrow, kVK_DownArrow].enumerated() {
+            var ref: EventHotKeyRef?
+            let id = EventHotKeyID(signature: 0x5741_4d50, id: UInt32(i + 1))
+            if RegisterEventHotKey(
+                UInt32(key), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &ref)
+                == noErr, let ref
+            {
+                hotkeys.append(ref)
+            } else {
+                flash("Global volume shortcut unavailable", seconds: 5)
+            }
+        }
+    }
+}

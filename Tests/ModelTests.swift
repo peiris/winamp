@@ -1,0 +1,77 @@
+import Foundation
+
+@main struct ModelTests {
+    static func main() throws {
+        let id = "jNQXAC9IVRw"
+        for url in [
+            "https://music.youtube.com/watch?v=" + id, "https://youtu.be/" + id,
+            "https://youtube.com/shorts/" + id, "https://www.youtube-nocookie.com/embed/" + id,
+        ] {
+            precondition(Track.link(url)?.youtube?.video == id)
+        }
+        precondition(Track.link("https://youtu.be/" + id + "?t=2m13s")?.youtube?.start == 133)
+        precondition(Track.link("https://www.youtube.com/playlist?list=PLabc")?.youtube?.list == "PLabc")
+        precondition(Track.link("https://www.youtube.com/watch?v=bad") == nil)
+        precondition(Track.link("https://notyoutube.com/watch?v=" + id)?.youtube == nil)
+        precondition(Track.link("javascript:alert(1)") == nil)
+        let local = URL(fileURLWithPath: "/tmp/playlist.m3u8")
+        let tracks = Playlist.parse(
+            "#EXTM3U\n#EXTINF:-1,Test\nAudio file.aiff\nhttps://youtu.be/" + id, relativeTo: local)
+        precondition(
+            tracks.count == 2 && tracks[0].title == "Test" && tracks[0].url.path == "/tmp/Audio file.aiff")
+        precondition(Playlist.parse(Playlist.write(tracks), relativeTo: local) == tracks)
+        let timed = Playlist.parse("#EXTM3U\n#EXTINF:171,November\ntrack.wav\nnext.wav", relativeTo: local)
+        precondition(timed.first?.duration == 171 && timed.last?.duration == nil && trackTime(171) == "2:51")
+        precondition(Playlist.parse(Playlist.write(timed), relativeTo: local) == timed)
+        let pls = URL(string: "https://example.org/radio.pls")!
+        let stream = Playlist.parse(
+            "[playlist]\nFile1=radio\nTitle1=Station\nLength1=185\nFile2=file:///private/test.mp3",
+            relativeTo: pls)
+        precondition(
+            stream.count == 1 && stream.first?.duration == 185 && stream[0].title == "Station"
+                && stream[0].url.absoluteString == "https://example.org/radio")
+        var q = Queue()
+        precondition(!q.advance(1))
+        q.tracks = tracks
+        precondition(q.advance(1) && q.index == 1)
+        precondition(!q.advance(1, automatic: true))
+        q.loop = 1
+        precondition(q.advance(1, automatic: true) && q.index == 0)
+        q.loop = 2
+        precondition(q.advance(1, automatic: true) && q.index == 0)
+        q.tracks = (1...10).map { Track(URL(fileURLWithPath: "/tmp/\($0).wav")) }
+        q.shuffle = true
+        q.loop = 0
+        q.select(5)
+        var played = [q.index]
+        while q.advance(1, automatic: true) { played.append(q.index) }
+        precondition(played.count == 10 && Set(played).count == 10)
+        for index in played.dropLast().reversed() { precondition(q.advance(-1) && q.index == index) }
+        var prefs = Settings()
+        precondition(prefs.scale == 1.25)
+        precondition(Settings.scales == [1.25, 1.5625, 1.875, 2.5])
+        for (oldScale, expected) in [(1.0, 1.25), (1.25, 1.25), (1.5, 1.5625), (2.0, 1.875)] {
+            prefs.scale = oldScale
+            var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as! [String: Any]
+            for version in [nil, 2] as [Int?] {
+                legacy["scaleDefaultsVersion"] = version
+                var migrated = try JSONDecoder().decode(
+                    Settings.self, from: JSONSerialization.data(withJSONObject: legacy))
+                migrated.migratePlayerScale()
+                precondition(migrated.scale == expected)
+            }
+        }
+        for scale in Settings.scales {
+            prefs.scale = scale
+            var saved = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(prefs))
+            saved.migratePlayerScale()
+            precondition(saved.scale == scale)
+        }
+        prefs.queue = q
+        prefs.bookmarks = tracks
+        prefs.volume = 36
+        let copy = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(prefs))
+        precondition(copy.volume == 36 && copy.queue.index == 5 && copy.bookmarks == tracks)
+        print("Model checks passed")
+    }
+}

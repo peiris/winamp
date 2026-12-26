@@ -1,0 +1,524 @@
+import AppKit
+
+extension App: NSMenuDelegate {
+    var activeTable: LibraryView {
+        (popup.owner as? LibraryView) ?? (NSApp.keyWindow === list ? playlist : library)
+    }
+    var visualizationNames: [String] {
+        if stream?.timeControlStatus == .playing && streamSamples?.equalizer.available != true {
+            return ["Spectrum Analyzer (no samples)", "Oscilloscope (no samples)", "Off"]
+        }
+        return ["Spectrum Analyzer", "Oscilloscope", "Off"]
+    }
+    func hint(_ id: String) -> String? {
+        let hints = [
+            "open": "Open file(s) • Right-click for URL", "quit": "Close WinAmp", "ml": "Media Library",
+            "pl": "Playlist Editor", "video": "Video / Visualization", "config": "Configuration drawer",
+            "time": "Elapsed / remaining time", "shade": "Windowshade mode", "mute": "Toggle mute",
+            "seek": "Seek", "info": "Double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
+            "shuffle": "Shuffle playlist", "visual": visualizationNames[prefs.visual] + " • Click to change",
+            "eq": "Equalizer • Local files and compatible streams",
+            "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
+            "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
+            "about": "About WinAmp-mac",
+            "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
+            "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
+            "themeNext": "Next theme",
+            "searchSubmit": "Search YouTube", "searchClear": "Clear search",
+            "libraryMenu": "Library menu", "playSelection": "Play selection",
+            "external": "Open on YouTube", "normalVideo": "Video size 1×", "doubleVideo": "Video size 2×",
+            "enqueue": "Enqueue selection", "bookmark": "Bookmark selection",
+            "edit": "Edit bookmark", "reload": "Reload stations", "remove": "Remove selection",
+            "filter": library.filter.isEmpty ? "Filter library" : "Clear filter",
+            "music:Songs": "Search songs", "music:Videos": "Search videos",
+        ]
+        if id.hasPrefix("allBands:") { return "Set all bands to " + id.dropFirst(9) + " dB" }
+        if id.hasPrefix("band"), let i = Int(id.dropFirst(4)) {
+            return i == 0 ? "Preamp" : "\(Int(Deck.frequencies[i-1])) Hz"
+        }
+        return hints[id]
+            ?? (["play", "stop", "next", "previous", "pause", "minimize", "volume", "balance", "presets"]
+                .contains(id) ? id.capitalized : nil)
+    }
+    func enter(_ text: String, enqueue: Bool = false) {
+        if let t = Track.link(text) {
+            add([t], replace: !enqueue)
+        } else if text.contains("://") {
+            flash("Invalid media URL", seconds: 4)
+        } else {
+            if !lib.isVisible { action("ml") }
+            lib.makeKeyAndOrderFront(nil)
+            library.findMusic(text, enqueue: enqueue)
+        }
+    }
+    func prompt(_ title: String, placeholder: String, value: String = "") -> String? {
+        let dialog = PlayerDialog(title, inputs: [(placeholder, value)], secondary: "Cancel")
+        guard dialog.run(), let field = dialog.fields.first else { return nil }
+        let result = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? nil : result
+    }
+    func edit(_ track: Track) {
+        guard let i = prefs.bookmarks.firstIndex(of: track) else { return }
+        let dialog = PlayerDialog(
+            "Edit Bookmark", inputs: [("Title", track.title), ("URL", track.location)], primary: "Save",
+            secondary: "Cancel")
+        guard dialog.run() else { return }
+        let title = dialog.fields[0]
+        let url = dialog.fields[1]
+        let location = url.stringValue
+        guard let link = location.hasPrefix("/") ? URL(fileURLWithPath: location) : Track.link(location)?.url
+        else {
+            flash("Invalid URL")
+            return
+        }
+        prefs.bookmarks[i] = Track(link, title: title.stringValue)
+        refresh()
+    }
+    func openFiles(append: Bool = false, folder: Bool = false, playlistOnly: Bool = false) {
+        let dialog = FileDialog(folder ? .folders : playlistOnly ? .playlists : .audio, append: append)
+        if dialog.run() { add(dialog.urls.flatMap(Playlist.read), replace: !append) }
+    }
+    func savePlaylist() {
+        let panel = FileDialog(.save)
+        if panel.run(), let dest = panel.urls.first {
+            do {
+                let data = Data(Playlist.write(prefs.queue.tracks).utf8)
+                try data.write(to: dest, options: panel.replacing ? .atomic : .withoutOverwriting)
+            } catch { PlayerDialog("Save Playlist", text: error.localizedDescription).showError() }
+        }
+    }
+    func installMenus() {
+        let bar = NSMenu()
+        for name in ["WinAmp-mac", "File", "Edit", "Play", "Options", "View", "Help"] {
+            let item = NSMenuItem()
+            let sub = menu(name)
+            sub.delegate = self
+            item.submenu = sub
+            bar.addItem(item)
+        }
+        NSApp.mainMenu = bar
+    }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu.title == "Edit" { return }
+        let fresh = self.menu(menu.title)
+        menu.removeAllItems()
+        while fresh.numberOfItems > 0 {
+            let item = fresh.items[0]
+            fresh.removeItem(at: 0)
+            menu.addItem(item)
+        }
+    }
+    var presets: [String: [Double]] {
+        [
+            "Flat": Array(repeating: 0.0, count: 11), "Rock": [-3, 5, 3, -3, -5, -2, 3, 6, 7, 7, 7],
+            "Pop": [-2, -1, 3, 5, 6, 4, 0, -2, -2, -1, -1],
+            "Classical": [0, 0, 0, 0, 0, 0, 0, -4, -4, -4, -6],
+            "Dance": [-3, 6, 5, 2, 0, 0, -4, -5, -5, 0, 0], "Live": [-2, -3, 0, 2, 3, 4, 4, 2, 2, 2, 2],
+            "Bass": [-4, 6, 6, 5, 2, 0, 0, 0, 0, 0, 0],
+        ].merging(prefs.presets) { _, new in new }
+    }
+    func menu(_ name: String) -> NSMenu {
+        let m = NSMenu(title: name)
+        m.autoenablesItems = false
+        func item(_ label: String, _ id: String, _ key: String = "", on: Bool = false, enabled: Bool = true) {
+            let i = m.addItem(withTitle: label, action: #selector(invoke(_:)), keyEquivalent: key)
+            i.target = self
+            i.representedObject = id
+            i.state = on ? .on : .off
+            i.isEnabled = enabled
+        }
+        func sub(_ title: String, _ id: String? = nil) {
+            let i = m.addItem(withTitle: title, action: nil, keyEquivalent: "")
+            i.submenu = menu(id ?? title)
+        }
+        func line() { m.addItem(.separator()) }
+        switch name {
+        case "WinAmp-mac":
+            item("About WinAmp-mac", "about")
+            line()
+            item("Hide WinAmp-mac", "hide", "h")
+            item("Quit WinAmp-mac", "quit", "q")
+        case "Edit":
+            m.autoenablesItems = true
+            for (text, key, sel) in [
+                ("Undo", "z", "undo:"), ("Cut", "x", "cut:"), ("Copy", "c", "copy:"),
+                ("Paste", "v", "paste:"), ("Select All", "a", "selectAll:"),
+            ] { m.addItem(withTitle: text, action: NSSelectorFromString(sel), keyEquivalent: key) }
+        case "System":
+            for title in ["File", "Play", "Options", "View", "Help"] { sub(title) }
+            line()
+            item("Exit", "quit")
+        case "File", "Library.File":
+            item("Play File…", "open", "o")
+            item("Play Folder…", "folder")
+            item("Play URL…", "url", "l")
+            item("Search YouTube", "search", "f")
+            sub("Play Bookmark")
+            line()
+            item("Add Files to Library…", "addFiles")
+            item("Open Playlist…", "load")
+            item("Save Playlist…", "save", "s")
+            line()
+            item("Close Window", "close", "w")
+        case "Play Bookmark":
+            item("Add current as bookmark", "bookmarkCurrent", enabled: current != nil)
+            item("Manage Bookmarks", "bookmarks")
+            line()
+            for (i, t) in prefs.bookmarks.enumerated() { item(t.title, "bm:\(i)") }
+        case "Play":
+            for (id, key) in [("previous", "Z"), ("play", "X"), ("pause", "C"), ("stop", "V"), ("next", "B")]
+            { item(id.capitalized + "     " + key, id) }
+            line()
+            item("Back 5 Seconds", "back")
+            item("Forward 5 Seconds", "forward")
+            item("Jump to Time…", "jumpTime")
+            item("Jump to File…", "jump")
+            item("Stop After Current", "after", on: stopAfter)
+            line()
+            item("Shuffle", "shuffle", on: prefs.queue.shuffle)
+            item("Repeat Playlist", "all", on: prefs.queue.loop == 1)
+            item("Repeat Track", "one", on: prefs.queue.loop == 2)
+            item("Mute", "mute", on: prefs.muted)
+        case "View", "Library.View":
+            item("Media Library", "ml", on: lib.isVisible)
+            item("Playlist Editor", "pl", on: list.isVisible)
+            item("Video / Visualization", "video", on: video.isVisible)
+            item("Configuration Drawer", "config", on: prefs.showEQ)
+            item("Windowshade", "shade", on: player.shaded)
+            item("Bookmarks", "bookmarks")
+            line()
+            item("File Info…", "info", enabled: current != nil || !activeTable.selectedTracks.isEmpty)
+            item("Arrange Windows", "arrange")
+        case "Options":
+            item("Always on Top", "top", on: prefs.onTop)
+            item("Global Volume Keys", "hotkeys", on: prefs.globalKeys)
+            item("Autoscroll Title", "ticker", on: prefs.scrollTitle)
+            item("Time Remaining", "time", on: prefs.remaining)
+            sub("Scaling")
+            sub("Visualization")
+            sub("Equalizer Presets", "Presets")
+        case "Scaling":
+            for (i, value) in Settings.scales.enumerated() {
+                item("\(Settings.scalePercentages[i])%", "scale\(i)", on: prefs.scale == value)
+            }
+        case "Visualization":
+            for (i, n) in visualizationNames.enumerated() {
+                item(n, "vis\(i)", on: prefs.visual == i)
+            }
+        case "Presets", "Load Preset":
+            if name == "Presets" {
+                item("Save Preset…", "saveEQ")
+                line()
+            }
+            for name in presets.keys.sorted() {
+                item(name, "preset:" + name, on: prefs.gains == presets[name])
+            }
+        case "Help":
+            item("Keyboard Shortcuts", "help")
+            item("WinAmp Basics", "guide")
+            item("About WinAmp-mac", "about")
+        case "Playlist":
+            sub("Add")
+            sub("Remove", "Rem")
+            sub("Select", "Sel")
+            sub("Manage")
+        case "Add", "libraryMenu":
+            item("Add Files…", "addFiles")
+            item("Add Folder…", "addFolder")
+            item("Add URL…", "addURL")
+            item("Search YouTube", "searchQueue")
+            item("Open Playlist…", "load")
+        case "Rem":
+            item("Remove Selected", "delete")
+            item("Remove Unselected", "crop")
+            item("Remove All", "clear")
+        case "Sel":
+            item("Select All", "selectAll")
+            item("Select None", "none")
+            item("Invert Selection", "invert")
+        case "Misc":
+            sub("Sort")
+            item("Jump to File…", "jump")
+            item("File Info", "info")
+        case "Sort":
+            item("Sort by Title", "sortTitle")
+            item("Sort by Filename", "sortFile")
+            item("Sort by Path", "sortPath")
+            item("Reverse", "reverse")
+            item("Randomize", "random")
+        case "Manage":
+            item("New Playlist", "clear")
+            item("Open Playlist…", "load")
+            item("Save Playlist…", "save")
+        case "Rows":
+            item("Play", "playSelection")
+            item("Enqueue", "enqueue")
+            item("Bookmark", "bookmark")
+            if activeTable === library && library.section == "Bookmarks" { item("Edit…", "edit") }
+            item("Copy Location", "copyURL")
+            item("Remove", "delete", enabled: activeTable === playlist || library.section != "Radio Browser")
+        default: break
+        }
+        return m
+    }
+    @objc func invoke(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { action(id) } }
+    func action(_ id: String, from owner: Surface? = nil) {
+        let table = (owner as? LibraryView) ?? activeTable
+        switch id {
+        case "quit": NSApp.terminate(nil)
+        case "hide": NSApp.hide(nil)
+        case "minimize": main.miniaturize(nil)
+        case "close":
+            if NSApp.keyWindow === lib {
+                action("ml")
+            } else if NSApp.keyWindow === list {
+                action("pl")
+            } else if NSApp.keyWindow === video {
+                action("video")
+            } else if NSApp.keyWindow === main {
+                action("quit")
+            } else {
+                NSApp.keyWindow?.performClose(nil)
+            }
+        case "about":
+            PlayerDialog(
+                "About WinAmp-mac",
+                text:
+                    "WinAmp-mac\nWinamp Modern++ skin by Eris Lund / WACUP\nRadio directory by Radio Browser"
+            ).run()
+        case "guide":
+            NSWorkspace.shared.open(
+                URL(string: "https://www.ux1.eiu.edu/~bbeakley/howto/winamp/winamp1.htm")!)
+        case "help":
+            for (index, page) in Shortcuts.helpPages.enumerated() {
+                let next = index + 1 < Shortcuts.helpPages.count
+                let dialog = PlayerDialog(
+                    "Keys • " + page.0, text: page.1, primary: next ? "Next" : "Done",
+                    secondary: next ? "Close" : nil)
+                if !dialog.run() { break }
+            }
+        case "previous": next(-1)
+        case "next": next(1)
+        case "play": play()
+        case "pause": pause()
+        case "stop": stop()
+        case "after":
+            stopAfter.toggle()
+            flash(stopAfter ? "Stop after current" : "Continuous playback")
+        case "forward": seek(elapsed + 5)
+        case "back": seek(elapsed - 5)
+        case "shuffle": toggleShuffle()
+        case "repeat": toggleRepeat()
+        case "all": prefs.queue.loop = prefs.queue.loop == 1 ? 0 : 1
+        case "one": prefs.queue.loop = prefs.queue.loop == 2 ? 0 : 2
+        case "mute":
+            prefs.muted.toggle()
+            applyVolume()
+            flash(prefs.muted ? "Mute on" : "Mute off")
+        case "time": prefs.remaining.toggle()
+        case "open": openFiles()
+        case "folder": openFiles(folder: true)
+        case "addFiles": openFiles(append: true)
+        case "addFolder": openFiles(append: true, folder: true)
+        case "load": openFiles(playlistOnly: true)
+        case "save": savePlaylist()
+        case "url", "addURL":
+            if let s = prompt(
+                id == "url" ? "Play URL" : "Enqueue", placeholder: "YouTube link, station URL or search")
+            {
+                enter(s, enqueue: id == "addURL")
+            }
+        case "searchQueue":
+            if let query = prompt("Search YouTube", placeholder: "Song, artist or YouTube link") {
+                enter(query, enqueue: true)
+            }
+        case "search", "bookmarks":
+            if !lib.isVisible { action("ml") }
+            lib.makeKeyAndOrderFront(nil)
+            library.choose(id == "search" ? "YouTube" : "Bookmarks")
+        case "bookmarkCurrent": if let t = current { bookmark(t) }
+        case "top":
+            prefs.onTop.toggle()
+            configureWindows()
+        case "ticker": prefs.scrollTitle.toggle()
+        case "hotkeys":
+            prefs.globalKeys.toggle()
+            registerKeys()
+        case "ml":
+            prefs.showLibrary.toggle()
+            if prefs.showLibrary {
+                lib.keepOnScreen()
+                lib.makeKeyAndOrderFront(nil)
+                if list.isVisible { fitPlaylist() }
+            } else {
+                lib.orderOut(nil)
+            }
+        case "pl":
+            prefs.showPlaylist.toggle()
+            if prefs.showPlaylist {
+                fitPlaylist()
+                list.makeKeyAndOrderFront(nil)
+            } else {
+                list.orderOut(nil)
+            }
+        case "shade":
+            player.shaded.toggle()
+            resizeMain()
+        case "config":
+            if player.shaded {
+                player.shaded = false
+                prefs.showEQ = true
+            } else {
+                prefs.showEQ.toggle()
+            }
+            if player.showingThemes { player.themes.select(prefs.theme) }
+            player.eqFocused = prefs.showEQ && player.configTab == 0
+            resizeMain()
+        case "arrange": position()
+        case "video":
+            if video.isVisible {
+                hideVideo()
+            } else {
+                showVideo(movie: source?.hls != nil)
+            }
+        case "normalVideo", "doubleVideo":
+            video.resizeToFit(id == "normalVideo" ? VideoView.normalSize : VideoView.doubleSize)
+            video.keepOnScreen()
+        case "external": if let url = current?.url { NSWorkspace.shared.open(url) }
+        case "visual":
+            prefs.visual = (prefs.visual + 1) % 3
+            if prefs.visual == 2 { spectrum.reset() }
+            flash(prefs.visual == 2 ? "Visualization off" : visualizationNames[prefs.visual])
+        case "eq", "autoEQ", "cross", "fadeDown", "fadeUp":
+            if id == "eq" { prefs.eq.toggle() }
+            if id == "autoEQ" {
+                prefs.autoEQ.toggle()
+                if prefs.autoEQ, let t = current, t.url.isFileURL {
+                    if let saved = prefs.byTrack[t.location] {
+                        prefs.gains = saved
+                        prefs.eq = true
+                    } else {
+                        prefs.byTrack[t.location] = prefs.gains
+                    }
+                }
+            }
+            if id == "cross" {
+                prefs.crossfade.toggle()
+                if !prefs.crossfade, outgoing != nil {
+                    outgoing?.stop()
+                    outgoing = nil
+                    applyVolume()
+                }
+            }
+            if (id == "fadeUp" || id == "fadeDown") && !prefs.crossfade { return }
+            if id == "fadeDown" { prefs.fadeSeconds = max(1, prefs.fadeSeconds - 1) }
+            if id == "fadeUp" { prefs.fadeSeconds = min(20, prefs.fadeSeconds + 1) }
+            updateEQ()
+            if id == "eq" {
+                reportEQ(prefs.eq ? "Equalizer on" : "Equalizer off")
+            } else if stream != nil {
+                flash("Local files only")
+            }
+        case "saveEQ":
+            if let name = prompt("Save Equalizer Preset", placeholder: "Name") {
+                prefs.presets[name] = prefs.gains
+            }
+        case "jumpTime":
+            if let text = prompt("Jump to Time", placeholder: "mm:ss") {
+                let seconds = text.split(separator: ":").reduce(0.0) { $0 * 60 + (Double($1) ?? 0) }
+                if seconds.isFinite { seek(seconds) }
+            }
+        case "jump":
+            if let s = prompt("Jump to File", placeholder: "Title or track number") {
+                if let i = Int(s), i > 0 {
+                    playAt(i - 1)
+                } else if let i = prefs.queue.tracks.firstIndex(where: {
+                    $0.title.localizedCaseInsensitiveContains(s)
+                }) {
+                    playAt(i)
+                }
+            }
+        case "info":
+            if let t =
+                ((owner as? LibraryView)?.selectedTracks.first
+                    ?? (NSApp.keyWindow === list ? playlist.selectedTracks.first : nil)) ?? current
+            {
+                PlayerDialog(
+                    "File Info", text: t.title + "\n" + t.location + "\n" + (t.duration.map(clockText) ?? "")
+                ).run()
+            } else {
+                flash("No track selected")
+            }
+        case "playSelection", "bookmark", "enqueue", "edit": table.perform(id)
+        case "copyURL":
+            if let t = table.selectedTracks.first {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(t.location, forType: .string)
+            }
+        case "delete":
+            if table === playlist || library.section != "Radio Browser" {
+                table.perform("remove")
+            }
+        case "crop": removeQueue(IndexSet(playlist.rows.indices).subtracting(playlist.selected))
+        case "clear": removeQueue(IndexSet(playlist.rows.indices))
+        case "selectAll": table.selected = IndexSet(table.rows.indices)
+        case "none": playlist.selected = []
+        case "invert": playlist.selected = IndexSet(playlist.rows.indices).subtracting(playlist.selected)
+        case "sortTitle", "sortFile", "sortPath", "random", "reverse":
+            // Sort indexes so repeated titles and duplicate URLs keep their identity.
+            let old = prefs.queue.index
+            let tracks = prefs.queue.tracks
+            var order = Array(tracks.indices)
+            if id == "random" {
+                order.shuffle()
+            } else if id == "reverse" {
+                order.reverse()
+            } else {
+                func key(_ i: Int) -> String {
+                    let t = tracks[i]
+                    return id == "sortFile"
+                        ? t.url.lastPathComponent : id == "sortPath" ? t.location : t.title
+                }
+                order.sort { key($0).localizedStandardCompare(key($1)) == .orderedAscending }
+            }
+            let selected = playlist.selected
+            prefs.queue.tracks = order.map { tracks[$0] }
+            if let i = order.firstIndex(of: old) {
+                prefs.queue.select(i)
+                playlist.reveal(i)
+                if !selected.isEmpty {
+                    playlist.selected = IndexSet(order.indices.filter { selected.contains(order[$0]) })
+                    playlist.anchor = playlist.selected.first ?? i
+                }
+            }
+        default:
+            if id.hasPrefix("allBands:"), let gain = Double(id.dropFirst(9)), [-12, 0, 12].contains(gain) {
+                for index in 1...10 { prefs.gains[index] = gain }
+                updateEQ(saveGains: true)
+                reportEQ("All bands  " + String(Int(gain)) + " dB")
+            }
+            if id.hasPrefix("bm:"), let i = Int(id.dropFirst(3)), prefs.bookmarks.indices.contains(i) {
+                add([prefs.bookmarks[i]], replace: true)
+            }
+            if id.hasPrefix("preset:"), let gains = presets[String(id.dropFirst(7))] {
+                prefs.gains = gains
+                prefs.eq = true
+                updateEQ(saveGains: true)
+                reportEQ("Preset • " + String(id.dropFirst(7)))
+            }
+            if let i = Int(id.suffix(1)) {
+                if id.hasPrefix("scale") {
+                    let logical = main.logicalSize.width
+                    prefs.scale = Settings.scales[i]
+                    resizeMain(width: logical * prefs.scale)
+
+                }
+                if id.hasPrefix("vis") {
+                    prefs.visual = i
+                    if i == 2 { spectrum.reset() }
+                }
+            }
+        }
+        refresh()
+    }
+}
