@@ -50,7 +50,7 @@ enum SkinType {
         guard let path = headings[name], let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
         ctx.translateBy(x: floor(rect.midX - path.boundingBoxOfPath.width / 2), y: rect.minY + 3)
-        ctx.setFillColor(NSColor.black.cgColor)
+        ctx.setFillColor(NSColor.menuInk.cgColor)
         ctx.addPath(path)
         ctx.fillPath()
         ctx.restoreGState()
@@ -190,7 +190,9 @@ struct TickerLine {
         ctx.fillPath()
         ctx.restoreGState()
         for (offset, text) in fallback {
-            text.draw(at: P(x: x.rounded() + offset, y: midY - text.size().height / 2))
+            let run = NSMutableAttributedString(attributedString: text)
+            run.addAttribute(.foregroundColor, value: ink, range: NSRange(location: 0, length: run.length))
+            run.draw(at: P(x: x.rounded() + offset, y: midY - text.size().height / 2))
         }
     }
 }

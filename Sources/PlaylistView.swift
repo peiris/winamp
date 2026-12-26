@@ -12,9 +12,9 @@ extension LibraryView {
             let track = rows[i]
             let y = top + CGFloat(i - offset) * rowHeight
             let row = R(left, y, tableWidth, rowHeight)
-            if selected.contains(i) { fill(row, NSColor(0x6788c9)) }
+            if selected.contains(i) { fill(row, .selectedFace) }
             if dragIndex == i { fill(R(left, y, tableWidth, 1.5), .white) }
-            let ink = i == current ? NSColor(0xb0d8ff) : NSColor.white
+            let ink = NSColor.rowInk(selected: selected.contains(i), playing: i == current)
             let number = String(i + 1) + "."
             func right(_ text: String, _ edge: CGFloat) -> CGFloat {
                 let width = ceil((text as NSString).size(withAttributes: [.font: font]).width)

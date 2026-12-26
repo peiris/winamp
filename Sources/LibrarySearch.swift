@@ -51,7 +51,7 @@ struct LibrarySearch {
         metal.line(to: P(x: view.w - 1, y: 32))
         metal.line(to: P(x: x - 15, y: 32))
         metal.close()
-        metal.metal([0xfafafc, 0xffffff, 0xc6cddc, 0x939bae])
+        metal.metal([0xfafafc, 0xffffff, 0xc6cddc, 0x939bae], .menu)
         lip.edge(NSColor(0x32394c), 0.75)
         Self.drawGlass(bounds)
 
@@ -65,9 +65,12 @@ struct LibrarySearch {
                 let hot = view.hover == id
                 if active || down {
                     let lamp = rounded(key.insetBy(dx: 1, dy: 3), 1.6)
-                    lamp.metal(down ? [0x749bde, 0xbdd9ff] : [0xf7fcff, 0xdceaff, 0xbad5ff])
+                    lamp.metal(down ? [0x749bde, 0xbdd9ff] : [0xf7fcff, 0xdceaff, 0xbad5ff], .key)
                 }
-                let ink = active || down ? NSColor(0x122d62) : hot ? .white : NSColor(0xc0d6ff)
+                let ink =
+                    active || down
+                    ? NSColor(0x122d62, .keyInk).legible(on: NSColor(0xdceaff, .key))
+                    : hot ? .lcdInk : NSColor.lcdInk.withAlphaComponent(0.86)
                 title.draw(x: left + Self.padding, midY: key.midY, ink: ink)
                 view.hit(id, key)
                 left = key.maxX
@@ -77,8 +80,8 @@ struct LibrarySearch {
             line(seam + 0.4, 21.5, seam + 0.4, 33.5, NSColor(0x6a90cb), 0.65)
         }
         func ink(_ id: String) -> NSColor {
-            if view.pressed == id { return NSColor(0x7da5f2) }
-            return view.hover == id ? .white : NSColor(0xd1e4ff)
+            if view.pressed == id { return NSColor.lcdInk.withAlphaComponent(0.6) }
+            return view.hover == id ? .lcdInk : NSColor.lcdInk.withAlphaComponent(0.92)
         }
         magnifier(in: submit, ink: ink("searchSubmit"))
         view.hit("searchSubmit", submit)
@@ -87,7 +90,7 @@ struct LibrarySearch {
             // Keep the prompt on the LCD, behind the transparent editing surface.
             label(
                 Self.prompt, text, 11,
-                NSColor(0xc0d5fb), menuFont: view.search.font)
+                NSColor.lcdInk.withAlphaComponent(0.9), menuFont: view.search.font)
         } else {
             let stroke = ink("searchClear")
             let center = clear.maxX - Self.padding - Self.clearWidth / 2
@@ -101,7 +104,7 @@ struct LibrarySearch {
     static func drawGlass(_ bounds: R) {
         Hardware.searchBezel.draw(bounds, radius: 6.5)
         let glass = rounded(bounds.insetBy(dx: 2.1, dy: 2.1), 4.4)
-        glass.metal([0x142851, 0x385998, 0x294980, 0x18376b, 0x0b2050, 0x1a3971])
+        glass.metal([0x142851, 0x385998, 0x294980, 0x18376b, 0x0b2050, 0x1a3971], .display)
         glass.clipped { lcdGrid(glass.bounds, inset: 1) }
     }
 

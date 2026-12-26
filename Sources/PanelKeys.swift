@@ -38,16 +38,16 @@ extension PlayerView {
             Hardware.panelKey.draw(R(x - 11, y - 8.5, 22, 17), down: down, hot: hover == id)
             let c = P(x: x, y: y + (down ? 0.6 : 0))
             if i == 0 {
-                repeatGlyph(P(x: c.x, y: c.y - 0.5), .black, single: app.prefs.queue.loop == 2)
+                repeatGlyph(P(x: c.x, y: c.y - 0.5), .keyInk, single: app.prefs.queue.loop == 2)
             } else {
-                shuffleGlyph(P(x: c.x, y: c.y - 0.25), .black)
+                shuffleGlyph(P(x: c.x, y: c.y - 0.25), .keyInk)
             }
             let on = i == 0 ? app.prefs.queue.loop > 0 : app.prefs.queue.shuffle
             let led = P(x: w - 12.5, y: y - 2)
             if on {
                 NSGradient(
-                    starting: NSColor(0x4c8eff).withAlphaComponent(0.78),
-                    ending: NSColor(0x83baff).withAlphaComponent(0))?.draw(
+                    starting: NSColor(0x4c8eff, .glow).withAlphaComponent(0.78),
+                    ending: NSColor(0x83baff, .glow).withAlphaComponent(0))?.draw(
                         in: NSBezierPath(ovalIn: R(led.x - 6.5, led.y - 6.5, 13, 13)),
                         relativeCenterPosition: .zero)
             }
@@ -132,6 +132,12 @@ extension PlayerView {
         cg.translateBy(x: 0, y: 0.45)
         mark.paint(NSColor.white.withAlphaComponent(0.86))
         cg.translateBy(x: 0, y: -0.45)
-        mark.metal(active ? [0x123987, 0x1d59ba, 0x2a60ac] : [0x05060c, 0x121520, 0x303341])
+        if !active && SkinTheme.current.isPreset {
+            mark.paint(.keyInk)
+            return
+        }
+        mark.metal(
+            active ? [0x123987, 0x1d59ba, 0x2a60ac] : [0x05060c, 0x121520, 0x303341],
+            active ? .active : .keyInk)
     }
 }

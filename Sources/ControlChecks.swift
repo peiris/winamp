@@ -80,6 +80,85 @@
             )
         }
 
+        private func checkThemes() {
+            let saved = (prefs, elapsed, duration, status, spectrum, message, messageUntil)
+            defer {
+                (prefs, elapsed, duration, status, spectrum, message, messageUntil) = saved
+                configureWindows()
+            }
+            let order = SkinTheme.order
+            precondition(order.count == 38 && Set(SkinTheme.all.map(\.name)).count == order.count)
+            precondition(SkinTheme.all[7].name == "Grapes" && SkinTheme.all[9].name == "HaXb0x")
+            for theme in SkinTheme.all.dropFirst(6) {
+                precondition(SkinPart.allCases.allSatisfy { theme.tone($0) != nil }, theme.name)
+            }
+            press(player, "tab2")
+            press(player, "themePrevious")
+            precondition(prefs.theme == order.last!)
+            press(player, "themeNext")
+            precondition(prefs.theme == 0)
+            dragThumb(player, endY: 251)
+            player.displayIfNeeded()
+            precondition(player.hits.contains { $0.0 == "theme" + String(order.last!) } && prefs.theme == 0)
+            dragThumb(player, endY: 162)
+            player.displayIfNeeded()
+            let second = "theme" + String(order[1])
+            let rect = player.hits.first { $0.0 == second }!.1
+            click(player, rect.midX, rect.midY, second, count: 2)
+            precondition(prefs.theme == order[1])
+            precondition(player.themes.key(115) && prefs.theme == 0)
+            press(player, "themeSwitch")
+            precondition(prefs.theme == 0)
+            prefs.gains = [0, -2, 0, 1, 2, 2, 2, 1, 0, 1, 0]
+            status = .playing
+            elapsed = 78
+            duration = 230
+            spectrum = Spectrum()
+            previewSpectrum()
+            messageUntil = .distantFuture
+            var palettes = Set<[Int]>()
+            for i in order {
+                let theme = SkinTheme.all[i]
+                message = theme.name
+                let id = "theme" + String(i)
+                player.displayIfNeeded()
+                if !player.hits.contains(where: { $0.0 == id }) { press(player, "down") }
+                press(player, id)
+                precondition(prefs.theme == i && player.themes.selection == i && SkinTheme.current === theme)
+                precondition(library.search.textColor == NSColor.lcdInk)
+                precondition(windows.allSatisfy { $0.contentView?.layer?.filters?.isEmpty != false })
+                let signature = [
+                    theme.rgb(0x1a3872, .display), theme.rgb(0xdce2ec), theme.rgb(0xffffff, .digits),
+                    theme.rgb(0xcbd2df, .shelf),
+                ]
+                precondition(palettes.insert(signature).inserted, theme.name)
+                if i == 7 {
+                    press(player, "down")
+                    press(player, "down")
+                    capture(player, "grapes")
+                    press(player, "up")
+                    press(player, "up")
+                }
+                if CommandLine.arguments.contains("--previews") {
+                    player.configTab = 0
+                    player.needsDisplay = true
+                    capture(player, "theme-\(i)")
+                    player.configTab = 2
+                    player.needsDisplay = true
+                    capture(library, "library-theme-\(i)")
+                }
+            }
+            press(player, "themeNext")
+            precondition(prefs.theme == 0)
+            if CommandLine.arguments.contains("--previews") {
+                try! JSONEncoder().encode(SkinTheme.all.map(\.name)).write(
+                    to: URL(fileURLWithPath: ".build/theme-names.json"))
+            }
+            print(
+                "Single-click theme changes, keyboard, cycling, scrolling and distinct palettes passed for",
+                palettes.count, "themes")
+        }
+
         func checkSubwindows() {
             checkRadioEQ()
             let old = prefs
@@ -105,39 +184,7 @@
                 press(player, "scale\(i)")
                 precondition(prefs.scale == [1.25, 1.5625, 1.875, 2.5][i])
             }
-            press(player, "tab2")
-            messageUntil = .distantPast
-            var shades = Set<Int>()
-            press(player, "themePrevious")
-            precondition(prefs.theme == SkinTheme.all.count - 1)
-            press(player, "themeNext")
-            precondition(prefs.theme == 0)
-            dragThumb(player, endY: 251)
-            player.displayIfNeeded()
-            precondition(player.hits.contains { $0.0 == "theme9" } && prefs.theme == 0)
-            dragThumb(player, endY: 162)
-            player.displayIfNeeded()
-            let second = player.hits.first { $0.0 == "theme1" }!.1
-            click(player, second.midX, second.midY, "theme1", count: 2)
-            precondition(prefs.theme == 1)
-            press(player, "themePrevious")
-            for i in Array(SkinTheme.all.indices.dropFirst()) + [0] {
-                if i == 0 { press(player, "themeNext") }
-                if !player.hits.contains(where: { $0.0 == "theme\(i)" }) && i != 0 { press(player, "down") }
-                let applied = prefs.theme
-                press(player, "theme\(i)")
-                precondition(prefs.theme == applied && player.themes.selection == i)
-                press(player, "themeSwitch")
-                precondition(prefs.theme == i && SkinTheme.current === SkinTheme.all[i])
-                precondition(windows.allSatisfy { $0.contentView?.layer?.filters?.isEmpty != false })
-                precondition(shades.insert(SkinTheme.current.rgb(0x1a3872)).inserted)
-                if i == 7 {
-                    press(player, "down")
-                    press(player, "down")
-                }
-                capture(player, "theme-\(i)")
-                if i == 1 { capture(library, "library-graphite") }
-            }
+            checkThemes()
             press(player, "tab0")
             press(player, "config")
             precondition(!prefs.showEQ)

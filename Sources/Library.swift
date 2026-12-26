@@ -103,6 +103,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         styleSearchEditor()
     }
     func styleSearchEditor() {
+        search.textColor = .lcdInk
         search.styleEditor()
     }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -328,7 +329,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             searchBar.draw(in: self, filter: musicFilter)
         }
         let table = tableRect
-        fill(table, NSColor(0x1c3d7d))
+        fill(table, .listFace)
         outline(table.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         if !isQueue {
             NSGraphicsContext.saveGraphicsState()
@@ -352,7 +353,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     : R(divider, header.minY, columns - titleWidth + 14, header.height)
                 let id = i == 0 ? "title" : "location"
                 label(
-                    names[i] + (sortColumn == id ? (ascending ? "  ▲" : "  ▼") : ""), r.insetBy(dx: 5, dy: 0))
+                    names[i] + (sortColumn == id ? (ascending ? "  ▲" : "  ▼") : ""), r.insetBy(dx: 5, dy: 0),
+                    11, .caseInk)
                 hit(id, r.intersection(header))
             }
             if !showingResults && divider > left && divider < left + tableWidth {
@@ -374,7 +376,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                             ? (showingResults
                                 ? resultMessage : "Search YouTube")
                             : "No items in \(section)")
-            label(prompt, table.insetBy(dx: 8, dy: 0), 12, NSColor(0xd6e1fa), center: true)
+            label(prompt, table.insetBy(dx: 8, dy: 0), 12, .rowInk(selected: false), center: true)
         }
         if isQueue {
             paintQueueRows(table)
@@ -383,10 +385,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 let row = rows[i]
                 let y = top + CGFloat(i - offset) * 16
                 let r = R(left, y, tableWidth, 16)
-                if selected.contains(i) { fill(r, NSColor(0x6788c9)) }
-                label(row.title, R(left + 5 - horizontal, y, titleWidth - 9, 16), 11, .white)
+                if selected.contains(i) { fill(r, .selectedFace) }
+                let ink = NSColor.rowInk(selected: selected.contains(i))
+                label(row.title, R(left + 5 - horizontal, y, titleWidth - 9, 16), 11, ink)
                 let detail = showingResults ? row.duration.map(trackTime) ?? "—" : row.location
-                label(detail, R(divider + 5, y, columns - titleWidth - 8, 16), 11, .white)
+                label(detail, R(divider + 5, y, columns - titleWidth - 8, 16), 11, ink)
                 hit("row\(i)", r)
             }
         }
@@ -405,7 +408,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     func paintSidebar() {
         // Follow the lower edge of the results horizontal scrollbar.
         let r = R(6, 40, sidebar - 6, h - 75)
-        fill(r, NSColor(0x1c3d7d))
+        fill(r, .listFace)
         outline(r.insetBy(dx: -1, dy: -1), NSColor(0x151925))
         hit("sidebar", R(sidebar, r.minY, 10, r.height))
         var y: CGFloat = 43
@@ -417,7 +420,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             let visible = collapsed.contains(group) ? [] : items
             for name in [group] + visible where y + 16 < r.maxY {
                 let row = R(7, y, sidebar - 8, 16)
-                if section == name { fill(row, NSColor(0x577ab4)) }
+                if section == name { fill(row, NSColor(0x577ab4, .selection)) }
                 let child = name != group
                 if child {
                     for k in stride(from: 0, to: name == items.last ? 8 : 16, by: 2) {
@@ -426,12 +429,13 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     fill(R(16, y + 8, 8, 1), NSColor(0x9baecb))
                 }
                 let x: CGFloat = child ? 27 : items.isEmpty ? 10 : 24
-                label(name, R(x, y, sidebar - x, 16), 11, .white)
+                let ink = NSColor.rowInk(selected: section == name)
+                label(name, R(x, y, sidebar - x, 16), 11, ink)
                 hit("nav:" + name, row)
                 if !child && !items.isEmpty {
                     outline(R(12, y + 4, 7.5, 7.5), NSColor(0xdce7fc))
-                    line(13.6, y + 7.75, 17.9, y + 7.75, .white, 0.9)
-                    if collapsed.contains(group) { line(15.75, y + 5.6, 15.75, y + 9.9, .white, 0.9) }
+                    line(13.6, y + 7.75, 17.9, y + 7.75, ink, 0.9)
+                    if collapsed.contains(group) { line(15.75, y + 5.6, 15.75, y + 9.9, ink, 0.9) }
                     hit("fold:" + group, R(7, y, 16, 16))
                 }
                 y += 17
@@ -440,7 +444,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     private func paintHorizontalScrollBar(_ r: R) {
         let x = r.maxX
-        fill(R(left, r.maxY, resultsWidth, 13), NSColor(0x152b59))
+        fill(R(left, r.maxY, resultsWidth, 13), NSColor(0x152b59, .list))
         button("left", "", R(left, r.maxY, 14, 13), enabled: horizontal > 0)
         button(
             "right", "", R(x, r.maxY, 14, 13), enabled: horizontal < columns - tableWidth

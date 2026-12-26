@@ -52,7 +52,7 @@ extension PlayerView {
         shelf.curve(to: P(x: 301, y: 24), controlPoint1: P(x: 294, y: 5), controlPoint2: P(x: 287, y: 24))
         shelf.close()
         shelf.edge(NSColor(0x283041).withAlphaComponent(0.42), 2)
-        shelf.metal([0xffffff, 0xe5e9f1, 0xc5ccdb, 0xb7bfce, 0xe1e5ef, 0xf0f3fa])
+        shelf.metal([0xffffff, 0xe5e9f1, 0xc5ccdb, 0xb7bfce, 0xe1e5ef, 0xf0f3fa], .shelf)
         shelf.edge(NSColor(0x404959), 0.8)
     }
 
@@ -60,7 +60,7 @@ extension PlayerView {
         let lcd = R(r.minX + 3, 4, r.width - 6, 14)
         let screen = rounded(lcd, 3.2)
         Hardware.socket.draw(lcd.insetBy(dx: -1.8, dy: -1.8), radius: 5)
-        screen.metal([0x152a54, 0x335594, 0x1a366a, 0x0c214c])
+        screen.metal([0x152a54, 0x335594, 0x1a366a, 0x0c214c], .display)
         screen.edge(NSColor(0x071431), 0.8)
         screen.clipped {
             for y in stride(from: 5.5, through: 16, by: 2.0) {
@@ -71,7 +71,7 @@ extension PlayerView {
             let clock = TickerLine((remaining ? "-" : "") + clockText(time), shaded: true)
             let timer = R(lcd.minX, lcd.minY, min(lcd.width, max(46, clock.width + 6)), lcd.height)
             NSBezierPath(rect: timer).clipped {
-                clock.draw(x: timer.midX - clock.width / 2, midY: timer.midY)
+                clock.draw(x: timer.midX - clock.width / 2, midY: timer.midY, ink: .lcdInk)
             }
             hit("time", timer)
             var end = lcd.maxX - 3

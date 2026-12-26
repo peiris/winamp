@@ -19,7 +19,7 @@ extension App {
                     "reference-list", "reference-player", "ticker", "eq", "player", "playing", "wide",
                     "visualization", "playlist", "icons-150",
                     "icons-active", "eq-active", "library", "options", "themes", "shade", "shade-wide",
-                    "music-search", "suggestions", "video-frame",
+                    "music-search", "suggestions", "video-frame", "grapes",
                 ]
                 .contains(name) || name.hasPrefix("theme-")
             {

@@ -6,7 +6,9 @@ final class ThemeList {
     private var limit: Int { max(0, SkinTheme.all.count - page) }
     private var first = 0
     private var grab: CGFloat = 0
+    private var wheelRemainder: CGFloat = 0
     private(set) var selection = 0
+    private var row: Int { SkinTheme.order.firstIndex(of: selection) ?? 0 }
 
     private func bar(_ view: PlayerView) -> LibraryScrollBar {
         LibraryScrollBar(
@@ -18,47 +20,54 @@ final class ThemeList {
     }
     func select(_ index: Int) {
         selection = min(SkinTheme.all.count - 1, max(0, index))
-        first = min(selection, max(first, selection - page + 1))
+        first = min(row, max(first, row - page + 1))
     }
-    private func apply() {
+    private func move(to row: Int) {
+        apply(SkinTheme.order[min(SkinTheme.order.count - 1, max(0, row))])
+    }
+    private func apply(_ index: Int) {
+        select(index)
+        guard app.prefs.theme != selection else { return }
         app.prefs.theme = selection
         app.configureWindows()
-        app.refresh()
+        app.save()
     }
-    func click(_ id: String, double: Bool) -> Bool {
+    func click(_ id: String) -> Bool {
         switch id {
         case "up": first = max(0, first - 1)
         case "down": first = min(limit, first + 1)
         case "scroll", "thumb": break
-        case "themeSwitch": apply()
+        case "themeSwitch": apply(selection)
         case "themePrevious", "themeNext":
             let n = SkinTheme.all.count
-            select((app.prefs.theme + (id == "themeNext" ? 1 : -1) + n) % n)
-            apply()
+            let current = SkinTheme.order.firstIndex(of: app.prefs.theme) ?? 0
+            move(to: (current + (id == "themeNext" ? 1 : -1) + n) % n)
         default:
             guard id.hasPrefix("theme"), let i = Int(id.dropFirst(5)), SkinTheme.all.indices.contains(i)
             else { return false }
-            select(i)
-            if double { apply() }
+            apply(i)
         }
         return true
     }
     func key(_ code: UInt16) -> Bool {
         switch code {
-        case 125: select(selection + 1)
-        case 126: select(selection - 1)
-        case 116: select(selection - page)
-        case 121: select(selection + page)
-        case 115: select(0)
-        case 119: select(SkinTheme.all.count - 1)
-        case 36, 76: apply()
+        case 125: move(to: row + 1)
+        case 126: move(to: row - 1)
+        case 116: move(to: row - page)
+        case 121: move(to: row + page)
+        case 115: move(to: 0)
+        case 119: move(to: SkinTheme.order.count - 1)
+        case 36, 76: apply(selection)
         default: return false
         }
         return true
     }
     func scroll(_ event: NSEvent) {
-        let delta = event.scrollingDeltaY / (event.hasPreciseScrollingDeltas ? rowHeight : 1)
-        first = min(limit, max(0, first - Int(delta.rounded(.awayFromZero))))
+        if event.phase == .began { wheelRemainder = 0 }
+        wheelRemainder += event.scrollingDeltaY / (event.hasPreciseScrollingDeltas ? rowHeight : 1)
+        let steps = Int(wheelRemainder)
+        wheelRemainder -= CGFloat(steps)
+        first = min(limit, max(0, first - steps))
     }
     func start(at p: P, in view: PlayerView) -> Bool {
         let rail = bar(view)
@@ -100,17 +109,20 @@ final class ThemeList {
         well.metal([0x47546d, 0x8693ad, 0x6a7890, 0x94a1b9])
         well.edge(NSColor(0x616b84), 0.8)
         fill(list, .black)
+        let highlight = NSColor(0x637fc1, .selection).legible(on: .black, minimum: 1.9)
         for row in 0..<page where first + row < SkinTheme.all.count {
-            let index = first + row
+            let index = SkinTheme.order[first + row]
             let id = "theme" + String(index)
             let rect = R(list.minX + 2.5, list.minY + 3 + CGFloat(row) * rowHeight, list.width - 5, rowHeight)
             let selected = index == selection
-            if selected || view.hover == id { fill(rect, NSColor(selected ? 0x637fc1 : 0x1a315b)) }
-            label(SkinTheme.all[index].name, rect.insetBy(dx: 2, dy: 0), 11.5, .white, bold: selected)
+            if selected || view.hover == id { fill(rect, highlight.withAlphaComponent(selected ? 1 : 0.32)) }
+            label(
+                SkinTheme.all[index].name, rect.insetBy(dx: 2, dy: 0), 11.5,
+                selected ? NSColor.white.legible(on: highlight) : .white, bold: selected)
             view.hit(id, rect)
         }
         rail.draw(in: view)
-        let ink = NSColor(0x233053)
+        let ink = NSColor(0x233053).legible(on: NSColor(0xe3e7f0))
         let font = NSFont(name: "Arial-Black", size: 16) ?? .systemFont(ofSize: 16, weight: .black)
         let title = NSAttributedString(
             string: "COLOR", attributes: [.font: font, .kern: 1.75, .foregroundColor: ink])
@@ -120,7 +132,7 @@ final class ThemeList {
             attributes: [
                 .font: NSFont(name: "Arial-BoldMT", size: 10.5) ?? font, .kern: 1.2, .foregroundColor: ink,
             ])
-        subtitle.draw(at: P(x: x + 307 - subtitle.size().width, y: 193))
+        subtitle.draw(at: P(x: x + 307 - subtitle.size().width, y: 194.5))
         let arrows = R(x + 222, 233, 25, 15)
         for (i, id) in ["themePrevious", "themeNext"].enumerated() {
             let half = R(
@@ -130,7 +142,7 @@ final class ThemeList {
             }
             triangle(
                 P(x: half.midX + (i == 0 ? 1 : -1), y: half.midY), width: 3.5, height: 5.5,
-                direction: P(x: i == 0 ? -1 : 1, y: 0), ink: .black)
+                direction: P(x: i == 0 ? -1 : 1, y: 0), ink: .keyInk)
             view.hit(id, half.insetBy(dx: 0, dy: -3))
         }
         line(arrows.midX, arrows.minY + 1, arrows.midX, arrows.maxY - 1, ink, 0.8)

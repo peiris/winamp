@@ -8,7 +8,7 @@ func lcdGrid(_ r: R, inset: CGFloat) {
         grid.line(to: P(x: r.maxX - inset, y: y))
     }
     grid.setLineDash([0.08, 1.92], count: 2, phase: 0)
-    grid.edge(NSColor(0x060b24).withAlphaComponent(0.32), 1.02)
+    grid.edge(NSColor(0x060b24, .display).withAlphaComponent(0.32), 1.02)
 }
 
 extension PlayerView {
@@ -16,20 +16,29 @@ extension PlayerView {
         let r = R(6, 39, w - 51, 64)
         let screen = rounded(r.insetBy(dx: 2.2, dy: 2.2), 9.8)
         screen.clipped {
-            screen.metal([0x314e84, 0x31508a, 0x1a3872, 0x274584, 0x071b49])
+            screen.metal([0x314e84, 0x31508a, 0x1a3872, 0x274584, 0x071b49], .display)
         }
         Hardware.bezel.draw(r, radius: 12)
         screen.clipped {
-            fill(R(r.minX, 81, r.width, 21), NSColor(0x000c2a).withAlphaComponent(0.40))
+            let lower = R(r.minX, 81, r.width, 21)
+            if SkinTheme.current.isPreset {
+                gradient(lower, 0x1d386d, 0x0b2046, .ticker)
+            } else {
+                fill(lower, NSColor(0x000c2a).withAlphaComponent(0.40))
+            }
             lcdGrid(r, inset: 4.6)
-            line(11, 80.7, r.maxX - 4, 80.7, NSColor(0x395991), 0.6)
+            line(11, 80.7, r.maxX - 4, 80.7, NSColor(0x395991, .display), 0.6)
             drawClock()
             paintFormat()
             let vis = R(w - 137, 51, 71, 25)
             for step in 0...5 {
                 let y = vis.minY + CGFloat(step) * 5
-                line(vis.minX - 3, y, vis.maxX + 3, y, NSColor(0x99b7ec).withAlphaComponent(0.15), 0.55)
-                for x in [vis.minX - 3, vis.maxX + 2] { line(x, y, x + 1, y, NSColor(0x90afe3), 0.8) }
+                line(
+                    vis.minX - 3, y, vis.maxX + 3, y, NSColor(0x99b7ec, .digits).withAlphaComponent(0.15),
+                    0.55)
+                for x in [vis.minX - 3, vis.maxX + 2] {
+                    line(x, y, x + 1, y, NSColor(0x90afe3, .digits), 0.8)
+                }
             }
             drawScope(vis)
             hit("visual", vis.insetBy(dx: -3, dy: -3))
@@ -44,13 +53,15 @@ extension PlayerView {
         let digits = clockText(time).suffix(time < 600 ? 4 : 6)
         let dim =
             app.status == .paused && Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1) > 0.6
-        let ink = NSColor(0xeaf4ff).withAlphaComponent(dim ? 0.28 : 1)
+        let ink = NSColor(0xeaf4ff, .digits).withAlphaComponent(dim ? 0.28 : 1)
         let status = P(x: 28, y: 62.5)
         switch app.status {
-        case .playing: triangle(status, width: 6, height: 5.5, direction: P(x: 1, y: 0), ink: .white)
-        case .paused: for x in [25.0, 28.0] { fill(R(x, 61, 1.8, 7), .white) }
-        case .loading: for x in [24.0, 27.0, 30.0] { rounded(R(x, 64, 1.8, 1.8), 1).paint(.white) }
-        case .stopped: rounded(R(25, 61.5, 5, 5), 0.55).paint(.white)
+        case .playing:
+            triangle(status, width: 6, height: 5.5, direction: P(x: 1, y: 0), ink: NSColor(0xffffff, .digits))
+        case .paused: for x in [25.0, 28.0] { fill(R(x, 61, 1.8, 7), NSColor(0xffffff, .digits)) }
+        case .loading:
+            for x in [24.0, 27.0, 30.0] { rounded(R(x, 64, 1.8, 1.8), 1).paint(NSColor(0xffffff, .digits)) }
+        case .stopped: rounded(R(25, 61.5, 5, 5), 0.55).paint(NSColor(0xffffff, .digits))
         }
         if remaining { line(17, 64, 21, 64, ink, 1.35) }
         var x: CGFloat = digits.count > 5 ? 33 : digits.count == 4 ? 36 : 34
@@ -68,7 +79,7 @@ extension PlayerView {
 
     private func digit(_ n: Int, x: CGFloat, ink: NSColor) {
         let bits = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f][n]
-        let dark = NSColor(0x91b6fa).withAlphaComponent(0.11)
+        let dark = NSColor(0x91b6fa, .digits).withAlphaComponent(0.11)
         for (i, a, b, c, d) in [
             (0, 1.2, 0.0, 9.0, 0.0), (1, 9.4, 0.6, 9.4, 7.7), (2, 9.4, 8.8, 9.4, 15.9),
             (3, 1.2, 16.5, 9.0, 16.5), (4, 0.8, 8.8, 0.8, 15.9), (5, 0.8, 0.6, 0.8, 7.7),
@@ -95,10 +106,11 @@ extension PlayerView {
         let kb = d.map { String($0.kbps) } ?? sourceAudio?.kbps.map(String.init) ?? "–"
         for (name, value, left) in [("KBPS", kb, 102), ("KHZ", rate, 152)] {
             let x = CGFloat(left)
-            SkinType.micro(name, in: R(x, 54, 16, 7), ink: .white)
+            SkinType.micro(name, in: R(x, 54, 16, 7), ink: NSColor(0xffffff, .digits))
             let tag = R(x + 21, 54, name == "KHZ" ? 15 : 19, 7)
-            rounded(tag, 0.9).paint(NSColor(0xe7f0ff))
-            SkinType.micro(value, in: tag, ink: NSColor(0x102653))
+            rounded(tag, 0.9).paint(NSColor(0xe7f0ff, .digits))
+            SkinType.micro(
+                value, in: tag, ink: NSColor(0x102653, .display).legible(on: NSColor(0xe7f0ff, .digits)))
         }
         let source: String
         if let deck = d {
@@ -109,8 +121,8 @@ extension PlayerView {
                 ? "YOUTUBE" : app.current?.url.isFileURL == false ? "STREAM" : "STEREO"
         }
         let badge = R(101, 64, 42, 9)
-        let blue = NSColor(0x102653)
-        rounded(badge, 1.3).paint(NSColor(0xe1ebff))
+        let blue = NSColor(0x102653, .display).legible(on: NSColor(0xe7f0ff, .digits))
+        rounded(badge, 1.3).paint(NSColor(0xe1ebff, .digits))
         let stereo = source == "STEREO"
         if stereo || source == "MONO" {
             for x in stereo ? [104.4, 107.9] : [107.9] {
@@ -118,11 +130,11 @@ extension PlayerView {
             }
         }
         SkinType.micro(source, in: stereo || source == "MONO" ? R(113, 64, 29, 9) : badge, ink: blue)
-        let muted = NSColor(0x91b6fa).withAlphaComponent(0.18)
-        SkinType.micro("EQ", in: R(192, 54, 11, 7), ink: app.prefs.eq ? .white : muted)
+        let muted = NSColor(0x91b6fa, .digits).withAlphaComponent(0.18)
+        SkinType.micro("EQ", in: R(192, 54, 11, 7), ink: app.prefs.eq ? NSColor(0xffffff, .digits) : muted)
         let loop = app.prefs.queue.loop
-        repeatGlyph(P(x: 184, y: 70.5), loop > 0 ? .white : muted, single: loop == 2)
-        shuffleGlyph(P(x: 199, y: 70.5), app.prefs.queue.shuffle ? .white : muted)
+        repeatGlyph(P(x: 184, y: 70.5), loop > 0 ? NSColor(0xffffff, .digits) : muted, single: loop == 2)
+        shuffleGlyph(P(x: 199, y: 70.5), app.prefs.queue.shuffle ? NSColor(0xffffff, .digits) : muted)
         hit("eq", R(192, 52, 15, 11))
         hit("repeat", R(177, 63, 15, 12))
         hit("shuffle", R(192, 63, 15, 12))
@@ -147,8 +159,9 @@ extension PlayerView {
         let x =
             r.minX + max(0, (r.width - tickerLine.width) / 2) - shift.truncatingRemainder(dividingBy: span)
         NSBezierPath(rect: r).clipped {
-            tickerLine.draw(x: x, midY: r.midY)
-            if scroll && x + span < r.maxX { tickerLine.draw(x: x + span, midY: r.midY) }
+            let ink = NSColor(0xffffff, shaded ? .shadeInk : .tickerInk)
+            tickerLine.draw(x: x, midY: r.midY, ink: ink)
+            if scroll && x + span < r.maxX { tickerLine.draw(x: x + span, midY: r.midY, ink: ink) }
         }
     }
 }

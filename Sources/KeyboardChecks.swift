@@ -68,14 +68,26 @@
             player.configTab = 2
             prefs.showEQ = true
             player.shaded = false
-            let activeTheme = prefs.theme
-            press(main, "", [], 119)
-            precondition(prefs.theme == activeTheme && player.themes.selection == SkinTheme.all.count - 1)
+            func checkThemeKey(_ code: UInt16, row: Int) {
+                press(main, "", [], code)
+                let index = SkinTheme.order[row]
+                precondition(player.themes.selection == index && prefs.theme == index)
+                precondition(SkinTheme.current === SkinTheme.all[index])
+                precondition(library.search.textColor == NSColor.lcdInk)
+            }
+            let last = SkinTheme.order.count - 1
+            checkThemeKey(119, row: last)  // End
+            checkThemeKey(125, row: last)  // Down at the bottom
+            checkThemeKey(126, row: last - 1)
+            checkThemeKey(115, row: 0)  // Home
+            checkThemeKey(126, row: 0)  // Up at the top
+            checkThemeKey(125, row: 1)
+            checkThemeKey(121, row: 5)  // Page Down
+            checkThemeKey(116, row: 1)  // Page Up
+            checkThemeKey(126, row: 0)
             press(main, "\r", [], 36)
-            precondition(prefs.theme == SkinTheme.all.count - 1)
-            press(main, "", [], 115)
-            press(main, "\r", [], 36)
-            precondition(prefs.theme == 0)
+            precondition(prefs.theme == 0 && prefs.volume == saved.volume)
+            print("Immediate keyboard theme changes, page navigation and list boundaries passed")
             player.configTab = tab
             prefs.showEQ = saved.showEQ
             check(main, "v", .control, 9, "after")

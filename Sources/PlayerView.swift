@@ -39,7 +39,7 @@ final class PlayerView: Surface {
         casePath.edge(NSColor(0x111725), 0.95)
         titlebar("WINAMP", "quit", controls: true)
         menubar(["File", "Play", "Options", "View", "Help"])
-        SkinType.micro("VIDEO/VIS", in: R(w - 41, 24, 35, 7), ink: .black)
+        SkinType.micro("VIDEO/VIS", in: R(w - 41, 24, 35, 7), ink: .menuInk)
         let flap = rounded(R(w - 42, 27, 37, 22), 8)
         NSBezierPath(rect: R(w - 43, 33.9, 39, 17)).clipped {
             flap.metal([0xffffff, 0xf5f6fa, 0xc4cad6])
@@ -47,7 +47,9 @@ final class PlayerView: Surface {
         }
         flapKey("video", P(x: w - 23.5, y: 41.5), up: app.video.isVisible)
         hit("video", R(w - 45, 19, 43, 31))
-        SkinType.micro("CONFIG", in: R(w - 80, 140, 41, 7), ink: .black)
+        SkinType.micro(
+            "CONFIG", in: R(w - 80, 140, 41, 7),
+            ink: NSColor(0, .config).legible(on: NSColor(0xdadfe9, .shelf)))
         if !app.prefs.showEQ {
             let tab = rounded(R(w - 78, 149.8, 37, 12.5), 6)
             tab.metal([0x697385, 0xe3e7ef, 0xc4cad6])
@@ -66,9 +68,9 @@ final class PlayerView: Surface {
         panel.line(to: P(x: w, y: 162))
         panel.close()
         panel.edge(NSColor(0x272f42).withAlphaComponent(0.35), 2.4)
-        panel.metal([0xffffff, 0xeff1f6, 0xdadfe9, 0xb7becd, 0xc7ceda, 0xeff1f5])
+        panel.metal([0xffffff, 0xeff1f6, 0xdadfe9, 0xb7becd, 0xc7ceda, 0xeff1f5], .shelf)
         panel.edge(NSColor(0x404959), 0.85)
-        line(171, 131.55, w - 1.5, 131.55, .white, 1.1)
+        line(171, 131.55, w - 1.5, 131.55, NSColor(0xffffff, .shelf), 1.1)
     }
 
     private func paintTransport() {
@@ -148,7 +150,7 @@ final class PlayerView: Surface {
         metalKey(R(c.x - 13.3, c.y - 4.8, 26.6, 9.6), down: pressed == id, hot: hover == id)
         triangle(
             P(x: c.x, y: c.y + (pressed == id ? 0.65 : 0)), width: 3, height: 5.3,
-            direction: P(x: 0, y: up ? -1 : 1), ink: .black)
+            direction: P(x: 0, y: up ? -1 : 1), ink: .keyInk)
     }
 
     private func paintBolt() {
@@ -160,10 +162,12 @@ final class PlayerView: Surface {
             point(0, 15.3), point(11.15, 8.6), point(11.15, 6.65), point(9.05, 6.65),
         ])
         bolt.metal(
-            hover == "about" ? [0xfff870, 0xffad00, 0xffec50] : [0xffb800, 0xffed2b, 0xff8000], angle: 53)
-        polygon([point(13.6, 0), point(9.05, 6.65), point(2.4, 8.5)]).metal([0xffde18, 0xff6600], angle: 42)
-        polygon([point(0, 15.3), point(11.15, 6.65), point(11.15, 8.6)]).paint(NSColor(0xf25000))
-        bolt.edge(NSColor(pressed == "about" ? 0x973000 : 0xdd3900), 0.9)
+            hover == "about" ? [0xfff870, 0xffad00, 0xffec50] : [0xffb800, 0xffed2b, 0xff8000], .bolt,
+            angle: 53)
+        polygon([point(13.6, 0), point(9.05, 6.65), point(2.4, 8.5)]).metal(
+            [0xffde18, 0xff6600], .bolt, angle: 42)
+        polygon([point(0, 15.3), point(11.15, 6.65), point(11.15, 8.6)]).paint(NSColor(0xf25000, .bolt))
+        bolt.edge(NSColor(pressed == "about" ? 0x973000 : 0xdd3900, .bolt), 0.9)
         hit("about", R(w - 33, 136, 17, 18))
     }
 
@@ -231,7 +235,7 @@ final class PlayerView: Surface {
         super.mouseUp(with: event)
     }
     override func clicked(_ id: String, _ event: NSEvent) {
-        if showingThemes && themes.click(id, double: event.clickCount == 2) { return }
+        if showingThemes && themes.click(id) { return }
         if id == "info" && event.clickCount < 2 { return }
         if id == "stop" && event.modifierFlags.contains(.shift) {
             app.fadeStop()

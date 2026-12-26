@@ -274,23 +274,23 @@ final class FileDialog: DialogSurface {
         outline(header, NSColor(0x292938))
         let divider = viewport.maxX - 71
         line(divider, header.minY, divider, header.maxY, NSColor(0x292938))
-        label("Name", R(header.minX + 6, header.minY, 80, header.height))
-        label("Type", R(divider + 6, header.minY, 64, header.height))
-        fill(viewport, NSColor(0x1c3d7d))
+        label("Name", R(header.minX + 6, header.minY, 80, header.height), 11, .caseInk)
+        label("Type", R(divider + 6, header.minY, 64, header.height), 11, .caseInk)
+        fill(viewport, .listFace)
         outline(viewport.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         if items.isEmpty {
             let empty =
                 mode == .folders ? "No subfolders" : mode == .audio ? "No audio or playlists" : "No playlists"
-            label(empty, viewport, 11, .white, center: true)
+            label(empty, viewport, 11, .rowInk(selected: false), center: true)
         }
         for i in offset..<min(items.count, offset + page) {
             let item = items[i]
             let row = R(viewport.minX, viewport.minY + CGFloat(i - offset) * 16, viewport.width, 16)
             let id = "entry:" + String(i)
             if selection.contains(i) {
-                fill(row, NSColor(0x6788c9))
+                fill(row, .selectedFace)
             } else if hover == id {
-                fill(row, NSColor(0x365795))
+                fill(row, NSColor.rowInk(selected: false).withAlphaComponent(0.12))
             }
             let x = row.minX + 6
             if item.hasDirectoryPath {
@@ -300,19 +300,21 @@ final class FileDialog: DialogSurface {
                 fill(R(x + 1, row.midY - 5, 8, 10), NSColor(0xd5e4ff))
                 for j in [-2, 0, 2] { fill(R(x + 2.5, row.midY + CGFloat(j), 5, 0.8), NSColor(0x28467d)) }
             }
-            label(item.lastPathComponent, R(x + 16, row.minY, divider - x - 20, 16), 11, .white)
+            label(
+                item.lastPathComponent, R(x + 16, row.minY, divider - x - 20, 16), 11,
+                .rowInk(selected: selection.contains(i)))
             let kind = item.hasDirectoryPath ? "Folder" : item.pathExtension.uppercased()
-            label(kind, R(divider + 6, row.minY, 62, 16), 11, .white)
+            label(kind, R(divider + 6, row.minY, 62, 16), 11, .rowInk(selected: selection.contains(i)))
             hit(id, row)
         }
         if mode == .save {
-            label("Name", R(12, filename.frame.midY - 7, 42, 14), 10.5, NSColor(0x131929), bold: true)
+            label("Name", R(12, filename.frame.midY - 7, 42, 14), 10.5, .caseInk, bold: true)
             LibrarySearch.drawGlass(filename.frame.insetBy(dx: -6, dy: -4.5))
         }
     }
     override func paintFooterSpace(_ space: R) {
         if !errorText.isEmpty {
-            label(errorText, space.insetBy(dx: 4, dy: 0), 10, NSColor(0x151925))
+            label(errorText, space.insetBy(dx: 4, dy: 0), 10, .caseInk)
             return
         }
         let count = selection.isEmpty ? items.count : selection.count

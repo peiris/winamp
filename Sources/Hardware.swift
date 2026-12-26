@@ -10,6 +10,7 @@ enum Hardware: Hashable {
     case led(Bool)
     private struct Model: Hashable {
         let part: Hardware
+        let material: SkinPart?
         let theme: ObjectIdentifier
         let width, height, radius: Double
         let down, hot: Bool
@@ -19,12 +20,15 @@ enum Hardware: Hashable {
     #endif
     private static var cache = [Model: CGPDFDocument]()
 
-    func draw(_ rect: R, radius: Double = 100, down: Bool = false, hot: Bool = false) {
+    func draw(
+        _ rect: R, radius: Double = 100, down: Bool = false, hot: Bool = false, material: SkinPart? = nil
+    ) {
         guard rect.width > 0, rect.height > 0, let cg = NSGraphicsContext.current?.cgContext,
             cg.boundingBoxOfClipPath.intersects(rect)
         else { return }
         let key = Model(
-            part: self, theme: ObjectIdentifier(SkinTheme.current), width: rect.width, height: rect.height,
+            part: self, material: material, theme: ObjectIdentifier(SkinTheme.current), width: rect.width,
+            height: rect.height,
             radius: min(radius, rect.width / 2, rect.height / 2), down: down, hot: hot)
         let document: CGPDFDocument
         if let existing = Self.cache[key] {
@@ -241,6 +245,22 @@ enum Hardware: Hashable {
         }
     }
 
+    private func material(for ring: Ring, in model: Model) -> SkinPart? {
+        if let override = model.material { return override }
+        switch self {
+        case .casing, .led(false): return nil
+        case .glass: return .display
+        case .bezel: return ring.inset < 2.4 ? .body : .display
+        case .searchBezel: return ring.inset < 2 ? .body : .display
+        case .dimple: return .shelf
+        case .led(true): return .led
+        case .windowKey: return .trim
+        case .transport where ring.inset < 2.8: return .body
+        case .key, .slider, .panelKey, .linkCap, .transport: return model.hot ? .hover : .key
+        default: return .body
+        }
+    }
+
     private func model(_ m: Model) -> QuartzMesh {
         let slices = max(6, Int(ceil(m.radius * 1.7)))
         var mesh = QuartzMesh(size: CGSize(width: m.width, height: m.height), columns: 4 * (slices + 1) + 1)
@@ -249,7 +269,9 @@ enum Hardware: Hashable {
         let halfway = normalize(light + eye)
         let rows = profile(m)
         for row in rows {
-            let tint = self == .led(false) ? row.tint : SkinTheme.current.rgb(row.tint)
+            let theme = SkinTheme.current
+            let tone = material(for: row, in: m).flatMap { theme.tone($0) }
+            let tint = theme.isPreset || self == .led(false) ? row.tint : theme.rgb(row.tint)
             let base = SIMD3<Double>(
                 Double(tint >> 16), Double((tint >> 8) & 255), Double(tint & 255))
             let radius = max(0, m.radius - row.inset)
@@ -270,7 +292,7 @@ enum Hardware: Hashable {
                 let strip = pow(max(0, 1 - abs(reflection.y + 0.51)), 6)
                 let color =
                     base * diffuse + SIMD3<Double>(repeating: row.shine * (110 * specular + 43 * strip))
-                mesh.vertex(point.x, point.y - point.z * 0.23, color)
+                mesh.vertex(point.x, point.y - point.z * 0.23, tone?.apply(color) ?? color)
             }
         }
         return mesh

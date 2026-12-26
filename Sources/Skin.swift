@@ -9,8 +9,10 @@ extension NSRect {
 }
 
 extension NSColor {
-    convenience init(_ source: Int, theme: SkinTheme = .current) {
-        let rgb = theme.rgb(source)
+    convenience init(_ source: Int, _ part: SkinPart = .body, theme: SkinTheme = .current) {
+        self.init(srgb: theme.rgb(source, part))
+    }
+    convenience init(srgb rgb: Int) {
         self.init(
             srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
             blue: CGFloat(rgb & 255) / 255, alpha: 1)
@@ -20,8 +22,8 @@ func fill(_ rect: R, _ color: NSColor) {
     color.setFill()
     rect.fill()
 }
-func gradient(_ rect: R, _ first: Int, _ last: Int) {
-    NSGradient(starting: NSColor(first), ending: NSColor(last))?.draw(in: rect, angle: 90)
+func gradient(_ rect: R, _ first: Int, _ last: Int, _ part: SkinPart = .body) {
+    NSGradient(starting: NSColor(first, part), ending: NSColor(last, part))?.draw(in: rect, angle: 90)
 }
 func outline(_ rect: R, _ color: NSColor) {
     color.setStroke()
@@ -242,11 +244,11 @@ class Surface: NSView {
     func button(_ id: String, _ text: String, _ r: R, enabled: Bool = true) {
         let down = pressed == id
         if text.isEmpty {
-            Hardware.key.draw(r, radius: 1.25, down: down, hot: hover == id)
+            Hardware.key.draw(r, radius: 1.25, down: down, hot: hover == id, material: .scroll)
         } else {
             Hardware.panelKey.draw(r, radius: min(8, r.height / 2), down: down, hot: hover == id)
         }
-        let ink: NSColor = enabled ? .black : NSColor(0x585c66)
+        let ink: NSColor = enabled ? .keyInk : NSColor.keyInk.withAlphaComponent(0.52)
         let directions = [
             "up": P(x: 0, y: -1), "down": P(x: 0, y: 1), "left": P(x: -1, y: 0), "right": P(x: 1, y: 0),
         ]
@@ -266,7 +268,7 @@ class Surface: NSView {
         NSBezierPath(rect: R(0, 0, w, 18)).clipped {
             let bar = rounded(R(0.45, 0.45, w - 0.9, 30), 7.6)
             bar.clipped {
-                rounded(R(0, 0, w, 18), 0).metal([0x737f99, 0x33446b, 0x23365c, 0x132448, 0x304366])
+                rounded(R(0, 0, w, 18), 0).metal([0x737f99, 0x33446b, 0x23365c, 0x132448, 0x304366], .title)
             }
             bar.edge(NSColor(0x090e1d), 0.95)
             rounded(R(1.35, 1.35, w - 2.7, 30), 6.7).edge(NSColor(0x95a1bc).withAlphaComponent(0.64), 0.65)
@@ -278,11 +280,13 @@ class Surface: NSView {
         let right: CGFloat = controls ? 46 : close == "pl" ? 34 : 22
         for r in [R(20, 5, x - 20, 9), R(x + length, 5, w - right - x - length, 9)] where r.width > 20 {
             let slot = r.insetBy(dx: 2, dy: 1.65)
-            Hardware.trim.draw(slot, hot: active)
+            Hardware.trim.draw(slot, hot: active, material: .trim)
         }
         label(title, R(x + 0.35, 0.65, length, 18), 11, NSColor(0x060b19), center: true, bold: true)
         label(
-            title, R(x, -0.3, length, 18), 11, active ? NSColor(0xe1e5ed) : NSColor(0x9da4b3), center: true,
+            title, R(x, -0.3, length, 18), 11,
+            NSColor(active ? 0xe1e5ed : 0x9da4b3, .titleInk).legible(on: NSColor(0x23365c, .title)),
+            center: true,
             bold: true)
         windowKey("system", R(5.5, 3, 12, 12))
         if controls {
@@ -298,7 +302,7 @@ class Surface: NSView {
     }
     func menubar(_ names: [String]) {
         fill(R(0, 18, w, 17), NSColor(0x191f2e))
-        gradient(R(0.9, 18, w - 1.8, 16.35), 0xdce0e8, 0xffffff)
+        gradient(R(0.9, 18, w - 1.8, 16.35), 0xdce0e8, 0xffffff, .menu)
         var left: CGFloat = 1
         for name in names {
             let text = name.components(separatedBy: ".").last!
@@ -309,7 +313,7 @@ class Surface: NSView {
             let id = "menu:" + name
             if openHeading == id || (openHeading == nil && hover == id) {
                 let down = openHeading == id
-                gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2)
+                gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2, .menu)
                 outline(r, NSColor(0x748095))
             }
             SkinType.heading(text, in: r)
@@ -331,7 +335,7 @@ func drawScope(_ r: R) {
                 y: r.midY + CGFloat(min(1, max(-1, sample))) * r.height / 2)
             if i == 0 { path.move(to: p) } else { path.line(to: p) }
         }
-        NSColor.white.setStroke()
+        NSColor(0xffffff, .spectrum).setStroke()
         path.stroke()
     } else {
         let gap: CGFloat = r.height > 40 ? 1.5 : 1
@@ -356,10 +360,20 @@ func drawScope(_ r: R) {
             }
         }
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        context.setFillColor(NSColor(0xd6e6ff).cgColor)
         context.addPath(body)
-        context.fillPath()
-        context.setFillColor(NSColor.white.cgColor)
+        if SkinTheme.current.name == "Good Ol' Winamp" {
+            // Keep the gradient fixed to the meter so each level has the same
+            // color as bars rise and fall, in both the player and visualizer.
+            context.saveGState()
+            context.clip()
+            let stops = [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000]
+            NSGradient(colors: stops.map { NSColor(srgb: $0) })?.draw(in: r, angle: 90)
+            context.restoreGState()
+        } else {
+            context.setFillColor(NSColor(0xd6e6ff, .spectrum).cgColor)
+            context.fillPath()
+        }
+        context.setFillColor(NSColor(0xffffff, .spectrum).cgColor)
         context.addPath(markers)
         context.fillPath()
     }
@@ -374,7 +388,7 @@ final class ScopeView: Surface {
     }
     override func paint() {
         let enclosure = rounded(bounds.insetBy(dx: 0.45, dy: 0.45), 7.2)
-        enclosure.metal([0x0d1f49, 0x163268, 0x132958])
+        enclosure.metal([0x0d1f49, 0x163268, 0x132958], .display)
         enclosure.edge(NSColor(0x0a1326), 0.9)
         Hardware.glass.draw(bounds, radius: 7.6)
         titlebar("VISUALIZATION", "video")

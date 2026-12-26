@@ -45,14 +45,14 @@ extension Surface {
     func footerDisplay(_ lcd: R, text: String) {
         Hardware.searchBezel.draw(lcd, radius: 5)
         let glass = rounded(lcd.insetBy(dx: 2, dy: 2), 3)
-        glass.metal([0x0f234e, 0x304f8d, 0x0a2050])
+        glass.metal([0x0f234e, 0x304f8d, 0x0a2050], .display)
         glass.clipped {
             lcdGrid(glass.bounds, inset: 1)
             let legend = TickerLine(text, shaded: true)
             if legend.width <= glass.bounds.width - 2 {
-                legend.draw(x: lcd.midX - legend.width / 2, midY: lcd.midY)
+                legend.draw(x: lcd.midX - legend.width / 2, midY: lcd.midY, ink: .lcdInk)
             } else {
-                SkinType.micro(text, in: glass.bounds.insetBy(dx: 2, dy: 1), ink: .white)
+                SkinType.micro(text, in: glass.bounds.insetBy(dx: 2, dy: 1), ink: .lcdInk)
             }
         }
     }
@@ -68,7 +68,10 @@ extension Surface {
             pressed == id || (app.popup.owner === self && app.popup.lists.first?.accessibilityLabel() == id)
         let hot = enabled && hover == id
         Hardware.linkCap.draw(face, radius: 3.5, down: down || active, hot: hot)
-        let ink = enabled ? NSColor(hot || active ? 0x123e89 : 0x080e1b) : NSColor(0x646e81)
+        let ink =
+            enabled
+            ? NSColor(hot || active ? 0x123e89 : 0x080e1b, .keyInk).legible(on: NSColor(0xe9edf5, .key))
+            : NSColor.keyInk.withAlphaComponent(0.52)
         let font = NSFont(name: "ArialMT", size: 9.5) ?? .systemFont(ofSize: 9.5)
         let width = ceil((title as NSString).size(withAttributes: [.font: font]).width)
         let hasIcon = face.width >= width + (menu ? 25 : 16)

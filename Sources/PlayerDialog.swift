@@ -8,7 +8,7 @@ final class PlayerField: NSTextField {
         isBordered = false
         focusRingType = .none
         drawsBackground = false
-        textColor = .white
+        textColor = .lcdInk
         // Single-line mode uses the standard bezel's baseline even on borderless
         // cells. Let the field scroll horizontally with the font's own metrics.
         cell?.wraps = false
@@ -22,9 +22,10 @@ final class PlayerField: NSTextField {
     }
     func styleEditor() {
         guard let editor = currentEditor() as? NSTextView else { return }
-        editor.insertionPointColor = .white
+        editor.insertionPointColor = .lcdInk
+        editor.textColor = .lcdInk
         editor.selectedTextAttributes = [
-            .foregroundColor: NSColor.white, .backgroundColor: NSColor(0x507bc0),
+            .foregroundColor: NSColor.rowInk(selected: true), .backgroundColor: NSColor.selectedFace,
         ]
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -45,7 +46,7 @@ final class PlayerDialog: DialogSurface {
     ) {
         message = NSTextField(wrappingLabelWithString: text)
         message.font = NSFont(name: "ArialMT", size: 12)
-        message.textColor = .white
+        message.textColor = .rowInk(selected: false)
         message.isSelectable = true
         message.lineBreakMode = .byCharWrapping
         message.maximumNumberOfLines = 0
@@ -64,7 +65,7 @@ final class PlayerDialog: DialogSurface {
             let x: CGFloat = inputs.count > 1 ? 60 : 14
             let field = PlayerField(frame: R(x, 29 + height + CGFloat(i * 26), 406 - x, 13))
             field.placeholderAttributedString = NSAttributedString(
-                string: pair.0, attributes: [.foregroundColor: NSColor(0xc0d5fb)])
+                string: pair.0, attributes: [.foregroundColor: NSColor.lcdInk.withAlphaComponent(0.8)])
             field.setAccessibilityLabel(pair.0)
             field.stringValue = pair.1
             return field
@@ -112,12 +113,12 @@ final class PlayerDialog: DialogSurface {
     }
     override func paintContent() {
         if panel.height > 0 {
-            fill(panel, NSColor(0x1c3d7d))
+            fill(panel, .listFace)
             outline(panel.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         }
         for (i, field) in fields.enumerated() {
             if fields.count > 1 {
-                label(labels[i], R(12, field.frame.midY - 7, 42, 14), 10.5, NSColor(0x131929), bold: true)
+                label(labels[i], R(12, field.frame.midY - 7, 42, 14), 10.5, .caseInk, bold: true)
             }
             LibrarySearch.drawGlass(field.frame.insetBy(dx: -6, dy: -4.5))
         }

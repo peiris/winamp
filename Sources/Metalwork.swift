@@ -22,12 +22,12 @@ func line(_ x: CGFloat, _ y: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ color: NSC
     path.edge(color, width)
 }
 
-private var ramps: [ObjectIdentifier: [[Int]: NSGradient]] = [:]
-private func ramp(_ colors: [Int]) -> NSGradient {
-    let theme = ObjectIdentifier(SkinTheme.current)
-    if let cached = ramps[theme]?[colors] { return cached }
-    let gradient = NSGradient(colors: colors.map { NSColor($0) })!
-    ramps[theme, default: [:]][colors] = gradient
+private var ramps: [[Int]: NSGradient] = [:]
+private func ramp(_ colors: [Int], _ part: SkinPart) -> NSGradient {
+    let stops = colors.map { SkinTheme.current.rgb($0, part) }
+    if let cached = ramps[stops] { return cached }
+    let gradient = NSGradient(colors: stops.map { NSColor(srgb: $0) })!
+    ramps[stops] = gradient
     return gradient
 }
 
@@ -70,8 +70,8 @@ extension NSBezierPath {
         color.setStroke()
         stroke()
     }
-    func metal(_ colors: [Int], angle: CGFloat = 90) {
-        ramp(colors).draw(in: self, angle: angle)
+    func metal(_ colors: [Int], _ part: SkinPart = .body, angle: CGFloat = 90) {
+        ramp(colors, part).draw(in: self, angle: angle)
     }
     func clipped(_ draw: () -> Void) {
         NSGraphicsContext.saveGraphicsState()
@@ -104,7 +104,8 @@ func groove(_ r: R, fillTo: CGFloat? = nil) {
     if let fillTo {
         let width = min(well.width, fillTo - well.minX)
         if width > 0 {
-            rounded(R(well.minX, well.minY, width, well.height), 2).metal([0x071945, 0x315694, 0x819ad0])
+            rounded(R(well.minX, well.minY, width, well.height), 2).metal(
+                [0x071945, 0x315694, 0x819ad0], .progress)
         }
     }
 }
@@ -163,17 +164,17 @@ func transportGlyph(_ id: String, center: P, compact: Bool = false, active: Bool
     default: return
     }
     if active {
-        shape.metal([0x78b8ff, 0x4488e0, 0x2356ad, 0x4c7dc7])
-        shape.edge(NSColor(0x143879), 0.75 * scale)
+        shape.metal([0x78b8ff, 0x4488e0, 0x2356ad, 0x4c7dc7], .active)
+        shape.edge(NSColor(0x143879, .active), 0.75 * scale)
     } else {
-        shape.paint(NSColor(0x040407))
+        shape.paint(NSColor.keyInk)
     }
 }
 
 func speaker(_ center: P, muted: Bool) {
     let x = center.x
     let y = center.y
-    let ink = NSColor(0x040408)
+    let ink = NSColor.keyInk
     polygon([
         P(x: x - 4.5, y: y - 1.5), P(x: x - 2.6, y: y - 1.5), P(x: x - 0.55, y: y - 3.85),
         P(x: x - 0.55, y: y + 3.85), P(x: x - 2.6, y: y + 1.5), P(x: x - 4.5, y: y + 1.5),

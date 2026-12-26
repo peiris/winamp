@@ -12,9 +12,20 @@ The default 100% size is 443 × 205 points with the drawer closed, the same size
 
 ## 3D controls
 
-The silver controls, glass rims, lights, slider caps and recessed channels use 3D profiles swept into triangle meshes. The renderer computes lighting from surface normals and projects each part into the original front view. Pressing a key lowers the cap in its socket. Quartz draws the shaded triangles at the window's current backing scale. The main song ticker, compact Windowshade ticker and menu headings use vector strokes on the original logical grid. The main ticker advances nine units per character. Other scripts use native text shaping so international titles remain readable. Meter marks and control symbols use paths. The skin has no bitmap assets. [All ten color themes](Docs/palettes.pdf) set the glass, case, lettering and control colors before drawing the paths and lighting the 3D meshes.
+The silver controls, glass rims, lights, slider caps and recessed channels use 3D profiles swept into triangle meshes. The renderer computes lighting from surface normals and projects each part into the original front view. Pressing a key lowers the cap in its socket. Quartz draws the shaded triangles at the window's current backing scale. The main song ticker, compact Windowshade ticker and menu headings use vector strokes on the original logical grid. The main ticker advances nine units per character. Other scripts use native text shaping so international titles remain readable. Meter marks and control symbols use paths. The skin has no bitmap assets. [All 38 themes](Docs/palettes.pdf) use the same vector geometry.
 
-Open **CONFIG → Color Themes** and use the list or the Up and Down keys to highlight a theme. Press **Switch** or **Return** to apply it, or double-click its name. The small left and right buttons immediately cycle through the themes. The four additional palettes are approximations. The [Grapes drawer](Docs/grapes.pdf) shows the four names from the reference image.
+### Color themes
+
+Open **CONFIG → Color Themes** and click a name once to apply it immediately. The small left and right buttons cycle through themes. Use **↑** and **↓** to move one row, **Page Up** and **Page Down** to move one page, or **Home** and **End** to jump to the first or last theme. Each selection applies immediately and is saved automatically. [See the Grapes drawer](Docs/grapes.pdf).
+
+The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional WinAmp-mac palettes.
+
+- [Part 1](https://never-obsolete.tumblr.com/post/190811661767/winamp-5-modern-skin-color-themes-part-1) includes Arctica, City Night, Blueberry, Amethyst, Rain Forest, MonoDark, Qwayke and NightVision.
+- [Part 2](https://never-obsolete.tumblr.com/post/611224640699891712/winamp-5-modern-skin-color-themes-part-2) includes Bloods, Baby Jeans, Citrus, Blueberry and Cream, Clover, Toxic, MonoLite and HaXb0x.
+- [Part 3](https://never-obsolete.tumblr.com/post/612673506240610304/winamp-5-modern-skin-color-themes-part-3) includes Bitter Lemon, Blue Martini, Dymunds, Sunflower, Rosemary, BubbleGum, Grapes and Good Ol' Winamp.
+- [Part 4](https://never-obsolete.tumblr.com/post/613780191226003456/winamp-5-modern-skin-color-themes-part-4) includes Grapefruit, Powerpuff, Love Machine, Bullfrog, Blues, Halloween, Jeans and Coagulated.
+
+The 32 Winamp 5 Modern themes use [Winamp Modern++ color presets](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/color-presets.xml) under the [MIT license](Assets/Modern-License.txt). The renderer applies the presets separately to the surface lighting, keys, title bar, display, ticker, meters and lists. The app adjusts low-contrast control text for readability.
 
 ## Play music
 

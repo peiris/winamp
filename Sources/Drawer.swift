@@ -36,7 +36,8 @@ extension PlayerView {
             if selected { fill(R(x + 0.45, 259, width - 0.9, 2), NSColor(0xf1f4f8)) }
             let id = "tab\(i)"
             label(
-                name, R(x + 4, 260, width - 8, 14), 7.4, hover == id ? NSColor(0x144c9c) : NSColor(0x131929),
+                name, R(x + 4, 260, width - 8, 14), 7.4,
+                hover == id ? NSColor(0x144c9c, .text).legible(on: NSColor(0xd2d9e6)) : .caseInk,
                 center: true, bold: true)
             hit(id, R(x + 3, 259, width - 6, 15))
             x += width - 0.6
@@ -67,14 +68,15 @@ extension PlayerView {
             Hardware.linkTray.draw(r, radius: 9)
             let key = R(r.maxX - 38, r.minY + 5, 33, 16)
             let cy = r.midY + (pressed == id ? 0.5 : 0)
-            let ink = NSColor(hover == id ? 0x123e89 : 0x141c31)
+            let ink = NSColor(hover == id ? 0x123e89 : 0x141c31, .text).legible(on: NSColor(0xcbd2df))
             settingSymbol(id, at: P(x: r.minX + 13, y: r.midY), ink: ink)
             label(name, R(r.minX + 22, r.midY - 6.5, 82, 13), 9.5, ink)
             lamp(P(x: key.minX - 7, y: r.midY), on: on)
             metalKey(key, down: pressed == id || on, hot: hover == id)
             label(
                 on ? "ON" : "OFF", R(key.minX, cy - 5.5, key.width, 11), 8,
-                on ? NSColor(0x102e73) : .black, center: true, bold: true)
+                on ? NSColor(0x102e73, .keyInk).legible(on: NSColor(0xe9edf5, .key)) : .keyInk, center: true,
+                bold: true)
             hit(id, r)
         }
         paintScaling(R(columns[0], 225, 310, 27))
@@ -96,7 +98,8 @@ extension PlayerView {
             Hardware.linkCap.draw(face, radius: 3.5, down: pressed == id || on, hot: hover == id)
             let y = face.midY + (pressed == id ? 0.5 : 0)
             lamp(P(x: face.minX + 10, y: y), on: on)
-            let ink = NSColor(on || hover == id ? 0x123e89 : 0x10182a)
+            let ink = NSColor(on || hover == id ? 0x123e89 : 0x10182a, .keyInk).legible(
+                on: NSColor(0xe9edf5, .key))
             label(
                 String(percent) + "%", R(face.minX + 15, y - 6, face.width - 20, 12), 9, ink, center: true,
                 bold: true)
@@ -134,7 +137,7 @@ extension PlayerView {
 
     private func paintEqualizer() {
         let x = eqLeft
-        let slate = NSColor(0x444e61)
+        let slate = NSColor(0x444e61, .text).legible(on: NSColor(0xd2d9e6))
         let base = NSBezierPath()
         base.move(to: P(x: x + 6, y: 216))
         base.curve(
@@ -154,12 +157,13 @@ extension PlayerView {
             to: P(x: x + 6, y: 245), controlPoint1: P(x: x + 10, y: 254.5), controlPoint2: P(x: x + 6, y: 251)
         )
         base.close()
+        let scaleInk = NSColor(0xffffff, .scale).legible(on: NSColor(0x858fa3), minimum: 3.5)
         base.metal([0x748197, 0x929bad, 0x727e92])
         base.edge(NSColor(0xf8faff), 0.7)
         for (i, text) in ["L", "R"].enumerated() {
             let start = x + 6 + CGFloat(i) * 59
             rounded(R(start, 166, 8.5, 8), 1.4).paint(NSColor(0x707b91))
-            label(text, R(start, 165.5, 8.5, 9.5), 6.6, .white, center: true, bold: true)
+            label(text, R(start, 165.5, 8.5, 9.5), 6.6, scaleInk, center: true, bold: true)
         }
         for i in -5...5 {
             let dx = balanceCenter + CGFloat(i) * 4.5
@@ -174,26 +178,26 @@ extension PlayerView {
         recess(R(x + 4, 186, 72, 20), radius: 10)
         metalKey(R(x + 6, 188, 22, 15), down: pressed == "cross", hot: hover == "cross")
         let cy: CGFloat = pressed == "cross" ? 196.1 : 195.5
-        line(x + 10, cy - 1, x + 18, cy - 1, .black, 1)
+        line(x + 10, cy - 1, x + 18, cy - 1, .keyInk, 1)
         polygon([P(x: x + 16, y: cy - 3.6), P(x: x + 19, y: cy - 0.5), P(x: x + 16, y: cy - 0.5)]).paint(
-            .black)
-        for dx in [13.0, 15.0, 17.0] { rounded(R(x + dx, cy + 0.5, 1, 1), 0.3).paint(.black) }
-        line(x + 19, cy + 1, x + 22, cy + 1, .black, 1)
+            .keyInk)
+        for dx in [13.0, 15.0, 17.0] { rounded(R(x + dx, cy + 0.5, 1, 1), 0.3).paint(.keyInk) }
+        line(x + 19, cy + 1, x + 22, cy + 1, .keyInk, 1)
         polygon([P(x: x + 22.5, y: cy + 0.5), P(x: x + 19.5, y: cy + 0.5), P(x: x + 19.5, y: cy + 3.6)])
-            .paint(.black)
+            .paint(.keyInk)
         lamp(P(x: x + 33, y: 195), on: app.prefs.crossfade)
         hit("cross", R(x + 5, 187, 34, 17))
-        rounded(R(x + 41, 188.5, 32, 14.5), 6.5).paint(NSColor(0x101e3a))
+        rounded(R(x + 41, 188.5, 32, 14.5), 6.5).paint(NSColor(0x101e3a, .display))
         let enabled = app.prefs.crossfade
         label(
             String(app.prefs.fadeSeconds), R(x + 50, 188.5, 14, 14.5), 9,
-            enabled ? .white : NSColor(0x939db3), center: true, bold: true)
+            NSColor.lcdInk.withAlphaComponent(enabled ? 1 : 0.55), center: true, bold: true)
         for (id, dx, d) in [("fadeDown", 41.0, -1.0), ("fadeUp", 63.0, 1.0)] {
             let r = R(x + dx, 188.4, 10, 14.7)
             metalKey(r, down: pressed == id, hot: enabled && hover == id)
             triangle(
                 P(x: r.midX, y: r.midY + (pressed == id ? 0.6 : 0)), width: 3.5, height: 5.3,
-                direction: P(x: d, y: 0), ink: .black)
+                direction: P(x: d, y: 0), ink: .keyInk)
             if enabled {
                 hit(id, r.insetBy(dx: -1, dy: -1))
             } else {
@@ -206,7 +210,8 @@ extension PlayerView {
             let (id, text, width) = entry
             let r = R(x + 13, 210 + CGFloat(index) * 14, width, 13.9)
             metalKey(r, down: pressed == id, hot: hover == id)
-            label(text, r.offsetBy(dx: 0, dy: pressed == id ? 0.7 : 0), 7.5, .black, center: true, bold: true)
+            label(
+                text, r.offsetBy(dx: 0, dy: pressed == id ? 0.7 : 0), 7.5, .keyInk, center: true, bold: true)
             if index < 2 {
                 lamp(P(x: r.maxX + 5.3, y: r.midY), on: index == 0 ? app.prefs.eq : app.prefs.autoEQ)
             }
@@ -227,14 +232,14 @@ extension PlayerView {
             hit(id, rect)
         }
         line(x + 134, eqZero, x + 311, eqZero, NSColor(0x818ca0), 0.75)
-        label("PREAMP", R(x + 77, 244, 55, 10.5), 7, .white, center: true, bold: true)
+        label("PREAMP", R(x + 77, 244, 55, 10.5), 7, scaleInk, center: true, bold: true)
         for i in 0...10 {
             let cx = x + (i == 0 ? 88.5 : 140.5 + CGFloat(i - 1) * 18)
             if i > 0 {
                 let hz = Int(Deck.frequencies[i - 1])
                 let name = hz >= 1000 ? "\(hz/1000)K" : "\(hz)"
-                line(cx - 9, 244, cx - 9, 254, .white, 0.6)
-                label(name, R(cx - 9, 244, 18, 10.5), 6.9, .white, center: true, bold: true)
+                line(cx - 9, 244, cx - 9, 254, scaleInk, 0.6)
+                label(name, R(cx - 9, 244, 18, 10.5), 6.9, scaleInk, center: true, bold: true)
                 if i < 10 {
                     for step in -12...12 {
                         let y = eqZero + CGFloat(step) * 29 / 12

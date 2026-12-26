@@ -103,7 +103,7 @@ final class SearchSuggestions {
         rim.edge(NSColor(0x11192d), 0.9)
         let interior = panel.insetBy(dx: 2, dy: 2)
         let well = rounded(interior, 1.3)
-        well.metal([0x132d5b, 0x1c3d7d, 0x18366b])
+        well.metal([0x132d5b, 0x1c3d7d, 0x18366b], .list)
         well.edge(NSColor(0x050f25), 0.8)
         for (i, text) in items.enumerated() {
             let id = Self.prefix + String(i)
@@ -111,14 +111,16 @@ final class SearchSuggestions {
             let row = R(left, y, interior.width, rowHeight)
             let highlighted = selected == i || view.pressed == id
             if highlighted {
-                gradient(row, 0x7497d4, view.pressed == id ? 0x355d9b : 0x5176b7)
+                gradient(row, 0x7497d4, view.pressed == id ? 0x355d9b : 0x5176b7, .selection)
                 line(left + 1, y + 0.4, row.maxX - 1, y + 0.4, NSColor(0xaac5ef), 0.6)
             }
             bar.magnifier(
                 in: R(left, y, bar.submit.width, rowHeight),
-                ink: highlighted ? .white : NSColor(0xa6c2ee))
+                ink: .rowInk(selected: highlighted))
             let x = bar.text.minX
-            label(text, R(x, y, row.maxX - x - 6, rowHeight), 11, .white, menuFont: view.search.font)
+            label(
+                text, R(x, y, row.maxX - x - 6, rowHeight), 11, .rowInk(selected: highlighted),
+                menuFont: view.search.font)
             view.hit(id, row)
         }
     }

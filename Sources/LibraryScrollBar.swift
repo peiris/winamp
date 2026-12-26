@@ -17,7 +17,7 @@ struct LibraryScrollBar {
         return R(track.minX, y, Self.width, length)
     }
     func draw(in view: Surface) {
-        fill(track, NSColor(0x142854))
+        fill(track, NSColor(0x142854, .list))
         view.button("up", "", R(track.minX, viewport.minY, Self.width, Self.width), enabled: position > 0)
         view.button(
             "down", "", R(track.minX, track.maxY, Self.width, Self.width), enabled: position < maximum)

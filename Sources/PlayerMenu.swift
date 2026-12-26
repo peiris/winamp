@@ -84,7 +84,7 @@ final class MenuList: NSView {
         }
     }
     override func draw(_ dirtyRect: R) {
-        NSBezierPath(rect: bounds).metal([0xf4f6fa, 0xe1e4ec, 0xcbd2df])
+        NSBezierPath(rect: bounds).metal([0xf4f6fa, 0xe1e4ec, 0xcbd2df], .menu)
         outline(bounds, NSColor(0x1f2430))
         let inner = bounds.insetBy(dx: 1, dy: 1)
         outline(inner, NSColor(0x828999))
@@ -101,8 +101,10 @@ final class MenuList: NSView {
                 continue
             }
             let active = selected == i
-            let ink: NSColor = !item.isEnabled ? NSColor(0x858997) : active ? .white : .black
-            if active { fill(r, NSColor(0x1c407d)) }
+            let ink: NSColor =
+                !item.isEnabled
+                ? NSColor.menuInk.withAlphaComponent(0.48) : active ? .rowInk(selected: true) : .menuInk
+            if active { fill(r, .selectedFace) }
             let (title, key) = columns[i]
             label(
                 title, R(22, r.minY, key.isEmpty ? r.width - 35 : titleWidth, 18), 11, ink,

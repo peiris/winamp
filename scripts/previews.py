@@ -54,7 +54,7 @@ def export(name):
 
 
 if __name__ == "__main__":
-    for preview in ["ticker", "eq", "player", "playing", "wide", "visualization", "playlist", "icons-150", "icons-active", "eq-active", "library", "options", "themes", "shade", "shade-wide", "music-search", "suggestions", "video-frame"]:
+    for preview in ["ticker", "eq", "player", "playing", "wide", "visualization", "playlist", "icons-150", "icons-active", "eq-active", "library", "options", "themes", "shade", "shade-wide", "music-search", "suggestions", "video-frame", "grapes"]:
         export(preview)
 
     player = export("reference-player")
@@ -66,13 +66,26 @@ if __name__ == "__main__":
     writer.write(Path("Docs") / "stacked.pdf")
 
     writer = PdfWriter()
-    sheet = writer.add_blank_page(width=732, height=1448)
-    for i in range(10):
-        page = export(f"theme-{i}")
-        assert not page.images
-        if i == 7:
-            grapes = PdfWriter()
-            grapes.add_page(page)
-            grapes.write(Path("Docs") / "grapes.pdf")
-        sheet.merge_translated_page(page, 8 + (i % 2) * 362, 8 + (4 - i // 2) * 288)
+    # Keep each page in the order of its reference post, independent of
+    # localized drawer sorting and the stable IDs in saved settings.
+    names = json.loads(Path(".build/theme-names.json").read_text())
+    pages = [
+        ["Arctica", "City Night", "Blueberry", "Amethyst", "Rain Forest", "MonoDark", "Qwayke", "NightVision"],
+        ["Bloods", "Baby Jeans", "Citrus", "Blueberry and Cream", "Clover", "Toxic", "MonoLite", "HaXb0x"],
+        ["Bitter Lemon", "Blue Martini", "Dymunds", "Sunflower", "Rosemary", "BubbleGum", "Grapes", "Good Ol' Winamp"],
+        ["Grapefruit", "Powerpuff", "Love Machine", "Bullfrog", "Blues", "Halloween", "Jeans", "Coagulated"],
+        ["Winamp Modern", "Graphite", "Ocean", "Copper", "Moss", "Violet"],
+    ]
+    assert sorted(names) == sorted(name for group in pages for name in group)
+    writer.add_metadata({"/Title": "WinAmp-mac color themes"})
+    for page_index, group in enumerate(pages):
+        rows = (len(group) + 1) // 2
+        sheet = writer.add_blank_page(width=732, height=8 + rows * 288)
+        title = f"Winamp 5 Modern · Part {page_index + 1}" if page_index < 4 else "WinAmp-mac"
+        writer.add_outline_item(title=title, page_number=page_index)
+        for index, name in enumerate(group):
+            page = export(f"theme-{names.index(name)}")
+            assert not page.images
+            sheet.merge_translated_page(page, 8 + (index % 2) * 362, 8 + (rows - 1 - index // 2) * 288)
+        sheet.compress_content_streams()
     writer.write(Path("Docs") / "palettes.pdf")
