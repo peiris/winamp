@@ -36,11 +36,11 @@ Open [winamp-mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.dmg) (2.9 MB)
 
 Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
 
-## The original Winamp
+## A tribute to Winamp, not the official app
 
-winamp-mac is a tribute to Winamp, created in 1997 by Justin Frankel and Dmitry Boldyrev at Nullsoft. Winamp belongs to Winamp Group, with official players for Windows, iOS, and Android.
+winamp-mac is an independent player for Mac. It’s inspired by the original Winamp, created in 1997 by Justin Frankel and Dmitry Boldyrev at Nullsoft.
 
-[winamp.com](https://winamp.com/), [official players](https://winamp.com/player), [Windows player help](https://support.winamp.com/winamp-desktop-player-for-windows)
+Looking for the official Winamp? Visit [winamp.com](https://winamp.com/), get the [Winamp Player](https://winamp.com/player) for Windows, iOS, and Android, or see the [Winamp Help Center](https://support.winamp.com/winamp-desktop-player-for-windows).
 
 ## About & credits
 
