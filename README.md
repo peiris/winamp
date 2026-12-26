@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <img src="site/assets/music.svg" width="16" height="16" alt="" align="center"> Local music, <img src="site/assets/youtube.svg" width="20" height="14" alt="" align="center"> YouTube, and <img src="site/assets/radio.svg" width="16" height="16" alt="" align="center"> internet radio.
+  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/music-dark.svg"><img src="site/assets/music.svg" width="16" height="16" alt="" align="center"></picture> Local music, <img src="site/assets/youtube.svg" width="20" height="14" alt="" align="center"> YouTube, and <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/radio-dark.svg"><img src="site/assets/radio.svg" width="16" height="16" alt="" align="center"></picture> internet radio.
 </p>
 
 <p align="center">
