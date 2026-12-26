@@ -298,7 +298,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                         string:
                             "https://\(server).api.radio-browser.info/json/stations/topclick/500?hidebroken=true"
                     )!)
-                request.setValue("WinAmp-mac/1.0", forHTTPHeaderField: "User-Agent")
+                request.setValue("winamp-mac/1.0", forHTTPHeaderField: "User-Agent")
                 request.timeoutInterval = 8
                 guard let (data, _) = try? await URLSession.shared.data(for: request),
                     let decoded = try? JSONDecoder().decode([Station].self, from: data)

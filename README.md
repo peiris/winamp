@@ -1,20 +1,20 @@
 <h1 align="center">
   <img src="site/assets/bolt.svg" width="36" height="36" alt="" align="center">
-  Winamp for Mac
+  winamp-mac
 </h1>
 
 <p align="center">Play local music, YouTube, and internet radio.</p>
 
 <p align="center">
-  <a href="https://winamp-mac.vercel.app/WinAmp-mac-1.0.zip"><img src="Docs/download.svg" width="208" height="50" alt="Download for free"></a><br>
-  macOS 14 or later · Apple silicon
+  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.zip"><img src="Docs/download.svg" width="208" height="50" alt="Download for free"></a><br>
+  macOS 14 or later, Apple silicon or Intel
 </p>
 
 <p align="center">
   <a href="https://winamp-mac.vercel.app/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="Docs/showcase-dark.webp">
-      <img src="Docs/showcase-light.webp" width="100%" alt="Winamp for Mac with the 10-band equalizer, Playlist Editor, and YouTube search open">
+      <img src="Docs/showcase-light.webp" width="100%" alt="winamp-mac with the 10-band equalizer, Playlist Editor, and YouTube search open">
     </picture>
   </a>
 </p>
@@ -30,9 +30,9 @@
 
 ## How to install
 
-Unzip [WinAmp-mac 1.0](https://winamp-mac.vercel.app/WinAmp-mac-1.0.zip) (2.5 MB). Drag the app into **Applications**, then open it from there.
+Unzip [winamp-mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.zip) (3.1 MB). Drag the app into **Applications**, then open it from there.
 
-Build 18 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
+Build 19 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
 
 ## About & credits
 

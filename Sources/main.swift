@@ -15,7 +15,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let testing = false
     #endif
     var prefs = Settings()
-    let main = AmpWindow("WinAmp-mac", NSSize(width: 354, height: 164))
+    let main = AmpWindow("winamp-mac", NSSize(width: 354, height: 164))
     let lib = AmpWindow("Media Library", NSSize(width: 798, height: 349))
     let list = AmpWindow("Playlist Editor", NSSize(width: 354, height: 265))
     let video = AmpWindow("Video", VideoView.normalSize)
@@ -65,6 +65,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         {
             prefs = restored
             prefs.migratePlayerScale()
+            prefs.migrateMainWindowTitle()
         } else if let file = Bundle.main.url(forResource: "Bookmarks", withExtension: "json"),
             let data = try? Data(contentsOf: file)
         {

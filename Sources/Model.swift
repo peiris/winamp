@@ -131,6 +131,11 @@ struct Settings: Codable {
         scaleDefaultsVersion = 3
     }
 
+    mutating func migrateMainWindowTitle() {
+        guard let frame = frames.removeValue(forKey: "WinAmp-mac") else { return }
+        if frames["winamp-mac"] == nil { frames["winamp-mac"] = frame }
+    }
+
     var theme = 0
     var eq = false
     var autoEQ = false

@@ -1,4 +1,4 @@
-# WinAmp-mac guide
+# winamp-mac guide
 
 [Download and installation](README.md#how-to-install) · [Controls](#controls) · [Build and test](#build-and-test)
 
@@ -20,7 +20,7 @@ The silver controls, glass rims, lights, slider caps and recessed channels use 3
 
 Open **CONFIG → Color Themes** and click a name once to apply it immediately. The small left and right buttons cycle through themes. Use **↑** and **↓** to move one row, **Page Up** and **Page Down** to move one page, or **Home** and **End** to jump to the first or last theme. Each selection applies immediately and is saved automatically. [See the Grapes drawer](Docs/grapes.pdf).
 
-The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional WinAmp-mac palettes.
+The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional winamp-mac palettes.
 
 - [Part 1](https://never-obsolete.tumblr.com/post/190811661767/winamp-5-modern-skin-color-themes-part-1) includes Arctica, City Night, Blueberry, Amethyst, Rain Forest, MonoDark, Qwayke and NightVision.
 - [Part 2](https://never-obsolete.tumblr.com/post/611224640699891712/winamp-5-modern-skin-color-themes-part-2) includes Bloods, Baby Jeans, Citrus, Blueberry and Cream, Clover, Toxic, MonoLite and HaXb0x.
@@ -31,13 +31,13 @@ The 32 Winamp 5 Modern themes use [Winamp Modern++ color presets](https://github
 
 ## Play music
 
-Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. WinAmp requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
+Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. winamp-mac requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
 
 Click a suggestion to search immediately. With the keyboard, highlight a suggestion using **↑** or **↓** and press **Return** or **Tab** to search. **Tab** with no selection searches the first suggestion. **Escape** dismisses the [suggestions dropdown](Docs/suggestions.pdf) without changing your text. Press **Return** with no suggestion selected or click the magnifier to search for exactly what you typed. Click **×** to clear the search.
 
-Double-click a result or press **Return** to play from that row. WinAmp puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
+Double-click a result or press **Return** to play from that row. winamp-mac puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
 
-Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. WinAmp saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
+Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. winamp-mac saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
 
 Drop audio files onto the player to start them or onto the playlist to enqueue them. Open an M3U, M3U8 or PLS file from **File → Open Playlist**. The app saves playlists as UTF-8 M3U8. Control-click or right-click the eject button to enter a URL. Shift-click it to open a directory.
 
@@ -57,9 +57,9 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 
 | Control | Behavior |
 | --- | --- |
-| Mac media keys | Previous, play or pause, next when macOS routes playback to WinAmp |
-| F7, F8, F9 | Previous, play or pause, next in WinAmp, including during search entry |
-| F10, F11, F12 | Mute, lower or raise WinAmp volume when delivered as regular function keys |
+| Mac media keys | Previous, play or pause, next when macOS routes playback to winamp-mac |
+| F7, F8, F9 | Previous, play or pause, next in winamp-mac, including during search entry |
+| F10, F11, F12 | Mute, lower or raise winamp-mac volume when delivered as regular function keys |
 | Z, X, C, V, B | Previous, play or restart, pause or resume, stop, next |
 | Left / Right | Seek five seconds |
 | Up / Down | Adjust volume in the player, move selection in a list |
@@ -72,12 +72,12 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 | Double-click the title bar | Toggle the main player's windowshade |
 | Click the clock | Switch elapsed and remaining time |
 | Click the analyzer | Cycle spectrum, waveform and off |
-
-WinAmp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
 | Drag a title bar | Move a window. Drag the player to move attached windows. Shift suppresses snapping. |
 | CONFIG | Equalizer, balance, local crossfade, saved presets, scale and theme |
 | PL | Playlist editor with selection, reordering, sort, add, remove and playlist management |
 | ML | Media Library with search, bookmarks, radio, library and playback history |
+
+winamp-mac registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
 
 [Player and equalizer during playback](Docs/playing.pdf)
 
@@ -99,30 +99,30 @@ Run these from the project root on macOS with Xcode 26 or newer installed.
 
 ```sh
 scripts/build.sh
-open dist/WinAmp-mac.app
+open dist/winamp-mac.app
 scripts/test-model.sh
 scripts/check.sh
 scripts/check.sh --online
 ```
 
-The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and ad hoc signs the app for local use. The output targets the build Mac's architecture. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
+The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and ad hoc signs the app for local use. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
 
 To regenerate the zoomable previews, run `scripts/check.sh --previews` and then `python3 scripts/previews.py` with pypdf 7 installed. The second step preserves the original triangle meshes during PDF export. Building and running the app requires no Python packages.
 
 ### Public download page
 
-[Winamp for Mac](https://winamp-mac.vercel.app/) is a static site in `site/`. Choose a theme to preview the player, playlist and YouTube library together. Click a screenshot to enlarge it, then use the tabs or arrow keys to switch views.
+[winamp-mac](https://winamp-mac.vercel.app/) is a static site in `site/`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
 
-To preview the page with a fresh build on Apple silicon, run these commands from the repository root.
+To preview the page with a fresh build, run these commands from the repository root.
 
 ```sh
 SWIFT_FLAGS="-O -whole-module-optimization" scripts/build.sh
-ditto -c -k --sequesterRsrc --keepParent dist/WinAmp-mac.app dist/WinAmp-mac.zip
+ditto -c -k --sequesterRsrc --keepParent dist/winamp-mac.app dist/winamp-mac.zip
 scripts/site.sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/website/winamp
 ```
 
-The staging script checks the signature, version, build number and architecture of the archived app. Build 18 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The ZIP and app stay out of Git.
+The staging script checks the signature, version, build number and architectures of the archived app. Build 19 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The ZIP and app stay out of Git.
 
 ### Adaptive app icon
 

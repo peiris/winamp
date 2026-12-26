@@ -242,7 +242,7 @@ extension App {
             NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
                 if let error {
                     DispatchQueue.main.async {
-                        PlayerDialog("Open WinAmp", text: error.localizedDescription).showError()
+                        PlayerDialog("Open winamp-mac", text: error.localizedDescription).showError()
                     }
                 }
             }

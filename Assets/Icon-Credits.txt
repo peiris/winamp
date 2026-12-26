@@ -1,4 +1,4 @@
-WinAmp-mac application icon
+winamp-mac application icon
 Adapted from the Winamp logo by Emrrans (English Wikipedia) and the SVG by Pduive23.
 https://commons.wikimedia.org/wiki/File:Winamp-logo.svg
 

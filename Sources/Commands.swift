@@ -12,7 +12,7 @@ extension App: NSMenuDelegate {
     }
     func hint(_ id: String) -> String? {
         let hints = [
-            "open": "Open file(s) • Right-click for URL", "quit": "Close WinAmp", "ml": "Media Library",
+            "open": "Open file(s) • Right-click for URL", "quit": "Close winamp-mac", "ml": "Media Library",
             "pl": "Playlist Editor", "video": "Video / Visualization", "config": "Configuration drawer",
             "time": "Elapsed / remaining time", "shade": "Windowshade mode", "mute": "Toggle mute",
             "seek": "Seek", "info": "Double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
@@ -20,7 +20,7 @@ extension App: NSMenuDelegate {
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
             "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
-            "about": "About WinAmp-mac",
+            "about": "About winamp-mac",
             "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
@@ -89,7 +89,7 @@ extension App: NSMenuDelegate {
     }
     func installMenus() {
         let bar = NSMenu()
-        for name in ["WinAmp-mac", "File", "Edit", "Play", "Options", "View", "Help"] {
+        for name in ["winamp-mac", "File", "Edit", "Play", "Options", "View", "Help"] {
             let item = NSMenuItem()
             let sub = menu(name)
             sub.delegate = self
@@ -133,11 +133,11 @@ extension App: NSMenuDelegate {
         }
         func line() { m.addItem(.separator()) }
         switch name {
-        case "WinAmp-mac":
-            item("About WinAmp-mac", "about")
+        case "winamp-mac":
+            item("About winamp-mac", "about")
             line()
-            item("Hide WinAmp-mac", "hide", "h")
-            item("Quit WinAmp-mac", "quit", "q")
+            item("Hide winamp-mac", "hide", "h")
+            item("Quit winamp-mac", "quit", "q")
         case "Edit":
             m.autoenablesItems = true
             for (text, key, sel) in [
@@ -216,7 +216,7 @@ extension App: NSMenuDelegate {
         case "Help":
             item("Keyboard Shortcuts", "help")
             item("WinAmp Basics", "guide")
-            item("About WinAmp-mac", "about")
+            item("About winamp-mac", "about")
         case "Playlist":
             sub("Add")
             sub("Remove", "Rem")
@@ -282,9 +282,9 @@ extension App: NSMenuDelegate {
             }
         case "about":
             PlayerDialog(
-                "About WinAmp-mac",
+                "About winamp-mac",
                 text:
-                    "WinAmp-mac\nWinamp Modern++ skin by Eris Lund / WACUP\nRadio directory by Radio Browser"
+                    "winamp-mac\nWinamp Modern++ skin by Eris Lund / WACUP\nRadio directory by Radio Browser"
             ).run()
         case "guide":
             NSWorkspace.shared.open(
