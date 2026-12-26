@@ -1,6 +1,6 @@
 <h1 align="center">
   <img src="site/assets/bolt.svg" width="36" height="36" alt="" align="center">
-  winamp-mac
+  Winamp for Mac
 </h1>
 
 <p align="center">
@@ -16,7 +16,7 @@
   <a href="https://winamp-mac.vercel.app/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="Docs/showcase-dark.webp">
-      <img src="Docs/showcase-light.webp" width="100%" alt="winamp-mac with the 10-band equalizer, Playlist Editor, and YouTube search open">
+      <img src="Docs/showcase-light.webp" width="100%" alt="Winamp for Mac with the 10-band equalizer, Playlist Editor, and YouTube search open">
     </picture>
   </a>
 </p>
@@ -32,13 +32,13 @@
 
 ## How to install
 
-Open [winamp-mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.dmg) (2.9 MB) and drag the app into **Applications**, then open it from there.
+Open [Winamp for Mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.dmg) (2.9 MB) and drag the app into **Applications**, then open it from there.
 
 Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
 
 ## A tribute to Winamp, not the official app
 
-winamp-mac is an independent player for Mac. It’s inspired by the original Winamp, created in 1997 by Justin Frankel and Dmitry Boldyrev at Nullsoft.
+Winamp for Mac is an independent player. It’s inspired by the original Winamp, created in 1997 by [Justin Frankel](https://www.1014.org/) and [Dmitry Boldyrev](https://en.wikipedia.org/wiki/MacAmp) at [Nullsoft](https://en.wikipedia.org/wiki/Nullsoft).
 
 Looking for the official Winamp? Visit [winamp.com](https://winamp.com/), get the [Winamp Player](https://winamp.com/player) for Windows, iOS, and Android, or see the [Winamp Help Center](https://support.winamp.com/winamp-desktop-player-for-windows).
 

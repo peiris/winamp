@@ -152,6 +152,7 @@ h1 {
 }
 h2 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 600; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance }
 .tribute p { margin-top: 16px; color: var(--muted); text-wrap: pretty }
+.tribute p a { color: var(--ink) }
 h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; letter-spacing: -.016em }
 .tribute ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid #d2d2d7 }
 .tribute li a {
@@ -181,7 +182,7 @@ footer a { color: #424245 }
   .themes label:hover span { opacity: 1 }
   .themes:has(label:hover) label:not(:hover) span { opacity: 0 }
   .github:hover { color: var(--link) }
-  .tribute a:hover strong, footer a:hover { text-decoration: underline }
+  .tribute p a:hover, .tribute a:hover strong, footer a:hover { text-decoration: underline }
 }
 @media (max-width: 760px) {
   .tribute { grid-template-columns: 1fr }
