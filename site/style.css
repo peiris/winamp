@@ -95,22 +95,69 @@ h1 {
 .views label { padding: 7px 18px; border-radius: 99px; transition: background-color 160ms ease }
 .views label:has(:checked) { background: #fff; box-shadow: 0 1px 4px #0000001f }
 .views label:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px }
-.screens {
+.desktop {
+  position: relative;
   display: grid;
-  place-items: center;
+  grid-template-rows: auto 1fr auto;
   width: 100%;
-  margin-block: 36px 32px;
+  aspect-ratio: 16 / 10;
+  margin-block: 28px;
+  overflow: hidden;
+  container-type: inline-size;
+  border: 10px solid #1d1d1f;
+  border-radius: 22px;
+  background: url("assets/wallpaper.svg") center / cover;
+  box-shadow: 0 24px 48px -20px #14203059;
+}
+.menubar {
+  display: flex;
+  align-items: center;
+  gap: 1.7cqi;
+  height: max(22px, 2.6cqi);
+  padding-inline: 1.5cqi;
+  background: #0b163d40;
+  color: #fff;
+  font-size: max(11px, 1.3cqi);
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.menubar img { height: 1.1em; margin-top: -.15em }
+.menubar .status { margin: 0 0 0 auto }
+.screens { display: grid; place-items: center; min-height: 0 }
+.dock {
+  display: flex;
+  gap: .75cqi;
+  height: 6.6cqi;
+  margin: 0 auto .8cqi;
+  padding: .9cqi 1cqi;
+  border-radius: 1.8cqi;
+  background: #ffffff47;
+  box-shadow: inset 0 0 0 1px #ffffff40;
+  backdrop-filter: blur(20px);
+}
+.dock img { display: block; width: auto; height: 100% }
+.dock span { position: relative }
+.dock span img { scale: 1.16 }
+.dock span::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -.65cqi;
+  width: .4cqi;
+  height: .4cqi;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: #fff;
 }
 .screens img {
   grid-area: 1 / 1;
-  width: min(100%, 600px);
+  width: 54cqi;
   height: auto;
   visibility: hidden;
   opacity: 0;
-  filter: drop-shadow(0 18px 24px #14203029);
+  filter: drop-shadow(0 1.6cqi 2cqi #050b2480);
   transition: opacity 240ms ease, visibility 240ms;
 }
-.screens [data-view="library"] { width: min(100%, 720px) }
+.screens [data-view="library"] { width: 64cqi }
 .stage:has([value="player"]:checked) [data-view="player"],
 .stage:has([value="list"]:checked) [data-view="list"],
 .stage:has([value="library"]:checked) [data-view="library"] { visibility: visible; opacity: 1 }
@@ -189,7 +236,11 @@ footer a { color: #424245 }
 }
 @media (max-width: 600px) {
   .stage { padding: 20px 16px; border-radius: 22px }
-  .screens { margin-block: 24px 20px }
+  .desktop { aspect-ratio: 1; margin-block: 20px; border-width: 6px; border-radius: 18px }
+  .menubar { gap: 8px; padding-inline: 10px }
+  .menubar span { display: none }
+  .screens img, .screens [data-view="library"] { width: 92cqi }
+  .dock { height: 10cqi; border-radius: 2.8cqi }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important }
