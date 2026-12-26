@@ -10,7 +10,7 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$volume" "$image"
 app="$volume/winamp-mac.app"
 codesign --verify --strict "$app"
 test "$(readlink "$volume/Applications")" = /Applications
-test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 20
+test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 21
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 1.0
 lipo "$app/Contents/MacOS/winamp-mac" -verify_arch arm64 x86_64
 mkdir -p "$out"

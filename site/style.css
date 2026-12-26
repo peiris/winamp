@@ -58,8 +58,12 @@ h1 {
   line-height: 1.36;
   text-wrap: balance;
 }
+.lead span { white-space: nowrap }
+.lead img { display: inline-block; margin-right: 6px; vertical-align: -.13em }
 .download {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-top: 28px;
   padding: 11px 22px;
   border-radius: 99px;
@@ -67,6 +71,7 @@ h1 {
   color: #fff;
   transition: transform 150ms var(--ease), background-color 160ms ease;
 }
+.download img { margin-top: -3px }
 .download:active { transform: scale(.98) }
 .requirements { margin-top: 12px; color: var(--muted); font-size: 13px; letter-spacing: -.01em }
 
@@ -136,9 +141,12 @@ h1 {
 }
 .themes :checked + span { opacity: 1 }
 
-.install { max-width: 640px; margin-inline: auto; padding: clamp(64px, 11svh, 112px) var(--gutter); text-align: center }
+.install, .original { max-width: 640px; margin-inline: auto; padding: clamp(64px, 11svh, 112px) var(--gutter); text-align: center }
+.original { padding-top: 0 }
 h2 { font-size: clamp(30px, 3.6vw, 44px); font-weight: 600; line-height: 1.1; letter-spacing: -.03em }
-.install p { margin-top: 16px; color: var(--muted); text-wrap: pretty }
+.install p, .original p { margin-top: 16px; color: var(--muted); text-wrap: pretty }
+.original ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 24px; margin: 12px 0 0; padding: 0; list-style: none }
+.original li a { display: inline-block; padding-block: 8px }
 
 footer {
   padding: 20px max(var(--gutter), 50% - 560px) 28px;
@@ -156,7 +164,7 @@ footer a { color: #424245 }
   .themes label:hover span { opacity: 1 }
   .themes:has(label:hover) label:not(:hover) span { opacity: 0 }
   .github:hover { color: var(--link) }
-  .install a:hover, footer a:hover { text-decoration: underline }
+  .install a:hover, .original a:hover, footer a:hover { text-decoration: underline }
 }
 @media (max-width: 600px) {
   .stage { padding: 20px 16px; border-radius: 22px }

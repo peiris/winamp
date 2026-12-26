@@ -122,7 +122,7 @@ scripts/site.sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/website/winamp
 ```
 
-The staging script checks the signature, version, build number and architectures of the app in the disk image. Build 20 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The disk image and app stay out of Git.
+The staging script checks the signature, version, build number and architectures of the app in the disk image. Build 21 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The disk image and app stay out of Git.
 
 ### Adaptive app icon
 

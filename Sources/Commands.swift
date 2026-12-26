@@ -285,7 +285,22 @@ extension App: NSMenuDelegate {
             PlayerDialog(
                 "About winamp-mac",
                 text:
-                    "winamp-mac\nWinamp Modern++ skin by Eris Lund / WACUP\nRadio directory by Radio Browser"
+                    """
+                    winamp-mac
+                    Made by Kasun Peiris / @khpeiris
+
+                    A tribute to the original Winamp, created in 1997 by
+                    Justin Frankel and Dmitry Boldyrev at Nullsoft.
+                    Winamp belongs to Winamp Group. This independent player
+                    is not affiliated with or endorsed by Winamp.
+
+                    Winamp Modern++ skin by Eris Lund / WACUP
+                    Radio directory by Radio Browser
+                    """,
+                links: [
+                    ("GitHub", URL(string: "https://github.com/peiris/winamp")!),
+                    ("winamp.com", URL(string: "https://winamp.com/")!),
+                ]
             ).run()
         case "guide":
             NSWorkspace.shared.open(

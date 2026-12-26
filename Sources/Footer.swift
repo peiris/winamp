@@ -127,7 +127,8 @@ extension Surface {
             } else {
                 fill(rect.insetBy(dx: 1.45, dy: 1.45), ink)
             }
-        case "external":
+        case "external",
+            _ where id.hasPrefix("link:"):
             let frame = NSBezierPath()
             frame.move(to: P(x: x - 0.5, y: y - 2.6))
             frame.line(to: P(x: x - 4, y: y - 2.6))

@@ -33,6 +33,13 @@
             for name in (1...30).map({ "Track " + String($0) + ".mp3" }) + ["Skip.txt", "List.m3u8"] {
                 try! Data().write(to: root.appendingPathComponent(name))
             }
+            inModal {
+                let about = NSApp.modalWindow!.contentView as! PlayerDialog
+                self.capture(about, "about")
+                precondition(about.hits.map(\.0).filter { $0.hasPrefix("link:") } == ["link:GitHub", "link:winamp.com"])
+                self.press(about, "accept")
+            }
+            action("about")
             let audio = FileDialog(.audio, directory: root)
             precondition(audio.items.count == 32)
             inModal {

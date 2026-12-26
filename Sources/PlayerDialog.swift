@@ -38,12 +38,14 @@ final class PlayerDialog: DialogSurface {
     private let message: NSTextField
     private let panel: R
     private let hasScroll: Bool
+    private let links: [(title: String, url: URL)]
     override var initialFocus: NSView { fields.first ?? self }
 
     init(
         _ caption: String, text: String = "", inputs: [(String, String)] = [], primary: String = "OK",
-        secondary: String? = nil
+        secondary: String? = nil, links: [(title: String, url: URL)] = []
     ) {
+        self.links = links
         message = NSTextField(wrappingLabelWithString: text)
         message.font = NSFont(name: "ArialMT", size: 12)
         message.textColor = .rowInk(selected: false)
@@ -110,6 +112,21 @@ final class PlayerDialog: DialogSurface {
         body.contentView.scroll(to: P(x: 0, y: min(bar.maximum, max(0, position))))
         body.reflectScrolledClipView(body.contentView)
         needsDisplay = true
+    }
+    override func paintFooterSpace(_ space: R) {
+        var x = space.minX
+        for link in links {
+            footerSocket("link:" + link.title, link.title, in: R(x, space.minY, 88, space.height))
+            x += 92
+        }
+        footerTrim(from: x, to: space.maxX, midY: space.midY)
+    }
+    override func clicked(_ id: String, _ event: NSEvent) {
+        if let link = links.first(where: { "link:" + $0.title == id }) {
+            NSWorkspace.shared.open(link.url)
+        } else {
+            super.clicked(id, event)
+        }
     }
     override func paintContent() {
         if panel.height > 0 {

@@ -3,10 +3,12 @@
   winamp-mac
 </h1>
 
-<p align="center">Play local music, YouTube, and internet radio.</p>
+<p align="center">
+  <img src="site/assets/music.svg" width="16" height="16" alt="" align="center"> Local music, <img src="site/assets/youtube.svg" width="20" height="14" alt="" align="center"> YouTube, and <img src="site/assets/radio.svg" width="16" height="16" alt="" align="center"> internet radio.
+</p>
 
 <p align="center">
-  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.dmg"><img src="Docs/download.svg" width="208" height="50" alt="Download for free"></a><br>
+  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.dmg"><img src="Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
   macOS 14 or later, Apple silicon or Intel
 </p>
 
@@ -20,11 +22,11 @@
 </p>
 
 <p align="center">
-  <a href="https://winamp-mac.vercel.app/?theme=modern">Winamp Modern</a> ·
-  <a href="https://winamp-mac.vercel.app/?theme=nightvision">NightVision</a> ·
-  <a href="https://winamp-mac.vercel.app/?theme=grapes">Grapes</a> ·
-  <a href="https://winamp-mac.vercel.app/?theme=bubblegum">BubbleGum</a> ·
-  <a href="https://winamp-mac.vercel.app/?theme=halloween">Halloween</a> ·
+  <a href="https://winamp-mac.vercel.app/?theme=modern">Winamp Modern</a>,
+  <a href="https://winamp-mac.vercel.app/?theme=nightvision">NightVision</a>,
+  <a href="https://winamp-mac.vercel.app/?theme=grapes">Grapes</a>,
+  <a href="https://winamp-mac.vercel.app/?theme=bubblegum">BubbleGum</a>,
+  <a href="https://winamp-mac.vercel.app/?theme=halloween">Halloween</a>,
   <a href="https://winamp-mac.vercel.app/?theme=monodark">MonoDark</a>
 </p>
 
@@ -32,12 +34,18 @@
 
 Open [winamp-mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.dmg) (2.9 MB) and drag the app into **Applications**, then open it from there.
 
-Build 20 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
+Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
+
+## The original Winamp
+
+winamp-mac is a tribute to Winamp, created in 1997 by Justin Frankel and Dmitry Boldyrev at Nullsoft. Winamp belongs to Winamp Group, with official players for Windows, iOS, and Android.
+
+[winamp.com](https://winamp.com/), [official players](https://winamp.com/player), [Windows player help](https://support.winamp.com/winamp-desktop-player-for-windows)
 
 ## About & credits
 
-An independent player with 38 themes and a 10-band EQ. Unaffiliated with Winamp or YouTube.
+Made by Kasun Peiris / [@khpeiris](https://x.com/khpeiris). An independent player with 38 themes and a 10-band EQ, not affiliated with or endorsed by Winamp or YouTube.
 
 Presets from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). Bolt adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23 ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). [Inter typeface](site/fonts/LICENSE.txt).
 
-[Website](https://winamp-mac.vercel.app/) · [Player and build guide](GUIDE.md)
+[Website](https://winamp-mac.vercel.app/), [player and build guide](GUIDE.md)
