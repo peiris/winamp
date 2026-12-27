@@ -1,0 +1,460 @@
+import AppKit
+
+struct SkinError: LocalizedError {
+    let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
+extension SkinPart {
+    // The name used in skin.json and the color the vector artwork uses for the middle of
+    // that surface. Text has no reference and takes the skin's color exactly.
+    var entry: (name: String, reference: Int?) {
+        switch self {
+        case .body: ("case", 0xcbd2df)
+        case .shelf: ("shelf", 0xdadfe9)
+        case .bolt: ("logo", 0xffb800)
+        case .title: ("titlebar", 0x23365c)
+        case .titleInk: ("titlebarText", 0xe1e5ed)
+        case .trim: ("trim", 0xa4afc3)
+        case .menu: ("menu", 0xeff2f7)
+        case .menuInk: ("menuText", nil)
+        case .key: ("buttons", 0xe4e7ee)
+        case .hover: ("buttonsHover", 0xd7e7ff)
+        case .keyInk: ("buttonText", nil)
+        case .active: ("activeIcon", 0x4488e0)
+        case .glow: ("lampGlow", nil)
+        case .scroll: ("scrollbar", 0xd7dbe4)
+        case .led: ("lamp", 0x409fff)
+        case .progress: ("progress", 0x315694)
+        case .display: ("display", 0x294980)
+        case .digits: ("displayText", nil)
+        case .spectrum: ("spectrum", nil)
+        case .ticker: ("ticker", 0x142c5a)
+        case .tickerInk: ("tickerText", nil)
+        case .shadeInk: ("windowshadeText", nil)
+        case .text: ("caseText", nil)
+        case .scale: ("equalizerText", nil)
+        case .config: ("shelfText", nil)
+        case .list: ("list", 0x1c3d7d)
+        case .listInk: ("listText", nil)
+        case .playing: ("listPlayingText", nil)
+        case .selection: ("selection", 0x6788c9)
+        case .selectedInk: ("selectionText", nil)
+        }
+    }
+}
+
+private func blend(_ first: Int, _ second: Int, _ amount: Double) -> Int {
+    [16, 8, 0].reduce(0) { result, shift in
+        let a = Double((first >> shift) & 255)
+        let b = Double((second >> shift) & 255)
+        return result | Int((a + (b - a) * amount).rounded()) << shift
+    }
+}
+
+private func contrasting(_ surface: Int, _ preferred: Int? = nil) -> Int {
+    let level = NSColor(srgb: surface).luminance
+    if let preferred {
+        let ink = NSColor(srgb: preferred).luminance
+        if (max(level, ink) + 0.05) / (min(level, ink) + 0.05) >= 4.5 { return preferred }
+    }
+    return level > 0.179 ? 0x000000 : 0xffffff
+}
+
+// A skin is a folder, or a zip of one, holding skin.json and the files it names.
+struct SkinFile {
+    static let fileName = "skin.json"
+    static let packageType = "wampskin"
+    private static let imageTypes = ["svg", "png", "jpg", "jpeg", "webp", "gif", "bmp"]
+    private static let fontTypes = ["ttf", "otf", "ttc"]
+    private static let soundTypes = ["wav", "aif", "aiff", "mp3", "m4a", "caf"]
+    static let fileLimit = 16 << 20
+    let name: String
+    let author: String
+    private(set) var warnings: [String] = []
+    private var colors = [SkinPart: [Int]]()
+    private var meter: [Int] = []
+    private var corners: CGFloat?
+    private(set) var layouts = [SkinWindow: SkinLayout]()
+    private var margins = [SkinWindow: NSEdgeInsets]()
+    private struct Art {
+        let name: String
+        var image: String?
+        var scale: CGFloat = 1
+        var slice: [CGFloat] = []
+        var tile = false
+        var motion = SkinMotion()
+    }
+    private struct Face {
+        var file: String
+        var scale: CGFloat = 1
+        var rows: [String] = []
+        var cell = NSSize.zero
+        var spacing: CGFloat = 0
+        var widths = [Character: CGFloat]()
+        var height: CGFloat?
+        var tint = false
+    }
+    private var art: [Art] = []
+    private var fonts = [String: Face]()
+    private var sounds = [String: String]()
+    private(set) var script: String?
+    // Everything an installed copy needs.
+    var files: [String] {
+        Set(art.compactMap(\.image) + fonts.values.map(\.file) + sounds.values + [script].compactMap { $0 })
+            .sorted()
+    }
+
+    init(_ data: Data) throws {
+        let parsed: Any
+        do { parsed = try JSONSerialization.jsonObject(with: data) } catch {
+            let detail = (error as NSError).userInfo[NSDebugDescriptionErrorKey] as? String
+            throw SkinError("skin.json: " + (detail ?? error.localizedDescription))
+        }
+        guard let root = parsed as? [String: Any] else { throw SkinError("skin.json must hold an object") }
+        if let format = root["format"] as? Int, format > 1 {
+            throw SkinError("This skin needs a newer version of winamp-mac")
+        }
+        let title = (root["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title.count <= 60 else {
+            throw SkinError("skin.json: \"name\" must have 1 to 60 characters")
+        }
+        name = title
+        author = root["author"] as? String ?? ""
+        for key in root.keys.sorted()
+        where ![
+            "format", "name", "author", "colors", "corners", "art", "layout", "windows", "fonts", "sounds",
+            "script",
+        ]
+        .contains(key) {
+            warnings.append("\"\(key)\" is not a known setting")
+        }
+        if let value = root["corners"] {
+            guard let radius = value as? Double, (0...12).contains(radius) else {
+                throw SkinError("skin.json: \"corners\" must be a number from 0 to 12")
+            }
+            corners = radius
+        }
+        try readColors(root["colors"] ?? [String: Any]())
+        try readArt(root["art"] ?? [String: Any]())
+        try readFonts(root["fonts"] ?? [String: Any]())
+        try readSounds(root["sounds"] ?? [String: Any]())
+        if let value = root["script"] {
+            guard let path = value as? String, Self.isSafe(path, ["js"]) else {
+                throw SkinError("skin.json: \"script\" needs a .js file inside the skin folder")
+            }
+            script = path
+        }
+        if let value = root["layout"] {
+            layouts[.player] = try SkinLayout(value, for: .player, warnings: &warnings)
+        }
+        try readWindows(root["windows"] ?? [String: Any]())
+        for part in layouts.values.flatMap(\.parts) {
+            guard let font = part.font, fonts[font] == nil else { continue }
+            throw SkinError("skin.json: \"\(part.name)\" uses font \"\(font)\", which is not in \"fonts\"")
+        }
+    }
+
+    static func color(_ text: String) -> Int? {
+        let hex = text.hasPrefix("#") ? text.dropFirst() : text[...]
+        return hex.count == 6 && hex.allSatisfy(\.isHexDigit) ? Int(hex, radix: 16) : nil
+    }
+
+    private mutating func readWindows(_ value: Any) throws {
+        guard let entries = value as? [String: Any] else {
+            throw SkinError("skin.json: \"windows\" must be an object")
+        }
+        for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
+            guard let window = SkinWindow(rawValue: key) else {
+                warnings.append("Window \"\(key)\" is not a known name")
+                continue
+            }
+            guard let options = value as? [String: Any], let edges = options["frame"] else {
+                guard window != .dialog else {
+                    throw SkinError("skin.json: windows.dialog takes a \"frame\", not a layout")
+                }
+                layouts[window] = try SkinLayout(value, for: window, warnings: &warnings)
+                continue
+            }
+            guard let edges = edges as? [Double], edges.count == 4, window != .windowshade,
+                edges.allSatisfy({ (0...400).contains($0) }), options.count == 1
+            else {
+                throw SkinError(
+                    "skin.json: windows.\(key) needs \"frame\" as [top, right, bottom, left] and nothing else"
+                )
+            }
+            margins[window] = NSEdgeInsets(
+                top: edges[0], left: edges[3], bottom: edges[2], right: edges[1])
+        }
+    }
+
+    private mutating func readFonts(_ value: Any) throws {
+        guard let entries = value as? [String: Any] else {
+            throw SkinError("skin.json: \"fonts\" must be an object")
+        }
+        for (key, value) in entries {
+            func wrong(_ text: String) -> SkinError { SkinError("skin.json: font \"\(key)\" " + text) }
+            let options = value as? [String: Any] ?? ["file": value]
+            if let image = options["image"] as? String {
+                guard Self.isSafe(image, Self.imageTypes), !image.lowercased().hasSuffix(".svg"),
+                    let rows = options["characters"] as? [String], !rows.isEmpty,
+                    let cell = options["cell"] as? [Double], cell.count == 2, min(cell[0], cell[1]) >= 1
+                else { throw wrong("needs an image, its rows of characters and the cell as [width, height]") }
+                var face = Face(file: image)
+                face.rows = rows
+                face.cell = NSSize(width: cell[0], height: cell[1])
+                face.spacing = options["spacing"] as? Double ?? 0
+                for (letter, width) in options["widths"] as? [String: Double] ?? [:] {
+                    if let c = letter.first { face.widths[c] = width }
+                }
+                face.height = (options["height"] as? Double).map { max(1, $0) }
+                face.tint = options["tint"] as? Bool ?? false
+                fonts[key] = face
+                continue
+            }
+            guard let file = options["file"] as? String, Self.isSafe(file, Self.fontTypes) else {
+                throw wrong("needs a TTF or OTF file inside the skin folder")
+            }
+            let scale = options["scale"] as? Double ?? 1
+            guard (0.2...5).contains(scale) else { throw wrong("needs a scale from 0.2 to 5") }
+            fonts[key] = Face(file: file, scale: scale)
+        }
+    }
+
+    private mutating func readSounds(_ value: Any) throws {
+        guard let entries = value as? [String: Any], entries.count <= 60 else {
+            throw SkinError("skin.json: \"sounds\" must be an object with up to 60 sounds")
+        }
+        for (key, value) in entries {
+            guard let file = value as? String, Self.isSafe(file, Self.soundTypes) else {
+                throw SkinError(
+                    "skin.json: sound \"\(key)\" needs a WAV, AIFF, MP3 or M4A file inside the skin folder")
+            }
+            sounds[key] = file
+        }
+    }
+
+    private mutating func readColors(_ value: Any) throws {
+        guard let entries = value as? [String: Any] else {
+            throw SkinError("skin.json: \"colors\" must be an object")
+        }
+        let parts = Dictionary(uniqueKeysWithValues: SkinPart.allCases.map { ($0.entry.name, $0) })
+        for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
+            guard let part = parts[key] else {
+                warnings.append("Color \"\(key)\" is not a known name")
+                continue
+            }
+            let list = value as? [String] ?? (value as? String).map { [$0] } ?? []
+            let values = list.compactMap(Self.color)
+            guard !values.isEmpty, values.count == list.count else {
+                throw SkinError("skin.json: color \"\(key)\" must look like \"#1A2B3C\"")
+            }
+            if part == .spectrum {
+                meter = values.count > 1 ? values : []
+                colors[part] = [values[0]]
+            } else if values.count == 1 || (values.count == 3 && part.entry.reference != nil) {
+                colors[part] = values
+            } else {
+                throw SkinError(
+                    "skin.json: color \"\(key)\" takes "
+                        + (part.entry.reference == nil
+                            ? "one color" : "one color or [shadow, middle, highlight]"))
+            }
+        }
+    }
+
+    private mutating func readArt(_ value: Any) throws {
+        guard let entries = value as? [String: Any] else {
+            throw SkinError("skin.json: \"art\" must be an object")
+        }
+        for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
+            guard SkinArt.recognizes(key) else {
+                warnings.append("Art \"\(key)\" is not a known name")
+                continue
+            }
+            if value as? String == "none" {
+                art.append(Art(name: key))
+                continue
+            }
+            let options = value as? [String: Any] ?? ["image": value]
+            guard let image = options["image"] as? String, Self.isSafe(image, Self.imageTypes) else {
+                throw SkinError(
+                    "skin.json: art \"\(key)\" needs an SVG, PNG, JPEG, WebP or GIF file inside the skin folder"
+                )
+            }
+            let scale = options["scale"] as? Double ?? 1
+            let slice = options["slice"] as? [Double] ?? []
+            guard scale > 0, scale <= 16 else {
+                throw SkinError("skin.json: art \"\(key)\" needs a scale from 0 to 16")
+            }
+            guard options["slice"] == nil || (slice.count == 4 && slice.allSatisfy { $0 >= 0 }) else {
+                throw SkinError("skin.json: art \"\(key)\" needs slice as [top, right, bottom, left]")
+            }
+            art.append(
+                Art(
+                    name: key, image: image, scale: scale, slice: slice.map { CGFloat($0) },
+                    tile: options["tile"] as? Bool ?? false, motion: try readMotion(key, options)))
+        }
+        guard Set(art.compactMap(\.image)).count <= 1000 else {
+            throw SkinError("skin.json: a skin can use up to 1000 images")
+        }
+    }
+
+    private mutating func readMotion(_ key: String, _ options: [String: Any]) throws -> SkinMotion {
+        func wrong(_ text: String) -> SkinError { SkinError("skin.json: art \"\(key)\" " + text) }
+        let known = [
+            "image", "scale", "slice", "tile", "frames", "direction", "fps", "spin", "follow", "turn", "move",
+            "grow", "while", "loop", "smooth",
+        ]
+        for option in options.keys.sorted() where !known.contains(option) {
+            warnings.append("Art \"\(key)\" has an unknown option \"\(option)\"")
+        }
+        var motion = SkinMotion()
+        if let value = options["frames"] {
+            guard let frames = value as? Int, (1...600).contains(frames) else {
+                throw wrong("needs frames from 1 to 600")
+            }
+            motion.frames = frames
+        }
+        motion.horizontal = options["direction"] as? String == "across"
+        if let value = options["fps"] {
+            guard let fps = value as? Double, (0.1...40).contains(fps) else {
+                throw wrong("needs fps from 0.1 to 40")
+            }
+            motion.fps = fps
+        }
+        motion.spin = options["spin"] as? Double ?? 0
+        if let value = options["follow"] {
+            guard let follow = value as? String, SkinMotion.values.contains(follow) else {
+                throw wrong("needs follow to be one of " + SkinMotion.values.joined(separator: ", "))
+            }
+            motion.follow = follow
+        }
+        func pair(_ name: String) throws -> [CGFloat] {
+            guard let value = options[name] else { return [] }
+            guard let list = value as? [Double], list.count == 2, motion.follow != nil else {
+                throw wrong("needs \(name) as two numbers, together with follow")
+            }
+            return list.map { CGFloat($0) }
+        }
+        motion.turn = try pair("turn")
+        motion.move = try pair("move")
+        motion.grow = try pair("grow")
+        motion.playing = options["while"] as? String == "playing"
+        motion.once = options["loop"] as? Bool == false
+        motion.sharp = options["smooth"] as? Bool == false
+        return motion
+    }
+
+    private static func isSafe(_ path: String, _ types: [String]) -> Bool {
+        path.count <= 200 && path.wholeMatch(of: /[A-Za-z0-9_][A-Za-z0-9 _.\/-]*/) != nil
+            && !path.split(separator: "/", omittingEmptySubsequences: false).contains {
+                $0.isEmpty || $0.hasPrefix(".")
+            } && types.contains((path as NSString).pathExtension.lowercased())
+    }
+
+    func theme(in folder: URL) throws -> SkinTheme {
+        let base = folder.resolvingSymlinksInPath().path + "/"
+        var contents = [String: Data]()
+        for file in files {
+            let url = folder.appendingPathComponent(file).resolvingSymlinksInPath()
+            guard url.path.hasPrefix(base),
+                let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            else { throw SkinError(file + " is missing from the skin folder") }
+            guard size <= Self.fileLimit else { throw SkinError(file + " is larger than 16 MB") }
+            contents[file] = try Data(contentsOf: url)
+        }
+        func reading<T>(_ file: String, _ body: (Data) throws -> T) throws -> T {
+            do { return try body(contents[file]!) } catch {
+                throw SkinError(file + " " + error.localizedDescription)
+            }
+        }
+        var content = SkinContent(meter: meter, corners: corners, layouts: layouts, margins: margins)
+        for entry in art {
+            guard let image = entry.image else {
+                content.art[entry.name] = .hidden
+                continue
+            }
+            content.art[entry.name] = try reading(image) {
+                try SkinArt(
+                    data: $0, svg: image.lowercased().hasSuffix(".svg"), scale: entry.scale,
+                    slice: entry.slice, tile: entry.tile, motion: entry.motion)
+            }
+        }
+        for (name, face) in fonts {
+            content.fonts[name] = try reading(face.file) {
+                face.rows.isEmpty
+                    ? try .letters($0, scale: face.scale)
+                    : .glyphs(
+                        try SkinGlyphs(
+                            $0, rows: face.rows, cell: face.cell, spacing: face.spacing, widths: face.widths,
+                            height: face.height, tint: face.tint))
+            }
+        }
+        for (name, file) in sounds {
+            content.sounds[name] = try reading(file) {
+                guard let sound = NSSound(data: $0) else { throw SkinError("is not a readable sound") }
+                return sound
+            }
+        }
+        if let script {
+            guard let text = String(data: contents[script]!, encoding: .utf8), text.utf8.count <= 1 << 20
+            else {
+                throw SkinError(script + " must be UTF-8 text up to 1 MB")
+            }
+            content.script = text
+        }
+        return SkinTheme(name, folder: folder, tones: tones(), content: content)
+    }
+
+    // A skin can name as few colors as it likes. The rest follow the surfaces they sit on.
+    private func tones() -> [SkinPart: Tone] {
+        func given(_ part: SkinPart) -> Int? {
+            colors[part].map { $0.count == 3 ? $0[1] : $0[0] }
+        }
+        func value(_ part: SkinPart) -> Int? {
+            if let color = given(part) { return color }
+            func ink(on surface: SkinPart) -> Int? { value(surface).map { contrasting($0) } }
+            switch part {
+            case .body, .bolt, .display, .led: return nil
+            case .shelf: return value(.body).map { blend($0, 0xffffff, 0.12) }
+            case .title: return value(.body).map { blend($0, 0x000000, 0.55) }
+            case .titleInk: return ink(on: .title)
+            case .trim: return value(.body)
+            case .menu: return value(.body).map { blend($0, 0xffffff, 0.2) }
+            case .menuInk: return ink(on: .menu)
+            case .key: return value(.body).map { blend($0, 0xffffff, 0.14) }
+            case .hover: return value(.key).map { blend($0, 0xffffff, 0.2) }
+            case .keyInk: return ink(on: .key)
+            case .scroll: return value(.key)
+            case .active, .glow, .progress: return value(.led)
+            case .digits: return ink(on: .display)
+            case .spectrum, .tickerInk, .shadeInk: return value(.digits)
+            case .ticker: return value(.display).map { blend($0, 0x000000, 0.3) }
+            case .text: return ink(on: .body)
+            case .scale: return value(.body).map { contrasting(blend($0, 0x000000, 0.35)) }
+            case .config: return ink(on: .shelf)
+            case .list: return value(.display)
+            case .listInk: return value(.list).map { contrasting($0, value(.digits)) }
+            case .playing:
+                guard let list = value(.list), let ink = value(.listInk) else { return nil }
+                return contrasting(list, blend(ink, value(.led) ?? 0x409fff, 0.45))
+            case .selection:
+                guard let list = value(.list), let ink = value(.listInk) else { return nil }
+                return blend(list, ink, 0.35)
+            case .selectedInk: return ink(on: .selection)
+            }
+        }
+        var result = [SkinPart: Tone]()
+        for part in SkinPart.allCases {
+            guard let color = value(part) else {
+                result[part] = Tone([0, 0, 0, 0, 0])
+                continue
+            }
+            let range = colors[part].flatMap { $0.count == 3 ? $0 : nil }
+            result[part] = Tone(
+                color, reference: part.entry.reference, shadow: range?[0], highlight: range?[2])
+        }
+        return result
+    }
+}

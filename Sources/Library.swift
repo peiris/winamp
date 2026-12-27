@@ -39,23 +39,31 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     let search = PlayerField(frame: .zero)
     let suggestions = SearchSuggestions()
     var searchBar: LibrarySearch {
-        LibrarySearch(left: left, width: w, showsModes: section == "YouTube")
+        if let part = skinLayout?.part("search") {
+            return LibrarySearch(part.frame, showsModes: section == "YouTube")
+        }
+        return LibrarySearch(left: left, width: w, showsModes: section == "YouTube")
     }
     var rows: [Track] = []
-    var left: CGFloat { isQueue ? 8 : sidebar + 11 }
-    var top: CGFloat { isQueue ? 40 : 61 }
-    var rowHeight: CGFloat { isQueue ? 13.5 : 16 }
+    override var skinWindow: SkinWindow? {
+        isQueue ? (expandedHeight == nil ? .playlist : nil) : .library
+    }
+    private var part: SkinLayout.Part? { skinLayout?.part("list") }
+    private var barWidth: CGFloat { part?.bar ?? LibraryScrollBar.width }
+    var left: CGFloat { part?.frame.minX ?? (isQueue ? 8 : sidebar + 11) }
+    var top: CGFloat { part.map { $0.frame.minY + (isQueue ? 0 : 22) } ?? (isQueue ? 40 : 61) }
+    var rowHeight: CGFloat { (isQueue ? part?.row : nil) ?? (isQueue ? 13.5 : 16) }
     private var tableRect: R {
-        R(left, top, tableWidth, h - Footer.height - top - (isQueue ? 0 : 13))
+        R(left, top, tableWidth, (part?.frame.maxY ?? h - Footer.height) - top - (isQueue ? 0 : 13))
     }
     var visibleCount: Int { max(1, Int((tableRect.height - 1) / rowHeight)) }
     var maxOffset: Int { max(0, rows.count - visibleCount) }
-    var tableWidth: CGFloat { w - 8 - LibraryScrollBar.width - left }
-    private var resultsWidth: CGFloat { tableWidth + LibraryScrollBar.width }
+    var tableWidth: CGFloat { max(1, (part?.frame.maxX ?? w - 8) - barWidth - left) }
+    private var resultsWidth: CGFloat { tableWidth + barWidth }
     private var verticalBar: LibraryScrollBar {
         LibraryScrollBar(
             viewport: tableRect, page: CGFloat(visibleCount), maximum: CGFloat(maxOffset),
-            position: CGFloat(offset))
+            position: CGFloat(offset), width: barWidth, arrows: part?.arrows ?? true)
     }
     var columns: CGFloat { showingResults ? tableWidth : max(tableWidth, isQueue ? queueWidth : 835) }
     var titleWidth: CGFloat {
@@ -78,7 +86,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     required init?(coder: NSCoder) { fatalError() }
     override func layout() {
         super.layout()
-        if !isQueue { search.frame = searchBar.editor }
+        guard !isQueue else { return }
+        search.isHidden = skinLayout != nil && skinLayout?.part("search") == nil
+        search.frame = searchBar.editor
     }
     func controlTextDidChange(_ notification: Notification) {
         setNeedsDisplay(searchBar.bounds)
@@ -332,19 +342,35 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             paintPlaylistShade()
             return
         }
-        paintCase(below: 34, controls: 48)
+        paintCase(isQueue ? "playlist" : "library", below: 34, controls: 48)
         titlebar(isQueue ? "PLAYLIST EDITOR" : "MEDIA LIBRARY", isQueue ? "pl" : "ml")
         menubar(isQueue ? ["File", "Playlist", "Sort", "Help"] : ["Library.File", "Library.View", "Help"])
         if !isQueue {
             paintSidebar()
-            searchBar.draw(in: self, filter: musicFilter)
+            paintSearch()
         }
         let table = tableRect
-        fill(table, .listFace)
+        paintTable()
+        if isQueue {
+            paintPlaylistButtons()
+        } else {
+            paintHorizontalScrollBar(table)
+            paintLibraryControls()
+        }
+        let window = isQueue ? "window.playlist" : "window.library"
+        if !SkinTheme.current.hasArt(for: window) { grip(R(w - 18, h - 18, 17, 17)) }
+        hit("resize", R(w - 17, h - 17, 17, 17))
+        paintOver()
+    }
+    override func paintOver() { if !isQueue { suggestions.draw(in: self) } }
+    func paintSearch() { searchBar.draw(in: self, filter: musicFilter) }
+    func paintTable() {
+        let table = tableRect
+        paintLayoutList(R(table.minX, table.minY, table.width, table.height))
         outline(table.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         if !isQueue {
             NSGraphicsContext.saveGraphicsState()
-            let header = R(left - 1, 39, resultsWidth + 1, top - 39)
+            let header = R(left - 1, top - 22, resultsWidth + 1, 22)
             header.clip()
             gradient(header, 0xdce0e8, 0xbac0cc)
             outline(header, NSColor(0x292938))
@@ -369,7 +395,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 hit(id, r.intersection(header))
             }
             if !showingResults && divider > left && divider < left + tableWidth {
-                hit("divider", R(divider - 3, 40, 6, 21))
+                hit("divider", R(divider - 3, top - 21, 6, 21))
             }
             NSGraphicsContext.restoreGraphicsState()
         }
@@ -398,31 +424,26 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 let r = R(left, y, tableWidth, 16)
                 if selected.contains(i) { fill(r, .selectedFace) }
                 let ink = NSColor.rowInk(selected: selected.contains(i))
-                label(row.title, R(left + 5 - horizontal, y, titleWidth - 9, 16), 11, ink)
+                label(row.title, R(left + 5 - horizontal, y, titleWidth - 9, 16), 11, ink, role: .list)
                 let detail = showingResults ? row.duration.map(trackTime) ?? "—" : row.location
-                label(detail, R(divider + 5, y, columns - titleWidth - 8, 16), 11, ink)
+                label(detail, R(divider + 5, y, columns - titleWidth - 8, 16), 11, ink, role: .list)
                 hit("row\(i)", r)
             }
         }
         NSGraphicsContext.restoreGraphicsState()
         verticalBar.draw(in: self)
-        if isQueue {
-            paintPlaylistButtons()
-        } else {
-            paintHorizontalScrollBar(table)
-            paintLibraryControls()
-        }
-        grip(R(w - 18, h - 18, 17, 17))
-        hit("resize", R(w - 17, h - 17, 17, 17))
-        if !isQueue { suggestions.draw(in: self) }
+        if skinLayout != nil && !isQueue { paintHorizontalScrollBar(table) }
     }
     func paintSidebar() {
         // Follow the lower edge of the results horizontal scrollbar.
-        let r = R(6, 40, sidebar - 6, h - 75)
-        fill(r, .listFace)
+        let own = skinLayout?.part("sidebar")?.frame
+        let r = own ?? R(6, 40, sidebar - 6, h - 75)
+        paintLayoutList(r)
         outline(r.insetBy(dx: -1, dy: -1), NSColor(0x151925))
-        hit("sidebar", R(sidebar, r.minY, 10, r.height))
-        var y: CGFloat = 43
+        if own == nil { hit("sidebar", R(sidebar, r.minY, 10, r.height)) }
+        let sidebar = r.maxX
+        let x0 = r.minX - 6
+        var y = r.minY + 3
         for (group, items) in [
             ("Online Media", ["YouTube", "Radio Browser"]),
             ("Local Library", ["Audio", "Most Played", "Recently Added", "Recently Played", "Never Played"]),
@@ -430,24 +451,24 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         ] {
             let visible = collapsed.contains(group) ? [] : items
             for name in [group] + visible where y + 16 < r.maxY {
-                let row = R(7, y, sidebar - 8, 16)
+                let row = R(x0 + 7, y, r.width - 2, 16)
                 if section == name { fill(row, NSColor(0x577ab4, .selection)) }
                 let child = name != group
                 if child {
                     for k in stride(from: 0, to: name == items.last ? 8 : 16, by: 2) {
-                        fill(R(16, y + CGFloat(k), 1, 1), NSColor(0xbbcbea))
+                        fill(R(x0 + 16, y + CGFloat(k), 1, 1), NSColor(0xbbcbea))
                     }
-                    fill(R(16, y + 8, 8, 1), NSColor(0x9baecb))
+                    fill(R(x0 + 16, y + 8, 8, 1), NSColor(0x9baecb))
                 }
-                let x: CGFloat = child ? 27 : items.isEmpty ? 10 : 24
+                let x: CGFloat = x0 + (child ? 27 : items.isEmpty ? 10 : 24)
                 let ink = NSColor.rowInk(selected: section == name)
-                label(name, R(x, y, sidebar - x, 16), 11, ink)
+                label(name, R(x, y, sidebar - x, 16), 11, ink, role: .list)
                 hit("nav:" + name, row)
                 if !child && !items.isEmpty {
-                    outline(R(12, y + 4, 7.5, 7.5), NSColor(0xdce7fc))
-                    line(13.6, y + 7.75, 17.9, y + 7.75, ink, 0.9)
-                    if collapsed.contains(group) { line(15.75, y + 5.6, 15.75, y + 9.9, ink, 0.9) }
-                    hit("fold:" + group, R(7, y, 16, 16))
+                    outline(R(x0 + 12, y + 4, 7.5, 7.5), NSColor(0xdce7fc))
+                    line(x0 + 13.6, y + 7.75, x0 + 17.9, y + 7.75, ink, 0.9)
+                    if collapsed.contains(group) { line(x0 + 15.75, y + 5.6, x0 + 15.75, y + 9.9, ink, 0.9) }
+                    hit("fold:" + group, R(x0 + 7, y, 16, 16))
                 }
                 y += 17
             }
@@ -610,6 +631,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     perform("playSelection")
                 }
             }
+            return
+        }
+        if skinLayout != nil && SkinLayout.controls.values.contains(id) && id != "shade"
+            || ["visual", "time", "info"].contains(id)
+        {
+            super.clicked(id, event)
             return
         }
         switch id {

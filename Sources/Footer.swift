@@ -43,12 +43,12 @@ extension Surface {
     }
 
     func footerDisplay(_ lcd: R, text: String) {
-        Hardware.searchBezel.draw(lcd, radius: 5)
+        let art = Hardware.searchBezel.draw(lcd, radius: 5)
         let glass = rounded(lcd.insetBy(dx: 2, dy: 2), 3)
-        glass.metal([0x0f234e, 0x304f8d, 0x0a2050], .display)
+        if art == .none { glass.metal([0x0f234e, 0x304f8d, 0x0a2050], .display) }
         glass.clipped {
-            lcdGrid(glass.bounds, inset: 1)
-            let legend = TickerLine(text, shaded: true)
+            if art == .none { lcdGrid(glass.bounds, inset: 1) }
+            let legend = TickerLine(text, shaded: true, role: .display)
             if legend.width <= glass.bounds.width - 2 {
                 legend.draw(x: lcd.midX - legend.width / 2, midY: lcd.midY, ink: .lcdInk)
             } else {
@@ -67,12 +67,24 @@ extension Surface {
         let down =
             pressed == id || (app.popup.owner === self && app.popup.lists.first?.accessibilityLabel() == id)
         let hot = enabled && hover == id
-        Hardware.linkCap.draw(face, radius: 3.5, down: down || active, hot: hot)
+        let art: ArtMatch
+        if enabled {
+            art = Hardware.linkCap.draw(face, id, radius: 3.5, down: down || active, on: active, hot: hot)
+        } else {
+            let own = SkinTheme.current.hasArt(for: "cap." + SkinArt.alias(id))
+            let cg = NSGraphicsContext.current?.cgContext
+            cg?.saveGState()
+            if own { cg?.setAlpha(0.5) }
+            art = Hardware.linkCap.draw(face, id, radius: 3.5)
+            cg?.restoreGState()
+        }
+        if enabled { hit(id, face.insetBy(dx: -0.5, dy: -3)) }
+        guard art != .own else { return }
         let ink =
             enabled
             ? NSColor(hot || active ? 0x123e89 : 0x080e1b, .keyInk).legible(on: NSColor(0xe9edf5, .key))
             : NSColor.keyInk.withAlphaComponent(0.52)
-        let font = NSFont(name: "ArialMT", size: 9.5) ?? .systemFont(ofSize: 9.5)
+        let font = skinFont(.buttons, "ArialMT", 9.5)
         let width = ceil((title as NSString).size(withAttributes: [.font: font]).width)
         let hasIcon = face.width >= width + (menu ? 25 : 16)
         let extra: CGFloat = (hasIcon ? 12 : 0) + (menu ? 9 : 0)
@@ -86,7 +98,6 @@ extension Surface {
                 P(x: face.midX + (width + extra) / 2 - 2, y: y + 0.3), width: 3, height: 5,
                 direction: P(x: 0, y: 1), ink: ink)
         }
-        if enabled { hit(id, face.insetBy(dx: -0.5, dy: -3)) }
     }
 
     private func footerSymbol(_ id: String, at p: P, ink: NSColor, enabled: Bool) {
@@ -149,14 +160,14 @@ extension Surface {
             }
         case "enqueue", "remove", "Add", "Rem":
             rounded(R(x - 3.8, y - 3.8, 7.6, 7.6), 1.85).paint(ink)
-            fill(R(x - 2.6, y - 0.55, 5.2, 1.1), .white)
-            if id == "enqueue" || id == "Add" { fill(R(x - 0.55, y - 2.6, 1.1, 5.2), .white) }
+            fill(R(x - 2.6, y - 0.55, 5.2, 1.1), .shine(.key))
+            if id == "enqueue" || id == "Add" { fill(R(x - 0.55, y - 2.6, 1.1, 5.2), .shine(.key)) }
         case "bookmark":
             polygon([
                 P(x: x - 3, y: y - 4), P(x: x + 3, y: y - 4), P(x: x + 3, y: y + 4),
                 P(x: x, y: y + 1.8), P(x: x - 3, y: y + 4),
             ]).paint(ink)
-            fill(R(x - 2, y - 2.5, 4, 0.85), .white)
+            fill(R(x - 2, y - 2.5, 4, 0.85), .shine(.key))
         case "edit":
             line(x - 2.1, y + 2.1, x + 2.2, y - 2.2, ink, 2.6)
             line(x + 3.1, y - 3.8, x + 3.9, y - 3, ink, 1.2)

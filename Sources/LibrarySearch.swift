@@ -18,24 +18,38 @@ struct LibrarySearch {
     let submit: R
     let field: R
     let clear: R
+    private let inset: Bool
     var editor: R { field.insetBy(dx: 1, dy: 1) }
     var text: R { editor.insetBy(dx: Self.editorInset, dy: 0) }
 
     init(left: CGFloat, width: CGFloat, showsModes: Bool) {
         let x = max(116, min(left - 1, width - 364)).rounded()
-        bounds = R(x, 18.5, max(0, width - 6 - x), 19)
+        self.init(R(x, 18.5, max(0, width - 6 - x), 19), showsModes: showsModes, inset: true)
+    }
+    // A skin's own layout places the search display by itself, without the metal around it.
+    init(_ bounds: R, showsModes: Bool, inset: Bool = false) {
+        self.bounds = bounds
+        self.inset = inset
+        let showsModes = showsModes && bounds.width > Self.modesWidth + 90
         self.showsModes = showsModes
+        let x = bounds.minX
+        let y = bounds.midY - 9
         let start = showsModes ? Self.modeInset + Self.modesWidth + Self.dividerWidth : 3
         // The native editor contributes the last two points of each gap.
         let extra = 2 * Self.padding - Self.editorInset
-        submit = R(x + start, 19, Self.lensWidth + extra, 17)
+        submit = R(x + start, y, Self.lensWidth + extra, 17)
         let clearKey = Self.clearWidth + extra
-        clear = R(bounds.maxX - 3 - clearKey, 19, clearKey, 17)
+        clear = R(bounds.maxX - 3 - clearKey, y, clearKey, 17)
         // Leave room for AppKit to snap the active text editor to backing pixels.
-        field = R(submit.maxX - 1, 20, max(4, clear.minX - submit.maxX + 2), 15)
+        field = R(submit.maxX - 1, y + 1, max(4, clear.minX - submit.maxX + 2), 15)
     }
 
     func draw(in view: LibraryView, filter: YouTubeMusic.Filter) {
+        if inset { drawInset(in: view) }
+        Self.drawGlass(bounds)
+        drawControls(in: view, filter: filter)
+    }
+    private func drawInset(in view: LibraryView) {
         // Continue the lower edge of the menu around the inset, down to the table.
         let lip = NSBezierPath()
         let x = bounds.minX
@@ -53,12 +67,12 @@ struct LibrarySearch {
         metal.close()
         metal.metal([0xfafafc, 0xffffff, 0xc6cddc, 0x939bae], .menu)
         lip.edge(NSColor(0x32394c), 0.75)
-        Self.drawGlass(bounds)
-
+    }
+    private func drawControls(in view: LibraryView, filter: YouTubeMusic.Filter) {
         if showsModes {
-            var left = x + Self.modeInset
+            var left = bounds.minX + Self.modeInset
             for (kind, title) in Self.modes {
-                let key = R(left, 19, title.width + 2 * Self.padding, 17)
+                let key = R(left, submit.minY, title.width + 2 * Self.padding, 17)
                 let id = "music:" + kind.rawValue
                 let active = kind == filter
                 let down = view.pressed == id
@@ -76,8 +90,8 @@ struct LibrarySearch {
                 left = key.maxX
             }
             let seam = submit.minX - Self.dividerWidth / 2
-            line(seam - 0.5, 21.5, seam - 0.5, 33.5, NSColor(0x091d42), 0.85)
-            line(seam + 0.4, 21.5, seam + 0.4, 33.5, NSColor(0x6a90cb), 0.65)
+            line(seam - 0.5, submit.minY + 2.5, seam - 0.5, submit.maxY - 2.5, NSColor(0x091d42), 0.85)
+            line(seam + 0.4, submit.minY + 2.5, seam + 0.4, submit.maxY - 2.5, NSColor(0x6a90cb), 0.65)
         }
         func ink(_ id: String) -> NSColor {
             if view.pressed == id { return NSColor.lcdInk.withAlphaComponent(0.6) }
@@ -102,7 +116,7 @@ struct LibrarySearch {
     }
 
     static func drawGlass(_ bounds: R) {
-        Hardware.searchBezel.draw(bounds, radius: 6.5)
+        guard Hardware.searchBezel.draw(bounds, radius: 6.5) == .none else { return }
         let glass = rounded(bounds.insetBy(dx: 2.1, dy: 2.1), 4.4)
         glass.metal([0x142851, 0x385998, 0x294980, 0x18376b, 0x0b2050, 0x1a3971], .display)
         glass.clipped { lcdGrid(glass.bounds, inset: 1) }

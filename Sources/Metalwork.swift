@@ -31,6 +31,11 @@ private func ramp(_ colors: [Int], _ part: SkinPart) -> NSGradient {
     return gradient
 }
 
+// Built-in corners are designed around a window radius of 7.6.
+func corner(_ radius: CGFloat) -> CGFloat {
+    max(0, radius + (SkinTheme.current.corners ?? 7.6) - 7.6)
+}
+
 // A single vertical reflection runs through the frame, dividers and controls.
 // Stretch the upper face on resize, keeping the bottom roll aligned with the keys.
 func caseMetal(_ rect: R, controlHeight: CGFloat, transport: Bool = false) {
@@ -50,10 +55,11 @@ func caseMetal(_ rect: R, controlHeight: CGFloat, transport: Bool = false) {
 }
 
 extension Surface {
-    func paintCase(below top: CGFloat, controls: CGFloat) {
-        let shell = rounded(bounds.insetBy(dx: 0.45, dy: 0.45), 7.2)
+    func paintCase(_ id: String, below top: CGFloat, controls: CGFloat) {
+        guard SkinTheme.current.paint("window", id, in: content, colors: [.body]) == .none else { return }
+        let shell = rounded(content.insetBy(dx: 0.45, dy: 0.45), corner(7.2))
         shell.clipped { caseMetal(R(0, top, w, h - top), controlHeight: controls) }
-        Hardware.casing.draw(bounds, radius: 7.6)
+        Hardware.casing.draw(content, radius: corner(7.6))
         shell.edge(NSColor(0x161e2e), 0.9)
     }
 }
@@ -85,22 +91,28 @@ func recess(_ r: R, radius: CGFloat) {
     Hardware.socket.draw(r, radius: radius)
 }
 
-func metalKey(_ r: R, down: Bool = false, hot: Bool = false, radius: CGFloat = 20) {
-    Hardware.key.draw(r, radius: radius, down: down, hot: hot)
+@discardableResult
+func metalKey(
+    _ r: R, _ id: String? = nil, as family: String? = nil, down: Bool = false, on: Bool = false,
+    hot: Bool = false, radius: CGFloat = 20
+) -> ArtMatch {
+    Hardware.key.draw(r, id, as: family, radius: radius, down: down, on: on, hot: hot)
 }
 
 func lamp(_ center: P, on: Bool) {
     Hardware.led(on).draw(R(center.x - 3.6, center.y - 3.6, 7.2, 7.2))
 }
 
-func thumb(_ r: R, down: Bool) {
-    Hardware.slider.draw(r, down: down)
+@discardableResult
+func thumb(_ r: R, _ id: String, down: Bool) -> ArtMatch {
+    Hardware.slider.draw(r, id, down: down)
 }
 
-func groove(_ r: R, fillTo: CGFloat? = nil) {
-    Hardware.channel.draw(r)
+func groove(_ r: R, _ id: String, fillTo: CGFloat? = nil) {
+    let art = Hardware.channel.draw(r, id)
+    if art == .own { return }
     let well = r.insetBy(dx: 1, dy: 1.25)
-    rounded(well, 3).metal([0x121727, 0x394259, 0x9fa9bb])
+    if art == .none { rounded(well, 3).metal([0x121727, 0x394259, 0x9fa9bb]) }
     if let fillTo {
         let width = min(well.width, fillTo - well.minX)
         if width > 0 {
@@ -116,7 +128,7 @@ func grip(_ r: R) {
         guard d < min(r.width, r.height) - 2 else { break }
         let x = r.minX + d
         let y = r.minY + d
-        line(x, r.maxY - 2, r.maxX - 2, y, .white, 1.35)
+        line(x, r.maxY - 2, r.maxX - 2, y, .shine(), 1.35)
         line(x, r.maxY - 2.7, r.maxX - 2.7, y, NSColor(0x3d485e), 0.72)
     }
 }
@@ -184,7 +196,7 @@ func speaker(_ center: P, muted: Bool) {
     }
     line(x + 1.5, y, x + 4.15, y, ink, 0.92)
     if muted {
-        line(x - 4.6, y + 4.6, x + 4.6, y - 4.6, .white, 2.3)
+        line(x - 4.6, y + 4.6, x + 4.6, y - 4.6, .shine(.key), 2.3)
         line(x - 4.6, y + 4.6, x + 4.6, y - 4.6, ink, 1.25)
     }
 }
@@ -245,11 +257,16 @@ func shuffleGlyph(_ center: P, _ ink: NSColor) {
 extension Surface {
     func windowKey(_ id: String, _ r: R) {
         let face = r.insetBy(dx: 0.45, dy: 0.6)
-        Hardware.windowKey.draw(face, radius: 1.2, down: pressed == id, hot: hover == id)
-        rounded(face.insetBy(dx: 0.48, dy: 0.48), 0.65).edge(NSColor(0x090c16), 0.82)
+        let name = ["quit", "pl", "ml", "video", "cancel"].contains(id) ? "close" : id
+        let art = Hardware.windowKey.draw(face, name, radius: 1.2, down: pressed == id, hot: hover == id)
+        hit(id, r.insetBy(dx: -0.5, dy: -2))
+        guard art != .own else { return }
+        if art == .none {
+            rounded(face.insetBy(dx: 0.48, dy: 0.48), 0.65).edge(NSColor(0x090c16), 0.82)
+        }
         let x = r.midX
         let y = r.midY + (pressed == id ? 0.6 : 0)
-        let ink = NSColor(0x111523)
+        let ink = NSColor.windowKeyInk
         switch id {
         case "system":
             for d in [-1.0, 1.0] {
@@ -268,6 +285,5 @@ extension Surface {
             line(x - 2.25, y - 2.6, x + 2.25, y + 2.6, ink, 1.25)
             line(x - 2.25, y + 2.6, x + 2.25, y - 2.6, ink, 1.25)
         }
-        hit(id, r.insetBy(dx: -0.5, dy: -2))
     }
 }

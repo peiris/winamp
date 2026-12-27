@@ -138,6 +138,9 @@ struct Settings: Codable {
     }
 
     var theme = 0
+    var skinSizes: [String: String]?
+    var skinSounds: Bool?
+    var skin: String?
     var eq = false
     var autoEQ = false
     var gains = Array(repeating: 0.0, count: 11)

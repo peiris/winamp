@@ -1,0 +1,337 @@
+import AppKit
+
+enum SkinWindow: String, CaseIterable {
+    case player, windowshade, playlist, library, video, visualizer, dialog
+}
+
+// What a skin's script changed about one part.
+struct SkinChange: Equatable {
+    var visible: Bool?
+    var x, y, width, height: CGFloat?
+    var opacity: CGFloat?
+    var turn: CGFloat?
+    var frame: Int?
+    var text: String?
+}
+
+// Places a window's controls anywhere over its artwork. The transparent parts of that
+// artwork shape the window.
+struct SkinLayout {
+    enum Style: String { case bars, wave, fan, dots, knob }
+    enum Anchor { case low, middle, high, both }
+    struct Part {
+        let name: String
+        var frame: R
+        var layer = 0.0
+        var across = Anchor.low
+        var down = Anchor.low
+        var thumb: NSSize?
+        var track: CGFloat?
+        var row: CGFloat = 13.5
+        var bar = LibraryScrollBar.width
+        var arrows = true
+        var style: Style?
+        var vertical = false
+        var labels = false
+        var color: Int?
+        var when: [String] = []
+        var on: [String] = []
+        var action: String?
+        var label: String?
+        var text: String?
+        var font: String?
+        var size: CGFloat?
+        var align: NSTextAlignment?
+        var scroll = false
+        var change = SkinChange()
+        var family: String { String(name.prefix { $0 != "." }) }
+        var own: String { String(name.drop { $0 != "." }.dropFirst()) }
+    }
+    private(set) var size: NSSize
+    private(set) var drawer: CGFloat = 0
+    private(set) var wide = false
+    private(set) var tall = false
+    private(set) var least = NSSize.zero
+    private(set) var most = NSSize(width: 4000, height: 4000)
+    private(set) var parts: [Part] = []
+    private(set) var names = Set<String>()
+
+    static let controls = [
+        "transport.previous": "previous", "transport.play": "play", "transport.pause": "pause",
+        "transport.stop": "stop", "transport.next": "next", "key.mute": "mute", "key.eq": "eq",
+        "key.autoEQ": "autoEQ", "key.presets": "presets", "key.video": "video", "key.config": "config",
+        "key.back": "back", "key.forward": "forward", "panelKey.repeat": "repeat",
+        "panelKey.shuffle": "shuffle", "cap.open": "open", "cap.playlist": "pl", "cap.library": "ml",
+        "windowKey.menu": "system", "windowKey.minimize": "minimize", "windowKey.shade": "shade",
+        "windowKey.close": "quit", "logo": "about",
+    ]
+    // Footer buttons with the words and proportions they have in the standard windows.
+    static let footers: [SkinWindow: [String: (id: String, title: String)]] = [
+        .playlist: [
+            "cap.add": ("Add", "Add"), "cap.remove": ("Rem", "Rem"), "cap.select": ("Sel", "Sel"),
+            "cap.misc": ("Misc", "Misc"), "cap.manage": ("Manage", "Manage Playlist"),
+        ],
+        .library: [
+            "cap.libraryMenu": ("libraryMenu", "Library"), "cap.play": ("playSelection", "Play"),
+            "cap.enqueue": ("enqueue", "Enqueue"), "cap.bookmark": ("bookmark", "Bookmark"),
+            "cap.remove": ("remove", "Remove"), "cap.filter": ("filter", "Filter…"),
+        ],
+        .video: [
+            "cap.play": ("play", "Play"), "cap.normalVideo": ("normalVideo", "1×"),
+            "cap.doubleVideo": ("doubleVideo", "2×"), "cap.external": ("external", "Open on YouTube"),
+        ],
+    ]
+    static let displays = [
+        "seek", "volume", "balance", "preamp", "equalizer", "curve", "spectrum", "title", "clock", "resize",
+    ]
+    static let special: [SkinWindow: [String]] = [
+        .player: ["list"], .playlist: ["list"], .library: ["list", "sidebar", "search"], .video: ["screen"],
+    ]
+    static let custom = ["picture", "button", "text", "canvas"]
+    // Commands a skin's own buttons can run, by the names people see.
+    static let actions = [
+        "previous": "previous", "play": "play", "pause": "pause", "stop": "stop", "next": "next",
+        "back": "back", "forward": "forward", "shuffle": "shuffle", "repeat": "repeat", "mute": "mute",
+        "open": "open", "folder": "folder", "url": "url", "savePlaylist": "save", "loadPlaylist": "load",
+        "playlist": "pl", "library": "ml", "video": "video", "drawer": "drawer", "shade": "shade",
+        "minimize": "minimize", "close": "close", "quit": "quit", "menu": "system", "time": "time",
+        "onTop": "top", "eq": "eq", "autoEQ": "autoEQ", "presets": "presets", "stopAfter": "after",
+        "jump": "jump", "jumpTime": "jumpTime", "bookmark": "bookmarkCurrent", "info": "info",
+        "about": "about", "search": "search", "visualization": "visual", "skins": "skins", "none": "none",
+        "menuFile": "open:File", "menuPlay": "open:Play", "menuOptions": "open:Options",
+        "menuView": "open:View", "menuHelp": "open:Help", "menuPlaylist": "open:Playlist",
+        "menuSort": "open:Sort", "playlistAdd": "open:Add", "playlistRemove": "open:Rem",
+        "playlistSelect": "open:Sel", "playlistMisc": "open:Misc", "playlistManage": "open:Manage",
+    ]
+    static let conditions: Set<String> = [
+        "playing", "paused", "stopped", "loading", "stereo", "mono", "shuffle", "repeat", "repeatOne",
+        "muted", "eq", "autoEQ", "drawer", "video", "playlist", "library", "remaining", "onTop", "active",
+    ]
+    private static let options: Set<String> = [
+        "frame", "layer", "anchor", "thumb", "track", "row", "scrollbar", "arrows", "style", "vertical",
+        "labels", "color", "when", "on", "action", "label", "text", "font", "size", "align", "scroll",
+        "opacity",
+    ]
+
+    static func recognizes(_ name: String, in window: SkinWindow) -> Bool {
+        if controls[name] != nil || displays.contains(name) { return true }
+        if footers[window]?[name] != nil || special[window]?.contains(name) == true { return true }
+        guard let dot = name.firstIndex(of: ".") else { return false }
+        let own = name[name.index(after: dot)...]
+        if name[..<dot] == "band" { return Int(own).map { (0...10).contains($0) } ?? false }
+        return custom.contains(String(name[..<dot])) && SkinArt.isID(own)
+    }
+
+    init(_ value: Any, for window: SkinWindow, warnings: inout [String]) throws {
+        let place = window == .player ? "layout" : "windows." + window.rawValue
+        func wrong(_ text: String) -> SkinError { SkinError("skin.json: \(place) " + text) }
+        guard let root = value as? [String: Any], let base = root["size"] as? [Double], base.count == 2,
+            let zoom = root["scale"] == nil ? 1 : root["scale"] as? Double, (0.1...10).contains(zoom),
+            (60...1600).contains(base[0] * zoom), (14...1200).contains(base[1] * zoom)
+        else { throw wrong("needs a size from [60, 14] to [1600, 1200]") }
+        for key in root.keys.sorted()
+        where !["size", "scale", "parts", "drawer", "resize", "min", "max"].contains(key) {
+            warnings.append("\(place) has an unknown setting \"\(key)\"")
+        }
+        func pair(_ value: Any?) -> NSSize? {
+            guard let list = value as? [Double], list.count == 2, min(list[0], list[1]) > 0 else {
+                return nil
+            }
+            return NSSize(width: list[0] * zoom, height: list[1] * zoom)
+        }
+        size = NSSize(width: base[0] * zoom, height: base[1] * zoom)
+        if let value = root["drawer"] {
+            guard let height = value as? Double, window == .player, height > 0, height * zoom <= 800 else {
+                throw wrong("needs drawer as a height, and only the player can have one")
+            }
+            drawer = height * zoom
+        }
+        if let value = root["resize"] {
+            guard let way = value as? String, ["both", "width", "height"].contains(way) else {
+                throw wrong("needs resize to be \"both\", \"width\" or \"height\"")
+            }
+            wide = way != "height"
+            tall = way != "width"
+        }
+        least = pair(root["min"]) ?? size
+        most = pair(root["max"]) ?? most
+        let bounds = R(0, 0, size.width, size.height + drawer).insetBy(dx: -0.01, dy: -0.01)
+        guard let entries = root["parts"] as? [String: Any] else { throw wrong("needs parts") }
+        guard entries.count <= 800 else { throw wrong("can have up to 800 parts") }
+        for (name, value) in entries {
+            guard Self.recognizes(name, in: window) else {
+                warnings.append("\(place) part \"\(name)\" is not a known name")
+                continue
+            }
+            names.insert(name)
+            parts.append(
+                try Self.part(name, value, zoom: zoom, bounds: bounds, place: place, warnings: &warnings))
+        }
+        parts.sort { ($0.layer, $0.name) < ($1.layer, $1.name) }
+    }
+
+    private static func part(
+        _ name: String, _ value: Any, zoom: Double, bounds: R, place: String, warnings: inout [String]
+    ) throws -> Part {
+        func wrong(_ text: String) -> SkinError { SkinError("skin.json: \(place) part \"\(name)\" " + text) }
+        let options = value as? [String: Any] ?? ["frame": value]
+        guard let box = (options["frame"] as? [Double])?.map({ $0 * zoom }), box.count == 4,
+            box[2] >= 1, box[3] >= 1, bounds.contains(R(box[0], box[1], box[2], box[3]))
+        else { throw wrong("needs [x, y, width, height] inside the layout size") }
+        for option in options.keys.sorted() where !Self.options.contains(option) {
+            warnings.append("\(place) part \"\(name)\" has an unknown option \"\(option)\"")
+        }
+        var part = Part(name: name, frame: R(box[0], box[1], box[2], box[3]))
+        func number(_ key: String, _ range: ClosedRange<Double>) throws -> CGFloat? {
+            guard let value = options[key] else { return nil }
+            guard let number = value as? Double, range.contains(number) else {
+                throw wrong("needs \(key) from \(range.lowerBound) to \(range.upperBound)")
+            }
+            return number
+        }
+        func list(_ key: String, _ known: Set<String>) throws -> [String] {
+            guard let value = options[key] else { return [] }
+            let words = value as? [String] ?? (value as? String).map { [$0] } ?? [""]
+            for word in words where !known.contains(word.hasPrefix("!") ? String(word.dropFirst()) : word) {
+                throw wrong("has an unknown condition \"\(word)\" in \(key)")
+            }
+            return words
+        }
+        part.layer = try number("layer", -100...100) ?? (part.family == "picture" ? -1 : 0)
+        let words = Set((options["anchor"] as? String ?? "").split(separator: " ").map(String.init))
+        for word in words where !["left", "right", "top", "bottom", "center"].contains(word) {
+            throw wrong("has an unknown anchor \"\(word)\"")
+        }
+        func anchor(_ low: String, _ high: String) -> Anchor {
+            if words.contains(low) { return words.contains(high) ? .both : .low }
+            return words.contains(high) ? .high : words.contains("center") ? .middle : .low
+        }
+        part.across = anchor("left", "right")
+        part.down = anchor("top", "bottom")
+        if let value = options["thumb"] {
+            guard let thumb = (value as? [Double])?.map({ $0 * zoom }), thumb.count == 2,
+                min(thumb[0], thumb[1]) >= 1,
+                thumb[0] <= box[2] || options["vertical"] != nil || part.family == "band"
+            else { throw wrong("needs thumb as [width, height]") }
+            part.thumb = NSSize(width: thumb[0], height: thumb[1])
+        }
+        part.track = try number("track", 1...800).map { $0 * zoom }
+        part.row = try number("row", 5...60).map { $0 * zoom } ?? part.row
+        part.bar = try number("scrollbar", 0...40).map { $0 * zoom } ?? part.bar
+        part.arrows = options["arrows"] as? Bool ?? true
+        if let value = options["style"] {
+            guard let style = (value as? String).flatMap(Style.init) else {
+                throw wrong("needs style to be bars, wave, fan, dots or knob")
+            }
+            part.style = style
+        }
+        part.vertical = options["vertical"] as? Bool ?? false
+        part.labels = options["labels"] as? Bool ?? false
+        if let value = options["color"] {
+            guard let color = SkinFile.color(value as? String ?? "") else {
+                throw wrong("needs a color that looks like \"#1A2B3C\"")
+            }
+            part.color = color
+        }
+        part.when = try list("when", conditions)
+        part.on = try list("on", conditions)
+        if let value = options["action"] {
+            guard let action = value as? String, actions[action] != nil else {
+                throw wrong("has an unknown action \"\(value)\"")
+            }
+            part.action = action
+        }
+        part.label = options["label"] as? String
+        part.text = options["text"] as? String
+        part.font = options["font"] as? String
+        part.size = try number("size", 3...200).map { $0 * zoom }
+        switch options["align"] as? String {
+        case nil: break
+        case "left": part.align = .left
+        case "center": part.align = .center
+        case "right": part.align = .right
+        default: throw wrong("needs align to be left, center or right")
+        }
+        part.scroll = options["scroll"] as? Bool ?? false
+        part.change.opacity = try number("opacity", 0...1)
+        return part
+    }
+
+    func part(_ name: String) -> Part? {
+        names.contains(name) ? parts.first { $0.name == name } : nil
+    }
+    func base(open: Bool) -> NSSize { NSSize(width: size.width, height: size.height + (open ? drawer : 0)) }
+    func clamp(_ wanted: NSSize, open: Bool) -> NSSize {
+        let base = base(open: open)
+        let extra = base.height - size.height
+        return NSSize(
+            width: wide ? min(max(wanted.width, least.width), max(most.width, least.width)) : base.width,
+            height: tall
+                ? min(max(wanted.height, least.height + extra), max(most.height, least.height) + extra)
+                : base.height)
+    }
+
+    // Moves and stretches every part to suit the window, and hides what the drawer covers.
+    func fitted(to actual: NSSize, open: Bool, changes: [String: SkinChange]) -> SkinLayout {
+        let base = base(open: open)
+        let extra = NSSize(width: actual.width - base.width, height: actual.height - base.height)
+        var result = self
+        result.size = actual
+        result.parts = parts.compactMap { part in
+            if !open && part.frame.minY >= size.height { return nil }
+            var part = part
+            func shift(_ anchor: Anchor, _ low: inout CGFloat, _ length: inout CGFloat, _ extra: CGFloat) {
+                switch anchor {
+                case .low: break
+                case .middle: low += extra / 2
+                case .high: low += extra
+                case .both: length = max(1, length + extra)
+                }
+            }
+            shift(part.across, &part.frame.origin.x, &part.frame.size.width, extra.width)
+            shift(part.down, &part.frame.origin.y, &part.frame.size.height, extra.height)
+            if let change = changes[part.name] {
+                if change.visible == false { return nil }
+                part.frame = R(
+                    change.x ?? part.frame.minX, change.y ?? part.frame.minY,
+                    change.width ?? part.frame.width, change.height ?? part.frame.height)
+                let opacity = change.opacity ?? part.change.opacity
+                part.change = change
+                part.change.opacity = opacity
+                part.text = change.text ?? part.text
+            }
+            return part
+        }
+        return result
+    }
+}
+
+extension SkinLayout.Part {
+    var handle: NSSize {
+        if let thumb { return thumb }
+        if vertical { return NSSize(width: frame.width, height: min(17, frame.height)) }
+        switch family {
+        case "seek": return NSSize(width: min(33, frame.width), height: frame.height)
+        case "preamp", "band": return NSSize(width: frame.width, height: min(18.8, frame.height))
+        case "equalizer": return NSSize(width: min(9.3, frame.width / 10), height: min(18.8, frame.height))
+        default: return NSSize(width: min(17, frame.width), height: frame.height)
+        }
+    }
+    func column(_ i: Int) -> R {
+        let width = frame.width / 10
+        return R(frame.minX + CGFloat(i) * width, frame.minY, width, frame.height)
+    }
+    // Upright sliders are full at the top.
+    func fraction(at p: P) -> CGFloat {
+        let share =
+            vertical
+            ? 1 - (p.y - frame.minY - handle.height / 2) / max(1, frame.height - handle.height)
+            : (p.x - frame.minX - handle.width / 2) / max(1, frame.width - handle.width)
+        return min(1, max(0, share))
+    }
+    func gain(at p: P) -> Double {
+        let travel = max(1, frame.height - handle.height)
+        return 12 - 24 * Double(min(1, max(0, (p.y - frame.minY - handle.height / 2) / travel)))
+    }
+    var page: Int { max(1, Int(frame.height / row)) }
+}

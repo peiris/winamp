@@ -1,0 +1,314 @@
+{
+  "format": 1,
+  "name": "Winamp Classic",
+  "author": "Kasun Peiris",
+  "corners": 0,
+  "colors": {
+    "case": [
+      "#0A0A14",
+      "#3B3B5A",
+      "#8C8CB4"
+    ],
+    "titlebar": [
+      "#06060C",
+      "#24243A",
+      "#5A5A80"
+    ],
+    "titlebarText": "#E4E8F4",
+    "trim": [
+      "#4A5763",
+      "#BCCAD4",
+      "#FFFFFF"
+    ],
+    "menu": [
+      "#0A0A14",
+      "#3B3B5A",
+      "#7C7CA2"
+    ],
+    "menuText": "#DDE4F0",
+    "buttons": [
+      "#3C4854",
+      "#BCCAD4",
+      "#FFFFFF"
+    ],
+    "buttonText": "#20283A",
+    "caseText": "#D4DAEA",
+    "equalizerText": "#D4DAEA",
+    "shelfText": "#D4DAEA",
+    "display": "#000000",
+    "displayText": "#00E81C",
+    "ticker": "#000000",
+    "tickerText": "#00E81C",
+    "windowshadeText": "#00E81C",
+    "progress": "#1EA81A",
+    "lamp": "#12E01C",
+    "activeIcon": "#1B7F2A",
+    "logo": "#F0B428",
+    "spectrum": [
+      "#EF3110",
+      "#D65A00",
+      "#D67300",
+      "#DEA518",
+      "#BDDE29",
+      "#29CE10",
+      "#319C08",
+      "#188408"
+    ],
+    "list": "#000000",
+    "listText": "#00FF00",
+    "listPlayingText": "#FFFFFF",
+    "selection": "#0000C6",
+    "selectionText": "#FFFFFF"
+  },
+  "art": {
+    "player": {
+      "image": "art/player.svg",
+      "slice": [
+        0,
+        60,
+        0,
+        60
+      ]
+    },
+    "window": {
+      "image": "art/window.svg",
+      "slice": [
+        10,
+        10,
+        10,
+        10
+      ]
+    },
+    "drawer": {
+      "image": "art/drawer.svg",
+      "slice": [
+        10,
+        10,
+        10,
+        10
+      ]
+    },
+    "drawerPanel": {
+      "image": "art/panel.svg",
+      "slice": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "windowshade": {
+      "image": "art/shade.svg",
+      "slice": [
+        0,
+        10,
+        0,
+        10
+      ]
+    },
+    "tab": {
+      "image": "art/tab.svg",
+      "slice": [
+        0,
+        3,
+        0,
+        3
+      ]
+    },
+    "tab:on": {
+      "image": "art/tab-on.svg",
+      "slice": [
+        0,
+        3,
+        0,
+        3
+      ]
+    },
+    "menubar": {
+      "image": "art/menubar.svg",
+      "slice": [
+        0,
+        3,
+        0,
+        3
+      ]
+    },
+    "display": {
+      "image": "art/display.svg",
+      "slice": [
+        0,
+        8,
+        0,
+        290
+      ]
+    },
+    "miniDisplay": {
+      "image": "art/lcd.svg",
+      "slice": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "trim": "art/stripes.svg",
+    "tray": {
+      "image": "art/tray.svg",
+      "slice": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "socket": {
+      "image": "art/tray.svg",
+      "slice": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "capSocket": "art/well.svg",
+    "casing": "none",
+    "flap": "none",
+    "dimple": "none",
+    "lamp": "art/lamp.svg",
+    "lamp:on": "art/lamp-on.svg",
+    "thumb.seek": "art/seek.svg",
+    "thumb.volume": "art/volume.svg",
+    "thumb.balance": "art/volume.svg",
+    "thumb.band": "art/band.svg",
+    "groove": {
+      "image": "art/groove-seek.svg",
+      "slice": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "groove.seek": {
+      "image": "art/groove-seek.svg",
+      "slice": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "groove.volume": "art/groove-volume.svg",
+    "groove.balance": "art/groove-balance.svg",
+    "groove.band": "art/groove-band.svg",
+    "scrollKey.thumb": {
+      "image": "art/scroll.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "key": {
+      "image": "art/key.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "key:pressed": {
+      "image": "art/key-down.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "panelKey": {
+      "image": "art/key.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "panelKey:pressed": {
+      "image": "art/key-down.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "cap": {
+      "image": "art/key.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "cap:pressed": {
+      "image": "art/key-down.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "windowKey": {
+      "image": "art/key.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "windowKey:pressed": {
+      "image": "art/key-down.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "scrollKey": {
+      "image": "art/key.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "scrollKey:pressed": {
+      "image": "art/key-down.svg",
+      "slice": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "transport.play": "art/play.svg",
+    "transport.play:pressed": "art/play-down.svg",
+    "transport.pause": "art/pause.svg",
+    "transport.pause:pressed": "art/pause-down.svg",
+    "transport.stop": "art/stop.svg",
+    "transport.stop:pressed": "art/stop-down.svg",
+    "transport.previous": "art/previous.svg",
+    "transport.previous:pressed": "art/previous-down.svg",
+    "transport.next": "art/next.svg",
+    "transport.next:pressed": "art/next-down.svg"
+  }
+}

@@ -137,13 +137,17 @@ final class ThemeList {
         for (i, id) in ["themePrevious", "themeNext"].enumerated() {
             let half = R(
                 arrows.minX + CGFloat(i) * arrows.width / 2, arrows.minY, arrows.width / 2, arrows.height)
+            view.hit(id, half.insetBy(dx: 0, dy: -3))
+            if SkinTheme.current.hasArt(for: "key." + id) {
+                metalKey(half, id, down: view.pressed == id, hot: view.hover == id)
+                continue
+            }
             NSBezierPath(rect: half).clipped {
                 metalKey(arrows, down: view.pressed == id, hot: view.hover == id)
             }
             triangle(
                 P(x: half.midX + (i == 0 ? 1 : -1), y: half.midY), width: 3.5, height: 5.5,
                 direction: P(x: i == 0 ? -1 : 1, y: 0), ink: .keyInk)
-            view.hit(id, half.insetBy(dx: 0, dy: -3))
         }
         line(arrows.midX, arrows.minY + 1, arrows.midX, arrows.maxY - 1, ink, 0.8)
         view.button("themeSwitch", "Switch", R(x + 255, 233, 52, 15))

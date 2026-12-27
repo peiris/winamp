@@ -356,6 +356,7 @@ extension App {
         mediaKeys.update(afterSeek: true)
     }
     func tick() {
+        refreshSkin()
         if let d = deck, status == .playing {
             elapsed = d.elapsed
             if let other = outgoing {
@@ -413,6 +414,7 @@ extension App {
                     outgoing: outgoing?.samples, mix: mix)
             } else if spectrum.measured {
                 spectrum.reset()
+                redrawLayouts()
             }
         }
         let interval = moving ? 0.0 : (scrolling ? 0.04 : 0.35)
@@ -424,7 +426,7 @@ extension App {
             if !player.shadeDisplay.isEmpty {
                 player.setNeedsDisplay(player.shadeDisplay.insetBy(dx: -2, dy: -1))
             }
-        } else {
+        } else if player.skinPlan == nil {
             player.setNeedsDisplay(R(12, 48, player.w - 60, 51))
             player.setNeedsDisplay(R(7, 110, player.w - 101, 14))
         }

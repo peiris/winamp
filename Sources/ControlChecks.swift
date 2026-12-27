@@ -159,6 +159,296 @@
                 palettes.count, "themes")
         }
 
+        private func checkSkins() {
+            let files = FileManager.default
+            let source = URL(fileURLWithPath: ".build/skin-source")
+            let folder = source.appendingPathComponent("My [test] (1)")
+            let package = source.appendingPathComponent("Check.wampskin")
+            defer {
+                for url in [source, skins.folder] { try? files.removeItem(at: url) }
+                selectSkin(nil)
+            }
+            for url in [source, skins.folder] { try? files.removeItem(at: url) }
+            try! files.createDirectory(
+                at: folder.appendingPathComponent("art"), withIntermediateDirectories: true)
+            func write(_ text: String, _ url: URL) { try! Data(text.utf8).write(to: url) }
+            write(
+                """
+                {"name": "Check", "colors": {"case": "#204060", "display": "#F0F0F0"},
+                 "art": {"transport.play": "art/play.svg", "dimple": "none", "cap.add": "art/play.svg"}}
+                """, folder.appendingPathComponent("skin.json"))
+            write(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='29' height='29'><rect width='29' height='29' fill='#f00'/></svg>",
+                folder.appendingPathComponent("art/play.svg"))
+            write("unlisted", folder.appendingPathComponent("extra.txt"))
+            let zip = Process()
+            zip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            zip.arguments = ["-c", "-k", "--keepParent", folder.path, package.path]
+            try! zip.run()
+            zip.waitUntilExit()
+            receive([package], replace: true)
+            let theme = SkinTheme.current
+            precondition(theme.name == "Check" && prefs.skin == "Check")
+            precondition(prefs.theme == SkinTheme.builtIn.count && SkinTheme.order[1] == prefs.theme)
+            precondition(theme.rgb(0xcbd2df) == 0x204060 && theme.rgb(0xffffff, .digits) == 0)
+            let installed = theme.folder!
+            precondition(
+                !files.fileExists(atPath: installed.appendingPathComponent("extra.txt").path))
+            playlist.needsDisplay = true
+            playlist.displayIfNeeded()
+            press(playlist, "Add")
+            precondition(popup.isOpen)
+            popup.close()
+            inspector.toggle()
+            player.needsDisplay = true
+            player.displayIfNeeded()
+            let part = player.marks.first { $0.art == "transport.play" }!
+            let hover = NSEvent.mouseEvent(
+                with: .mouseMoved,
+                location: player.convert(P(x: part.rect.midX, y: part.rect.midY), to: nil),
+                modifierFlags: [], timestamp: 0, windowNumber: main.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 0, pressure: 0)!
+            precondition(!inspector.handle(hover))
+            capture(player, "skin")
+            precondition(
+                inspector.describe(part, in: player).contains("\"transport.play\", or \"transport\""))
+            inspector.toggle()
+            write("{", installed.appendingPathComponent("skin.json"))
+            skinsChanged()
+            precondition(SkinTheme.current.name == "Check" && message.hasPrefix("Skin: skin.json"))
+            for image in ["../a.png", "/a.png", "art/../../a.png", ".a.png", "a.txt"] {
+                let text = "{\"name\": \"A\", \"art\": {\"player\": \"\(image)\"}}"
+                precondition((try? SkinFile(Data(text.utf8))) == nil, image)
+            }
+            checkLayout(installed)
+            checkSkinPowers(source)
+            print("Skin install, artwork, part names, layout and unfinished edits passed")
+        }
+
+        private func checkLayout(_ folder: URL) {
+            let saved = prefs
+            let before = main.logicalSize
+            defer {
+                prefs = saved
+                updateEQ()
+                refresh()
+            }
+            let text = """
+                {"name": "Check", "layout": {"size": [300, 200], "parts": {
+                 "transport.play": [10, 10, 20, 20], "key.mute": [40, 10, 20, 20], "windowKey.shade": [70, 10, 10, 10],
+                 "volume": [10, 40, 100, 10], "equalizer": {"frame": [10, 60, 100, 60], "thumb": [6, 10]},
+                 "title": [120, 10, 100, 12], "clock": [120, 30, 60, 14], "spectrum": {"frame": [120, 50, 80, 40], "style": "fan"},
+                 "list": {"frame": [120, 100, 150, 60], "row": 12}}}}
+                """
+            try! Data(text.utf8).write(to: folder.appendingPathComponent("skin.json"))
+            skinsChanged()
+            precondition(main.logicalSize == NSSize(width: 300, height: 200) && player.skinLayout != nil)
+            prefs.queue.tracks = (0..<9).map { Track(URL(fileURLWithPath: "/layout-\($0).wav")) }
+            refresh()
+            click(player, 105, 45, "volume")
+            precondition(prefs.volume == 100)
+            for (y, gain) in [(62.0, 12.0), (118, -12), (90, 0)] {
+                click(player, 35, y, "band3")
+                precondition(prefs.gains[3] == gain, "Layout gain \(prefs.gains[3])")
+            }
+            press(player, "mute")
+            precondition(prefs.muted != saved.muted)
+            press(player, "down")
+            precondition(player.queueOffset == 1)
+            press(player, "queue:3")
+            precondition(playlist.selected == [3])
+            press(player, "shade")
+            precondition(player.shaded && main.logicalSize == NSSize(width: 354, height: 25))
+            press(player, "shade")
+            precondition(!player.shaded && main.logicalSize == NSSize(width: 300, height: 200))
+            for part in ["\"nope\": 1", "\"seek\": [0, 0, 900, 9]"] {
+                let file = try? SkinFile(
+                    Data("{\"name\": \"A\", \"layout\": {\"size\": [300, 200], \"parts\": {\(part)}}}".utf8))
+                precondition(part.hasPrefix("\"nope") ? file?.warnings.count == 1 : file == nil)
+            }
+            selectSkin(nil)
+            precondition(main.logicalSize == before && player.skinLayout == nil)
+            playlist.selected = []
+        }
+
+        // A sheet of plain cells stands in for each picture of a classic skin.
+        private func classicSheet(_ width: Int, _ height: Int) -> Data {
+            let image = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)!
+            for y in 0..<height {
+                for x in 0..<width { image.setColor(x / 9 % 2 == y / 9 % 2 ? .red : .blue, atX: x, y: y) }
+            }
+            return image.representation(using: .bmp, properties: [:])!
+        }
+        private func zip(_ folder: URL, _ package: URL) {
+            try? FileManager.default.removeItem(at: package)
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            task.arguments = ["-c", "-k", folder.path, package.path]
+            try! task.run()
+            task.waitUntilExit()
+        }
+
+        private func checkSkinPowers(_ source: URL) {
+            let saved = prefs
+            let sizes = windows.map(\.logicalSize)
+            defer {
+                prefs = saved
+                updateEQ()
+                refresh()
+            }
+            func write(_ data: Data, _ path: String) {
+                let url = source.appendingPathComponent(path)
+                try! FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try! data.write(to: url)
+            }
+            func text(_ text: String, _ path: String) { write(Data(text.utf8), path) }
+            write(
+                try! Data(contentsOf: URL(fileURLWithPath: "/System/Library/Sounds/Tink.aiff")),
+                "all/tink.aiff")
+            text(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='40'><rect width='10' height='10' fill='#f00'/><rect y='30' width='10' height='10' fill='#0f0'/></svg>",
+                "all/strip.svg")
+            text(
+                """
+                draw("canvas.a", (g, w, h) => g.color("#00FF00").rect(0, 0, w, h));
+                player.on("click", "button.go", () => { part("text.a").text("clicked"); player.do("mute"); });
+                part("picture.b").move(200, 20);
+                try { fetch("https://example.com") } catch (e) { part("text.b").text(e.name) }
+                player.do("open");
+                """, "all/skin.js")
+            text(
+                """
+                {"name": "Powers", "script": "skin.js", "sounds": {"click": "tink.aiff"},
+                 "art": {"picture.a": {"image": "strip.svg", "frames": 4, "follow": "volume"}, "picture.b": {"image": "strip.svg", "spin": 90},
+                         "menu": "strip.svg", "frame": "strip.svg"},
+                 "layout": {"size": [300, 200], "resize": "both", "min": [200, 150], "drawer": 50, "parts": {
+                  "picture.a": [10, 10, 20, 20], "picture.b": [40, 10, 20, 20], "canvas.a": [70, 10, 20, 20],
+                  "button.go": {"frame": [10, 40, 40, 20], "action": "shuffle"}, "text.a": [60, 40, 80, 12], "text.b": [60, 60, 80, 12],
+                  "volume": {"frame": [280, 10, 10, 100], "vertical": true, "thumb": [10, 10], "anchor": "right"},
+                  "band.1": [10, 205, 10, 40]}},
+                 "windows": {
+                  "playlist": {"size": [320, 180], "resize": "both", "parts": {"list": {"frame": [10, 10, 300, 100], "anchor": "left right top bottom"}, "cap.add": [10, 150, 40, 15]}},
+                  "library": {"size": [500, 300], "parts": {"list": [160, 40, 320, 200], "sidebar": [10, 10, 140, 230], "search": [160, 10, 320, 19]}},
+                  "video": {"frame": [20, 10, 10, 10]}, "dialog": {"frame": [20, 10, 10, 10]}}}
+                """, "all/skin.json")
+            zip(source.appendingPathComponent("all"), source.appendingPathComponent("Powers.wampskin"))
+            receive([source.appendingPathComponent("Powers.wampskin")], replace: true)
+            precondition(SkinTheme.current.name == "Powers" && script != nil && script!.problem != nil)
+            func expect(_ a: R, _ b: R) {
+                precondition(
+                    b.insetBy(dx: -0.01, dy: -0.01).contains(a) && abs(a.width - b.width) < 0.01, "\(a) \(b)")
+            }
+            func pixel(_ view: Surface, _ x: CGFloat, _ y: CGFloat) -> NSColor {
+                let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+                view.cacheDisplay(in: view.bounds, to: image)
+                let scale = CGFloat(image.pixelsWide) / view.bounds.width
+                return image.colorAt(
+                    x: Int((x - view.bounds.minX) * scale), y: Int((y - view.bounds.minY) * scale))!
+                    .usingColorSpace(.sRGB)!
+            }
+            prefs.showEQ = false
+            resizeMain()
+            precondition(main.logicalSize == NSSize(width: 300, height: 200))
+            script!.tick([player])
+            precondition(pixel(player, 80, 20).greenComponent > 0.8)
+            click(player, 285, 15, "volume")
+            precondition(prefs.volume == 100 && pixel(player, 20, 20).greenComponent > 0.8)
+            click(player, 285, 105, "volume")
+            precondition(prefs.volume == 0 && pixel(player, 20, 20).redComponent > 0.8)
+            precondition(player.skinLayout!.part("picture.b")!.frame.minX == 200)
+            precondition(player.skinLayout!.part("text.b")!.text == "ReferenceError")
+            let state = (prefs.queue.shuffle, prefs.muted)
+            press(player, "button.go")
+            RunLoop.main.run(until: Date() + 0.05)
+            precondition(prefs.queue.shuffle != state.0 && prefs.muted != state.1)
+            precondition(player.skinLayout!.part("text.a")!.text == "clicked")
+            resizeLayout(player, NSSize(width: 360, height: 100))
+            precondition(main.logicalSize == NSSize(width: 360, height: 150))
+            expect(player.skinLayout!.part("volume")!.frame, R(340, 10, 10, 100))
+            skinAction("drawer", from: player)
+            precondition(prefs.showEQ && main.logicalSize.height == 250)
+            click(player, 15, 210, "band1")
+            precondition(prefs.gains[1] == 12)
+            skinAction("drawer", from: player)
+            precondition(main.logicalSize == NSSize(width: 360, height: 150))
+            precondition(
+                list.logicalSize == NSSize(width: 320, height: 180) && playlist.left == 10,
+                "\(list.logicalSize) \(playlist.left)")
+            list.resize(NSSize(width: 420, height: 280))
+            expect(playlist.skinLayout!.part("list")!.frame, R(10, 10, 400, 200))
+            playlist.display()
+            press(playlist, "Add")
+            precondition(popup.isOpen)
+            popup.close()
+            precondition(lib.logicalSize == NSSize(width: 500, height: 300) && library.left == 160)
+            expect(library.searchBar.bounds, R(160, 10, 320, 19))
+            let dialog = PlayerDialog("Check", text: "Frame")
+            precondition(dialog.skinMargins.top == 20)
+            precondition(!MenuList(menu: menu("Help"), limit: NSSize(width: 300, height: 300)).isOpaque)
+
+            text("while (true) {}", "all/skin.js")
+            zip(source.appendingPathComponent("all"), source.appendingPathComponent("Powers.wampskin"))
+            let start = Date()
+            receive([source.appendingPathComponent("Powers.wampskin")], replace: true)
+            precondition(-start.timeIntervalSinceNow < 3 && script!.problem!.contains("terminated"))
+
+            for (name, width, height) in [
+                ("MAIN", 275, 116), ("CBUTTONS", 136, 36), ("TITLEBAR", 344, 87), ("SHUFREP", 92, 85),
+                ("POSBAR", 307, 10), ("VOLUME", 68, 433), ("NUMBERS", 99, 13), ("TEXT", 155, 74),
+                ("EQMAIN", 275, 315), ("PLEDIT", 280, 186), ("GEN", 194, 109),
+            ] { write(classicSheet(width, height), "old/\(name).BMP") }
+            text("[Text]\nNormal=#00FF00\nNormalBG=#000000\n", "old/PLEDIT.TXT")
+            zip(source.appendingPathComponent("old"), source.appendingPathComponent("Old Skin.wsz"))
+            receive([source.appendingPathComponent("Old Skin.wsz")], replace: true)
+            precondition(
+                SkinTheme.current.name == "Old Skin" && abs(main.logicalSize.height - 185.6) < 0.01)
+            precondition(SkinTheme.current.rgb(0x1c3d7d, .list) == 0)
+            click(player, 172 * 1.6, 63 * 1.6, "volume")
+            precondition(prefs.volume == 100)
+            for view in [player, playlist, library] as [Surface] { view.display() }
+
+            text(
+                """
+                <WinampAbstractionLayer><skininfo><name>Modern Check</name></skininfo><include file="XML\\parts.xml"/>
+                <container id="main"><layout id="normal" w="300" h="120">
+                <layer image="back" x="0" y="0" w="0" h="0" relatw="1" relath="1"/>
+                <group id="keys" x="-60" y="10" relatx="1"/><slider action="VOLUME" thumb="back" x="10" y="60" w="100" h="9"/>
+                <text display="songname" x="10" y="80" w="200" h="12"/></layout></container>
+                <container id="eq"><layout id="normal" w="320" h="90"><layer image="back" x="0" y="0" w="320" h="90"/>
+                <slider action="EQ_BAND" param="1" orientation="vertical" thumb="back" x="10" y="10" w="8" h="60"/>
+                <button id="c" action="CLOSE" image="back" x="300" y="5"/></layout></container>
+                <gammaset id="Night"><gammagroup id="g" value="-4096,0,0"/></gammaset>
+                <gammaset id="- Default"><gammagroup id="g" value="0,0,0" boost="1"/></gammaset></WinampAbstractionLayer>
+                """, "modern/skin.xml")
+            text(
+                """
+                <elements><bitmap id="back" file="Art\\a.png" x="0" y="0" w="9" h="9"/>
+                <color id="wasabi.list.background" value="0,0,0" gammagroup="g"/>
+                <color id="wasabi.list.text" value="130,130,130"/></elements>
+                <groupdef id="keys" w="50" h="20"><button id="p" action="PLAY" image="back" x="0" y="0"/><!-- <broken --> </groupdef>
+                """, "modern/xml/parts.xml")
+            write(
+                NSBitmapImageRep(data: classicSheet(18, 18))!.representation(using: .png, properties: [:])!,
+                "modern/art/A.PNG")
+            zip(source.appendingPathComponent("modern"), source.appendingPathComponent("Modern.wal"))
+            receive([source.appendingPathComponent("Modern.wal")], replace: true)
+            precondition(SkinTheme.current.name == "Modern Check" && main.logicalSize.width == 320)
+            precondition(SkinTheme.current.rgb(0x1c3d7d, .list) == 0x808080)
+            precondition(SkinTheme.current.rgb(0xffffff, .listInk) == 0)
+            expect(player.skinPlan!.part("band.1")!.frame, R(10, 130, 8, 60))
+            precondition(player.skinPlan!.parts.filter { $0.action == "close" }.isEmpty)
+            let play = player.skinLayout!.parts.first { $0.action == "play" }!
+            expect(play.frame, R(240, 10, 9, 9))
+            prefs.showEQ = saved.showEQ
+            selectSkin(nil)
+            precondition(windows.map(\.logicalSize) == sizes, "\(windows.map(\.logicalSize)) \(sizes)")
+            print("Skin windows, resizing, motion, sounds, scripts, time limit and old skin imports passed")
+        }
+
         func checkSubwindows() {
             checkRadioEQ()
             let old = prefs
@@ -185,6 +475,7 @@
                 precondition(prefs.scale == [1.25, 1.5625, 1.875, 2.5][i])
             }
             checkThemes()
+            checkSkins()
             press(player, "tab0")
             press(player, "config")
             precondition(!prefs.showEQ)

@@ -183,8 +183,8 @@ extension App {
             return true
         }
         let eq =
-            event.window === main && player.eqFocused && prefs.showEQ && player.configTab == 0
-            && !player.shaded
+            event.window === main && player.eqFocused && !player.shaded
+            && (player.skinPlan != nil || (prefs.showEQ && player.configTab == 0))
         guard let id = Shortcuts.command(Shortcuts.chord(event), table: table, equalizer: eq) else {
             return false
         }
@@ -250,6 +250,17 @@ extension App {
             easyMove.toggle()
             flash(easyMove ? "EasyMove on" : "EasyMove off")
         case "preferences", "themes", "equalizer":
+            if player.skinPlan != nil {
+                showMain()
+                if id == "equalizer" {
+                    player.eqFocused.toggle()
+                } else {
+                    let menu = id == "themes" ? "Skins" : "Options"
+                    popup.open(menu, in: player, at: P(x: player.w / 2, y: 20))
+                    popup.lists.last?.step(1)
+                }
+                break
+            }
             showMain()
             let tab = id == "preferences" ? 1 : id == "themes" ? 2 : 0
             let close = tab == 0 && player.configTab == 0 && prefs.showEQ && !player.shaded
@@ -334,17 +345,25 @@ extension LibraryView {
         needsDisplay = true
     }
     func paintPlaylistShade() {
-        let frame = rounded(bounds.insetBy(dx: 0.5, dy: 0.5), 6.8)
-        frame.metal([0xf7f9ff, 0xdce0e9, 0x969fb1, 0x5a6374, 0x788396])
-        Hardware.casing.draw(bounds, radius: 7.6)
-        frame.edge(NSColor(0x121725), 1)
-        hit("drag", bounds)
+        let art = SkinTheme.current.paint("windowshade", "playlist", in: content, colors: [.body])
+        if art == .none {
+            let frame = rounded(content.insetBy(dx: 0.5, dy: 0.5), corner(6.8))
+            frame.metal([0xf7f9ff, 0xdce0e9, 0x969fb1, 0x5a6374, 0x788396])
+            Hardware.casing.draw(content, radius: corner(7.6))
+            frame.edge(NSColor(0x121725), 1)
+        }
+        hit("drag", content)
         windowKey("system", R(5, 6, 12, 12))
         let lcd = R(22, 3, w - 60, 18)
-        rounded(lcd, 4).metal([0x091631, 0x2e518a, 0x101f4b])
+        if SkinTheme.current.paint("miniDisplay", in: lcd, colors: [.display, .shadeInk]) == .none {
+            rounded(lcd, 4).metal(
+                [0x091631, 0x2e518a, 0x101f4b], SkinTheme.current.isInstalled ? .display : .body)
+        }
         let text = app.current.map { "\(app.prefs.queue.index+1). " + $0.title } ?? "PLAYLIST EDITOR"
         NSBezierPath(rect: lcd.insetBy(dx: 4, dy: 0)).clipped {
-            TickerLine(text, shaded: true).draw(x: 26, midY: lcd.midY)
+            TickerLine(text, shaded: true, role: .title).draw(
+                x: 26, midY: lcd.midY,
+                ink: SkinTheme.current.isInstalled ? NSColor(0xffffff, .shadeInk) : .white)
         }
         windowKey("shade", R(w - 31, 6, 12, 12))
         windowKey("pl", R(w - 18, 6, 12, 12))

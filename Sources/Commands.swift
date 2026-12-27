@@ -184,7 +184,9 @@ extension App: NSMenuDelegate {
             item("Media Library", "ml", on: lib.isVisible)
             item("Playlist Editor", "pl", on: list.isVisible)
             item("Video / Visualization", "video", on: video.isVisible)
-            item("Configuration Drawer", "config", on: prefs.showEQ)
+            item(
+                "Configuration Drawer", "config", on: prefs.showEQ && player.canOpenDrawer,
+                enabled: player.canOpenDrawer)
             item("Windowshade", "shade", on: player.shaded)
             item("Bookmarks", "bookmarks")
             line()
@@ -195,9 +197,22 @@ extension App: NSMenuDelegate {
             item("Global Volume Keys", "hotkeys", on: prefs.globalKeys)
             item("Autoscroll Title", "ticker", on: prefs.scrollTitle)
             item("Time Remaining", "time", on: prefs.remaining)
+            sub("Skins")
             sub("Scaling")
             sub("Visualization")
             sub("Equalizer Presets", "Presets")
+        case "Skins":
+            item("Winamp Modern", "skin:", on: prefs.theme == 0)
+            for skin in SkinTheme.installed {
+                item(
+                    skin.name, "skin:" + (skin.folder?.lastPathComponent ?? ""),
+                    on: SkinTheme.current === skin)
+            }
+            line()
+            item("New Skin…", "newSkin")
+            item("Pick a Part", "pickPart", on: inspector.isOn)
+            if !SkinTheme.current.sounds.isEmpty { item("Skin Sounds", "skinSounds", on: skinSounds) }
+            item("Open Skins Folder", "skinsFolder")
         case "Scaling":
             for (i, value) in Settings.scales.enumerated() {
                 item("\(Settings.scalePercentages[i])%", "scale\(i)", on: prefs.scale == value)
@@ -380,6 +395,9 @@ extension App: NSMenuDelegate {
         case "shade":
             player.shaded.toggle()
             resizeMain()
+        case "config" where !player.canOpenDrawer:
+            let key = player.hits.last { $0.0 == "config" }?.1
+            popup.open("System", in: player, at: P(x: key?.midX ?? player.w / 2, y: key?.maxY ?? 20))
         case "config":
             if player.shaded {
                 player.shaded = false
@@ -435,6 +453,10 @@ extension App: NSMenuDelegate {
             } else if stream != nil {
                 flash("Local files only")
             }
+        case "newSkin": newSkin()
+        case "skinSounds": skinSounds.toggle()
+        case "pickPart": inspector.toggle()
+        case "skinsFolder": NSWorkspace.shared.open(skins.folder)
         case "saveEQ":
             if let name = prompt("Save Equalizer Preset", placeholder: "Name") {
                 prefs.presets[name] = prefs.gains
@@ -523,7 +545,10 @@ extension App: NSMenuDelegate {
                 updateEQ(saveGains: true)
                 reportEQ("Preset • " + String(id.dropFirst(7)))
             }
-            if let i = Int(id.suffix(1)) {
+            if id.hasPrefix("skin:") {
+                let folder = String(id.dropFirst(5))
+                selectSkin(folder.isEmpty ? nil : folder)
+            } else if let i = Int(id.suffix(1)) {
                 if id.hasPrefix("scale") {
                     let logical = main.logicalSize.width
                     prefs.scale = Settings.scales[i]

@@ -33,13 +33,14 @@ func outline(_ rect: R, _ color: NSColor) {
 }
 func label(
     _ text: String, _ rect: R, _ size: CGFloat = 11, _ color: NSColor = .black, center: Bool = false,
-    bold: Bool = false, menuFont: NSFont? = nil
+    bold: Bool = false, menuFont: NSFont? = nil, role: SkinFontRole = .text
 ) {
     let style = NSMutableParagraphStyle()
     style.lineBreakMode = .byTruncatingTail
     style.alignment = center ? .center : .left
     let font =
-        menuFont ?? NSFont(name: bold ? "Arial-BoldMT" : "ArialMT", size: size)
+        menuFont ?? SkinTheme.current.font(role, size) ?? NSFont(
+            name: bold ? "Arial-BoldMT" : "ArialMT", size: size)
         ?? NSFont.systemFont(ofSize: size)
     let str = NSAttributedString(
         string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
@@ -69,13 +70,29 @@ final class AmpWindow: NSWindow {
     private var canvas: NSSize?
     var logicalSize: NSSize { canvas ?? frame.size }
 
+    // The size to return to when a skin's own layout is no longer in use.
+    var standardSize: NSSize?
+    private var layoutKey: String?
+    private var surface: Surface? { contentView as? Surface }
+    var margins: NSEdgeInsets { surface?.skinMargins ?? NSEdgeInsets() }
+
     // The skin, subviews, event conversion and accessibility frames share one coordinate system.
-    func resize(_ size: NSSize) {
+    func resize(_ wanted: NSSize) {
+        var size = wanted
+        if let view = surface, let layout = view.skinPlan {
+            size = layout.clamp(wanted, open: view.drawerOpen)
+            if layoutKey == view.skinKey, layout.wide || layout.tall {
+                app.prefs.skinSizes = (app.prefs.skinSizes ?? [:]).merging(
+                    [view.skinKey: NSStringFromSize(size)]) { $1 }
+            }
+        }
         canvas = size
         preferredSize = size
         zoomFactor = app.prefs.scale
+        let edges = margins
         let extent = NSSize(
-            width: (size.width * zoomFactor).rounded(), height: (size.height * zoomFactor).rounded())
+            width: ((size.width + edges.left + edges.right) * zoomFactor).rounded(),
+            height: ((size.height + edges.top + edges.bottom) * zoomFactor).rounded())
         setFrame(
             R(x: frame.minX, y: frame.maxY - extent.height, width: extent.width, height: extent.height),
             display: false)
@@ -90,11 +107,32 @@ final class AmpWindow: NSWindow {
             NSSize(
                 width: min(size.width, area.width / app.prefs.scale),
                 height: min(size.height, area.height / app.prefs.scale)))
-        preferredSize = size
+        preferredSize = logicalSize == size || surface?.skinPlan != nil ? logicalSize : size
+    }
+    // Move between the standard size and the size of a skin's layout.
+    func adoptSkin(resizing: (NSSize) -> Void) {
+        guard let view = surface else { return }
+        let key = view.skinPlan == nil ? nil : view.skinKey
+        guard key != layoutKey else {
+            resizing(logicalSize)
+            return
+        }
+        if layoutKey == nil { standardSize = logicalSize }
+        layoutKey = key
+        if let key, let layout = view.skinPlan {
+            resizing(app.prefs.skinSizes?[key].map(NSSizeFromString) ?? layout.base(open: view.drawerOpen))
+        } else if let size = standardSize {
+            standardSize = nil
+            resizing(size)
+        }
     }
     func applyZoom() {
         guard let view = contentView as? Surface else { return }
-        view.bounds = R(origin: .zero, size: logicalSize)
+        view.margins = view.skinMargins
+        let edges = view.margins
+        view.bounds = R(
+            -edges.left, -edges.top, logicalSize.width + edges.left + edges.right,
+            logicalSize.height + edges.top + edges.bottom)
         view.needsLayout = true
         view.layoutSubtreeIfNeeded()
         view.needsDisplay = true
@@ -109,6 +147,8 @@ final class AmpWindow: NSWindow {
 
 class Surface: NSView {
     var hits: [(String, R)] = []
+    private(set) static weak var painting: Surface?
+    private(set) var marks: [SkinMark] = []
     private var controls: [String: SkinControl] = [:]
     override func accessibilityChildren() -> [Any]? {
         var visible = [String: SkinControl]()
@@ -129,9 +169,86 @@ class Surface: NSView {
     var openHeading: String? { didSet { needsDisplay = true } }
     var origin = P.zero
     var initial = R.zero
-    var size: NSSize { bounds.size }
-    var w: CGFloat { bounds.width }
-    var h: CGFloat { bounds.height }
+    var margins = NSEdgeInsets()
+    var size: NSSize { NSSize(width: w, height: h) }
+    var w: CGFloat { bounds.width - margins.left - margins.right }
+    var h: CGFloat { bounds.height - margins.top - margins.bottom }
+    var content: R { R(origin: .zero, size: size) }
+
+    var skinWindow: SkinWindow? { nil }
+    var drawerOpen: Bool { false }
+    var skinPlan: SkinLayout? {
+        let layouts = SkinTheme.current.layouts
+        return layouts.isEmpty ? nil : skinWindow.flatMap { layouts[$0] }
+    }
+    var skinMargins: NSEdgeInsets {
+        guard skinPlan == nil, let skinWindow else { return NSEdgeInsets() }
+        return SkinTheme.current.margins[skinWindow] ?? NSEdgeInsets()
+    }
+    var skinKey: String {
+        (SkinTheme.current.folder?.lastPathComponent ?? "") + "/" + (skinWindow?.rawValue ?? "")
+            + (drawerOpen ? "+drawer" : "")
+    }
+    private struct Fit: Equatable {
+        let theme: ObjectIdentifier
+        let size: NSSize
+        let key: String
+        let version: Int
+    }
+    private var fit: (Fit, SkinLayout)?
+    var skinLayout: SkinLayout? {
+        guard let plan = skinPlan, let skinWindow else { return nil }
+        let key = Fit(
+            theme: ObjectIdentifier(SkinTheme.current), size: size, key: skinKey,
+            version: app.script?.version ?? 0)
+        if let fit, fit.0 == key { return fit.1 }
+        let layout = plan.fitted(
+            to: size, open: drawerOpen, changes: app.script?.changes[skinWindow] ?? [:])
+        fit = (key, layout)
+        return layout
+    }
+    var tickerLine = TickerLine("", shaded: false)
+    var titleStart = Date()
+    var tickerLook = ""
+    var tickerOverflows = false
+    var bandValue = 0.5
+    var knob: (P, CGFloat)?
+    var lastPressed = ""
+    var shown: [String: String] = [:]
+    private struct Live {
+        let rect: R
+        let every: Double
+        let playing: Bool
+        var last = Date()
+    }
+    private var live: [Live] = []
+    func animate(_ rect: R, every: Double, playing: Bool = false) {
+        live.removeAll { $0.rect == rect }
+        live.append(Live(rect: rect, every: every, playing: playing))
+    }
+    func refreshLive() {
+        for (i, item) in live.enumerated()
+        where (!item.playing || app.status == .playing) && -item.last.timeIntervalSinceNow >= item.every {
+            live[i].last = Date()
+            setNeedsDisplay(item.rect)
+        }
+        guard let layout = skinLayout else { return }
+        for part in layout.parts {
+            switch part.family {
+            case "text":
+                if let text = part.text, text.contains("{"), shown[part.name] != app.skinText(text) {
+                    setNeedsDisplay(part.frame)
+                }
+            case "title", "spectrum", "clock", "seek":
+                guard
+                    app.status == .playing || part.family == "title" && tickerOverflows
+                        || part.family == "clock" && app.status == .paused
+                else { continue }
+                setNeedsDisplay(part.frame.insetBy(dx: -2, dy: -max(2, part.handle.height / 2)))
+            default: break
+            }
+        }
+    }
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -151,9 +268,32 @@ class Surface: NSView {
         context.clear(dirtyRect)
         context.setShouldAntialias(true)
         hits = []
-        rounded(bounds, 7.6).clipped { paint() }
+        marks = []
+        if dirtyRect.contains(bounds) { live = [] }
+        Self.painting = self
+        if content != bounds {
+            SkinTheme.current.paint("frame", skinWindow?.rawValue, in: bounds)
+            for edge in [
+                R(bounds.minX, bounds.minY, bounds.width, margins.top),
+                R(bounds.minX, h, bounds.width, margins.bottom), R(bounds.minX, 0, margins.left, h),
+                R(w, 0, margins.right, h),
+            ] { hit("drag", edge) }
+        }
+        if let layout = skinLayout {
+            paintLayout(layout)
+            paintOver()
+        } else {
+            rounded(content, clipRadius).clipped { paint() }
+        }
+        Self.painting = nil
+        app.inspector.draw(in: self)
     }
+    func mark(_ art: String?, _ rect: R, _ colors: [SkinPart]) {
+        if app.inspector.isOn { marks.append(SkinMark(art: art, rect: rect, colors: colors)) }
+    }
+    var clipRadius: CGFloat { corner(7.6) }
     func paint() {}
+    func paintOver() {}
     func hit(_ id: String, _ rect: R) { hits.append((id, rect)) }
     func target(_ point: P) -> String { hits.last(where: { $0.1.contains(point) })?.0 ?? "" }
     func point(_ event: NSEvent) -> P { convert(event.locationInWindow, from: nil) }
@@ -167,6 +307,7 @@ class Surface: NSView {
             hover = id
             toolTip = app.hint(id)
             needsDisplay = true
+            if let name = SkinArt.part(id) { app.playSound(name + ":hover", "hover") }
         }
     }
     override func mouseDown(with event: NSEvent) {
@@ -175,6 +316,9 @@ class Surface: NSView {
         initial = window!.frame
         let p = point(event)
         pressed = target(p)
+        lastPressed = pressed
+        knob = nil
+        if let name = SkinArt.part(pressed) { app.playSound(name, "click") }
         if pressed == "" && !app.easyMove {
             pressed = "inactive"
             return
@@ -187,7 +331,7 @@ class Surface: NSView {
             app.beginDrag(window!)
         } else if pressed.hasPrefix("menu:") {
             showHeading(pressed)
-        } else {
+        } else if !dragPart(p, event) {
             started(p, event)
         }
         needsDisplay = true
@@ -203,8 +347,14 @@ class Surface: NSView {
         case "drag", "": app.drag(window!, to: P(x: initial.minX + dx, y: initial.minY + dy))
         case "resize":
             let scale = (window as? AmpWindow)?.zoomFactor ?? 1
-            resizeWindow((initial.width + dx) / scale, (initial.height - dy) / scale)
-        default: dragged(point(event), event)
+            let width = (initial.width + dx) / scale - margins.left - margins.right
+            let height = (initial.height - dy) / scale - margins.top - margins.bottom
+            if skinPlan != nil {
+                app.resizeLayout(self, NSSize(width: width, height: height))
+            } else {
+                resizeWindow(width, height)
+            }
+        default: if !dragPart(point(event), event) { dragged(point(event), event) }
         }
         needsDisplay = true
     }
@@ -215,11 +365,23 @@ class Surface: NSView {
         let id = pressed
         pressed = ""
         needsDisplay = true
-        if !id.isEmpty && id == target(point(event)) { clicked(id, event) }
+        if let value = app.player.slider {
+            app.seek(value * app.duration)
+            app.player.slider = nil
+        }
+        guard !id.isEmpty && id == target(point(event)) else { return }
+        if let name = SkinArt.part(id) { app.script?.fire("click", name) }
+        if id.hasPrefix("button.") {
+            if let action = skinLayout?.part(id)?.action { app.skinAction(action, from: self) }
+        } else if !id.hasPrefix("canvas.") {
+            clicked(id, event)
+        }
     }
     func clicked(_ id: String, _ event: NSEvent) {
-        if id == "system" {
-            app.popup.open("System", in: self, at: point(event))
+        if id == "system" || id == "presets" {
+            app.popup.open(id == "system" ? "System" : "Presets", in: self, at: point(event))
+        } else if id == "info" && event.clickCount < 2 {
+            return
         } else {
             app.action(id)
         }
@@ -232,7 +394,7 @@ class Surface: NSView {
         let board = sender.draggingPasteboard
         let replace = self === app.player && !NSEvent.modifierFlags.contains(.shift)
         if let urls = board.readObjects(forClasses: [NSURL.self]) as? [URL], !urls.isEmpty {
-            app.add(urls.flatMap(Playlist.read), replace: replace)
+            app.receive(urls, replace: replace)
             return true
         }
         if let s = board.string(forType: .string), let t = Track.link(s) {
@@ -243,11 +405,12 @@ class Surface: NSView {
     }
     func button(_ id: String, _ text: String, _ r: R, enabled: Bool = true) {
         let down = pressed == id
-        if text.isEmpty {
-            Hardware.key.draw(r, radius: 1.25, down: down, hot: hover == id, material: .scroll)
-        } else {
-            Hardware.panelKey.draw(r, radius: min(8, r.height / 2), down: down, hot: hover == id)
-        }
+        if enabled { hit(id, r) }
+        let art =
+            text.isEmpty
+            ? Hardware.key.draw(r, id, radius: 1.25, down: down, hot: hover == id, material: .scroll)
+            : Hardware.panelKey.draw(r, id, radius: min(8, r.height / 2), down: down, hot: hover == id)
+        guard art != .own else { return }
         let ink: NSColor = enabled ? .keyInk : NSColor.keyInk.withAlphaComponent(0.52)
         let directions = [
             "up": P(x: 0, y: -1), "down": P(x: 0, y: 1), "left": P(x: -1, y: 0), "right": P(x: 1, y: 0),
@@ -259,35 +422,47 @@ class Surface: NSView {
         } else if !text.isEmpty {
             label(
                 text, r.offsetBy(dx: 0, dy: down ? 1 : 0), 10.5, ink, center: true,
-                menuFont: NSFont(name: "Tahoma", size: 10.5))
+                menuFont: skinFont(.buttons, "Tahoma", 10.5))
         }
-        if enabled { hit(id, r) }
     }
     func titlebar(_ title: String, _ close: String, controls: Bool = false) {
         let active = NSApp.isActive ? window?.isKeyWindow == true : self === app.player
-        NSBezierPath(rect: R(0, 0, w, 18)).clipped {
-            let bar = rounded(R(0.45, 0.45, w - 0.9, 30), 7.6)
-            bar.clipped {
-                rounded(R(0, 0, w, 18), 0).metal([0x737f99, 0x33446b, 0x23365c, 0x132448, 0x304366], .title)
+        let name =
+            ["quit": "player", "pl": "playlist", "ml": "library", "video": "video"][close] ?? "dialog"
+        let art = SkinTheme.current.paint(
+            "titlebar", name, in: R(0, 0, w, 18), colors: [.title, .titleInk])
+        if art == .none {
+            NSBezierPath(rect: R(0, 0, w, 18)).clipped {
+                let bar = rounded(R(0.45, 0.45, w - 0.9, 30), corner(7.6))
+                bar.clipped {
+                    rounded(R(0, 0, w, 18), 0).metal(
+                        [0x737f99, 0x33446b, 0x23365c, 0x132448, 0x304366], .title)
+                }
+                bar.edge(NSColor(0x090e1d), 0.95)
+                rounded(R(1.35, 1.35, w - 2.7, 30), corner(6.7)).edge(
+                    NSColor(0x95a1bc).withAlphaComponent(0.64), 0.65)
+                line(0.5, 17.6, w - 0.5, 17.6, NSColor(0x0c1426), 0.8)
             }
-            bar.edge(NSColor(0x090e1d), 0.95)
-            rounded(R(1.35, 1.35, w - 2.7, 30), 6.7).edge(NSColor(0x95a1bc).withAlphaComponent(0.64), 0.65)
-            line(0.5, 17.6, w - 0.5, 17.6, NSColor(0x0c1426), 0.8)
         }
         hit("drag", R(0, 0, w, 18))
         let length = ceil(CGFloat(title.count) * 7.5) + 9
         let x = round((w - length) / 2)
         let right: CGFloat = controls ? 46 : close == "pl" ? 34 : 22
-        for r in [R(20, 5, x - 20, 9), R(x + length, 5, w - right - x - length, 9)] where r.width > 20 {
+        for r in [R(20, 5, x - 20, 9), R(x + length, 5, w - right - x - length, 9)]
+        where art == .none && r.width > 20 {
             let slot = r.insetBy(dx: 2, dy: 1.65)
             Hardware.trim.draw(slot, hot: active, material: .trim)
         }
-        label(title, R(x + 0.35, 0.65, length, 18), 11, NSColor(0x060b19), center: true, bold: true)
-        label(
-            title, R(x, -0.3, length, 18), 11,
-            NSColor(active ? 0xe1e5ed : 0x9da4b3, .titleInk).legible(on: NSColor(0x23365c, .title)),
-            center: true,
-            bold: true)
+        if art != .own {
+            if art == .none {
+                label(title, R(x + 0.35, 0.65, length, 18), 11, NSColor(0x060b19), center: true, bold: true)
+            }
+            label(
+                title, R(x, -0.3, length, 18), 11,
+                NSColor(active ? 0xe1e5ed : 0x9da4b3, .titleInk).legible(on: NSColor(0x23365c, .title)),
+                center: true,
+                bold: true)
+        }
         windowKey("system", R(5.5, 3, 12, 12))
         if controls {
             windowKey("minimize", R(w - 41.8, 3, 12, 12))
@@ -301,8 +476,10 @@ class Surface: NSView {
         app.popup.open(String(id.dropFirst(5)), in: self, at: P(x: r.minX, y: r.maxY), bar: true)
     }
     func menubar(_ names: [String]) {
-        fill(R(0, 18, w, 17), NSColor(0x191f2e))
-        gradient(R(0.9, 18, w - 1.8, 16.35), 0xdce0e8, 0xffffff, .menu)
+        if SkinTheme.current.paint("menubar", in: R(0, 18, w, 17), colors: [.menu, .menuInk]) == .none {
+            fill(R(0, 18, w, 17), NSColor(0x191f2e))
+            gradient(R(0.9, 18, w - 1.8, 16.35), 0xdce0e8, 0xffffff, .menu)
+        }
         var left: CGFloat = 1
         for name in names {
             let text = name.components(separatedBy: ".").last!
@@ -313,8 +490,10 @@ class Surface: NSView {
             let id = "menu:" + name
             if openHeading == id || (openHeading == nil && hover == id) {
                 let down = openHeading == id
-                gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2, .menu)
-                outline(r, NSColor(0x748095))
+                if SkinTheme.current.paint("menuTitle", in: r, down: down, hot: true) == .none {
+                    gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2, .menu)
+                    outline(r, NSColor(0x748095))
+                }
             }
             SkinType.heading(text, in: r)
             hit(id, r)
@@ -323,10 +502,11 @@ class Surface: NSView {
     }
 }
 
-func drawScope(_ r: R) {
+func drawScope(_ r: R, style: Int? = nil) {
+    Surface.painting?.mark(nil, r, [.spectrum])
     if app.prefs.visual == 2 { return }
     let meter = app.spectrum
-    if app.prefs.visual == 1 {
+    if (style ?? app.prefs.visual) == 1 {
         let path = NSBezierPath()
         for i in 0..<80 {
             let sample = meter.wave[i]
@@ -361,13 +541,13 @@ func drawScope(_ r: R) {
         }
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.addPath(body)
-        if SkinTheme.current.name == "Good Ol' Winamp" {
+        let meter = SkinTheme.current.meter
+        if !meter.isEmpty {
             // Keep the gradient fixed to the meter so each level has the same
             // color as bars rise and fall, in both the player and visualizer.
             context.saveGState()
             context.clip()
-            let stops = [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000]
-            NSGradient(colors: stops.map { NSColor(srgb: $0) })?.draw(in: r, angle: 90)
+            NSGradient(colors: meter.map { NSColor(srgb: $0) })?.draw(in: r, angle: 90)
             context.restoreGState()
         } else {
             context.setFillColor(NSColor(0xd6e6ff, .spectrum).cgColor)
@@ -379,6 +559,7 @@ func drawScope(_ r: R) {
     }
 }
 final class ScopeView: Surface {
+    override var skinWindow: SkinWindow? { .visualizer }
     override func rightMouseDown(with event: NSEvent) {
         if target(point(event)) == "visual" {
             app.popup.open("Visualization", in: self, at: point(event))
@@ -387,10 +568,12 @@ final class ScopeView: Surface {
         }
     }
     override func paint() {
-        let enclosure = rounded(bounds.insetBy(dx: 0.45, dy: 0.45), 7.2)
-        enclosure.metal([0x0d1f49, 0x163268, 0x132958], .display)
-        enclosure.edge(NSColor(0x0a1326), 0.9)
-        Hardware.glass.draw(bounds, radius: 7.6)
+        if SkinTheme.current.paint("window", "video", in: content, colors: [.display]) == .none {
+            let enclosure = rounded(content.insetBy(dx: 0.45, dy: 0.45), corner(7.2))
+            enclosure.metal([0x0d1f49, 0x163268, 0x132958], .display)
+            enclosure.edge(NSColor(0x0a1326), 0.9)
+            Hardware.glass.draw(content, radius: corner(7.6))
+        }
         titlebar("VISUALIZATION", "video")
         drawScope(R(12, 26, w - 24, h - 40))
         hit("visual", R(0, 18, w, h - 18))

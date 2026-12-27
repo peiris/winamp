@@ -1,6 +1,7 @@
 import AppKit
 
 class DialogSurface: Surface {
+    override var skinWindow: SkinWindow? { .dialog }
     let caption: String
     let primary: String
     let secondary: String?
@@ -79,7 +80,7 @@ class DialogSurface: Surface {
     }
     func paintContent() {}
     override func paint() {
-        paintCase(below: 17, controls: 48)
+        paintCase("dialog", below: 17, controls: 48)
         titlebar(caption.uppercased(), "cancel")
         paintContent()
         scrollBar?.draw(in: self)

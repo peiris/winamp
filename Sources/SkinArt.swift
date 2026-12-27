@@ -1,0 +1,388 @@
+import AppKit
+import ImageIO
+
+enum ArtMatch { case none, family, own }
+
+// How an image changes. It runs on time, or follows a value from 0 to 1.
+struct SkinMotion {
+    static let values = [
+        "volume", "seek", "balance", "offcenter", "band", "level", "bass", "mid", "treble",
+    ]
+    var frames = 1
+    var horizontal = false
+    var fps = 12.0
+    var spin = 0.0
+    var follow: String?
+    var turn: [CGFloat] = []
+    var move: [CGFloat] = []
+    var grow: [CGFloat] = []
+    var playing = false
+    var once = false
+    var sharp = false
+    var followsSound: Bool { ["level", "bass", "mid", "treble", "seek"].contains(follow ?? "") }
+}
+
+// Artwork stretches to its part unless the skin asks for fixed edges or tiles.
+// Composite each size once in device pixels so SVG stays sharp at every scale.
+final class SkinArt {
+    static let hidden = SkinArt()
+    private static let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.totalCostLimit = 256 << 20
+        return cache
+    }()
+    private let image: NSImage?
+    private let source: CGImageSource?
+    private let delays: [Double]
+    private let pixels: NSSize
+    private let units: NSSize
+    private let slice: [CGFloat]
+    private let tile: Bool
+    let motion: SkinMotion
+    private let started = Date()
+    private var sheet: CGImage?
+
+    private init() {
+        image = nil
+        source = nil
+        delays = []
+        pixels = .zero
+        units = .zero
+        slice = []
+        tile = false
+        motion = SkinMotion()
+    }
+    init(
+        data: Data, svg: Bool, scale: CGFloat, slice: [CGFloat], tile: Bool, motion: SkinMotion = SkinMotion()
+    ) throws {
+        guard let image = NSImage(data: data), image.isValid else {
+            throw SkinError("is not a readable image")
+        }
+        var pixels = image.size
+        var source: CGImageSource?
+        var delays = [Double]()
+        if !svg {
+            guard let file = CGImageSourceCreateWithData(data as CFData, nil),
+                let info = CGImageSourceCopyPropertiesAtIndex(file, 0, nil) as? [CFString: Any],
+                let width = info[kCGImagePropertyPixelWidth] as? Int,
+                let height = info[kCGImagePropertyPixelHeight] as? Int
+            else { throw SkinError("is not a readable image") }
+            guard max(width, height) <= 8192 else { throw SkinError("is larger than 8192 pixels") }
+            pixels = NSSize(width: width, height: height)
+            source = file
+            let count = CGImageSourceGetCount(file)
+            if count > 1 {
+                guard count <= 600 else { throw SkinError("has more than 600 frames") }
+                delays = (0..<count).map { Self.delay(file, $0) }
+            }
+        }
+        if motion.frames > 1 {
+            delays = []
+            let length = motion.horizontal ? pixels.width : pixels.height
+            guard Int(length) % motion.frames == 0 || svg else {
+                throw SkinError("does not divide into \(motion.frames) equal frames")
+            }
+            if motion.horizontal {
+                pixels.width /= CGFloat(motion.frames)
+            } else {
+                pixels.height /= CGFloat(motion.frames)
+            }
+        }
+        guard pixels.width >= 1, pixels.height >= 1 else { throw SkinError("has no size") }
+        self.image = image
+        self.source = source
+        self.delays = delays
+        self.pixels = pixels
+        self.motion = motion
+        units = NSSize(width: pixels.width / scale, height: pixels.height / scale)
+        self.slice = slice.map { $0 / scale }
+        self.tile = tile
+        if svg {
+            image.size = NSSize(
+                width: pixels.width * (motion.horizontal ? CGFloat(motion.frames) : 1),
+                height: pixels.height * (motion.horizontal ? 1 : CGFloat(motion.frames)))
+        }
+        if !slice.isEmpty, slice[0] + slice[2] > pixels.height || slice[1] + slice[3] > pixels.width {
+            throw SkinError("is smaller than its slice")
+        }
+        if tile, min(units.width, units.height) < 0.5 { throw SkinError("is too small to tile") }
+    }
+
+    private static func delay(_ source: CGImageSource, _ index: Int) -> Double {
+        let info = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] ?? [:]
+        for (group, keys) in [
+            (
+                kCGImagePropertyGIFDictionary,
+                [kCGImagePropertyGIFUnclampedDelayTime, kCGImagePropertyGIFDelayTime]
+            ),
+            (
+                kCGImagePropertyPNGDictionary,
+                [kCGImagePropertyAPNGUnclampedDelayTime, kCGImagePropertyAPNGDelayTime]
+            ),
+            (
+                kCGImagePropertyWebPDictionary,
+                [kCGImagePropertyWebPUnclampedDelayTime, kCGImagePropertyWebPDelayTime]
+            ),
+        ] {
+            let values = info[group] as? [CFString: Any] ?? [:]
+            if let value = keys.compactMap({ values[$0] as? Double }).first(where: { $0 > 0 }) {
+                return max(0.02, value)
+            }
+        }
+        return 0.1
+    }
+
+    var count: Int { max(motion.frames, delays.count) }
+    var isAnimated: Bool {
+        motion.followsSound || motion.spin != 0 || (motion.follow == nil && count > 1)
+    }
+    var interval: Double {
+        if motion.spin != 0 || motion.followsSound { return 1.0 / 40 }
+        return delays.min() ?? 1 / max(0.1, motion.fps)
+    }
+    private var time: Double {
+        motion.playing ? app.playingTime : SkinPreview.isRequested ? 0 : -started.timeIntervalSinceNow
+    }
+    private func frame(_ value: CGFloat?) -> Int {
+        guard count > 1 else { return 0 }
+        if let value { return min(count - 1, max(0, Int((value * CGFloat(count - 1)).rounded()))) }
+        if delays.isEmpty {
+            let step = Int(time * motion.fps)
+            return motion.once ? min(step, count - 1) : step % count
+        }
+        let length = delays.reduce(0, +)
+        var rest = motion.once ? min(time, length - 0.001) : time.truncatingRemainder(dividingBy: length)
+        for (i, delay) in delays.enumerated() {
+            if rest < delay { return i }
+            rest -= delay
+        }
+        return count - 1
+    }
+
+    func draw(in rect: R, change: SkinChange? = nil) {
+        guard image != nil, let cg = NSGraphicsContext.current?.cgContext else { return }
+        let value = motion.follow.map { CGFloat(app.skinValue($0)) }
+        if isAnimated { Surface.painting?.animate(rect, self) }
+        let matrix = cg.ctm
+        let width = Int((rect.width * hypot(matrix.a, matrix.b)).rounded(.up))
+        let height = Int((rect.height * hypot(matrix.c, matrix.d)).rounded(.up))
+        guard width > 0, height > 0, max(width, height) <= 16384 else { return }
+        let index = change?.frame.map { min(count - 1, max(0, $0)) } ?? frame(value)
+        let key = "\(UInt(bitPattern: ObjectIdentifier(self))) \(index) \(width) \(height)" as NSString
+        guard let picture = Self.cache.object(forKey: key) ?? compose(rect.size, width, height, index) else {
+            return
+        }
+        Self.cache.setObject(picture, forKey: key, cost: width * height * 4)
+        cg.saveGState()
+        defer { cg.restoreGState() }
+        let amount = value ?? 0
+        if motion.move.count == 2 { cg.translateBy(x: motion.move[0] * amount, y: motion.move[1] * amount) }
+        var degrees =
+            motion.spin == 0 ? 0 : CGFloat((time * motion.spin).truncatingRemainder(dividingBy: 360))
+        if motion.turn.count == 2 { degrees += motion.turn[0] + (motion.turn[1] - motion.turn[0]) * amount }
+        degrees += change?.turn ?? 0
+        let size = motion.grow.count == 2 ? motion.grow[0] + (motion.grow[1] - motion.grow[0]) * amount : 1
+        cg.translateBy(x: rect.midX, y: rect.midY)
+        if degrees != 0 { cg.rotate(by: degrees * .pi / 180) }
+        cg.scaleBy(x: size, y: -size)
+        cg.interpolationQuality = motion.sharp ? .none : .high
+        cg.draw(picture, in: R(-rect.width / 2, -rect.height / 2, rect.width, rect.height))
+    }
+
+    private func picture(_ index: Int) -> NSImage? {
+        guard let source else { return image }
+        if motion.frames > 1 {
+            sheet = sheet ?? CGImageSourceCreateImageAtIndex(source, 0, nil)
+            let offset = CGFloat(index)
+            return sheet?.cropping(
+                to: R(
+                    motion.horizontal ? offset * pixels.width : 0,
+                    motion.horizontal ? 0 : offset * pixels.height, pixels.width, pixels.height)
+            ).map { NSImage(cgImage: $0, size: pixels) }
+        }
+        return CGImageSourceCreateImageAtIndex(source, index, nil).map { NSImage(cgImage: $0, size: pixels) }
+    }
+
+    private func compose(_ size: NSSize, _ width: Int, _ height: Int, _ index: Int) -> CGImage? {
+        guard let image = picture(index),
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        let sx = CGFloat(width) / size.width
+        let sy = CGFloat(height) / size.height
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        NSGraphicsContext.current?.imageInterpolation = motion.sharp ? .none : .high
+        // The frames of an SVG share one drawing. The first is at the top.
+        let part: R =
+            source != nil || motion.frames == 1
+            ? .zero
+            : R(
+                motion.horizontal ? CGFloat(index) * pixels.width : 0,
+                motion.horizontal ? 0 : CGFloat(motion.frames - 1 - index) * pixels.height, pixels.width,
+                pixels.height)
+        func paint(_ target: R) {
+            image.draw(in: target, from: part, operation: .sourceOver, fraction: 1)
+        }
+        if tile {
+            for y in stride(from: size.height - units.height, to: -units.height, by: -units.height) {
+                for x in stride(from: CGFloat.zero, to: size.width, by: units.width) {
+                    paint(R(x * sx, y * sy, units.width * sx, units.height * sy))
+                }
+            }
+        } else if slice.isEmpty {
+            paint(R(0, 0, CGFloat(width), CGFloat(height)))
+        } else {
+            // Edges are ordered top, right, bottom, left. The context's origin is at the bottom.
+            func spans(
+                _ low: CGFloat, _ high: CGFloat, _ source: CGFloat, _ target: CGFloat, _ scale: CGFloat
+            )
+                -> [(ClosedRange<CGFloat>, ClosedRange<CGFloat>)]
+            {
+                let fit = min(1, target / max(1, low + high))
+                let a = (low * fit * scale).rounded()
+                let b = ((target - high * fit) * scale).rounded()
+                return [
+                    (0...low, 0...a), (low...(source - high), a...max(a, b)),
+                    ((source - high)...source, max(a, b)...(target * scale).rounded()),
+                ].filter { $0.0.upperBound > $0.0.lowerBound && $0.1.upperBound > $0.1.lowerBound }
+            }
+            for (fromX, toX) in spans(slice[3], slice[1], units.width, size.width, sx) {
+                for (fromY, toY) in spans(slice[2], slice[0], units.height, size.height, sy) {
+                    let kx = (toX.upperBound - toX.lowerBound) / (fromX.upperBound - fromX.lowerBound)
+                    let ky = (toY.upperBound - toY.lowerBound) / (fromY.upperBound - fromY.lowerBound)
+                    context.saveGState()
+                    context.clip(
+                        to: R(
+                            toX.lowerBound, toY.lowerBound, toX.upperBound - toX.lowerBound,
+                            toY.upperBound - toY.lowerBound))
+                    paint(
+                        R(
+                            toX.lowerBound - fromX.lowerBound * kx, toY.lowerBound - fromY.lowerBound * ky,
+                            units.width * kx, units.height * ky))
+                    context.restoreGState()
+                }
+            }
+        }
+        return context.makeImage()
+    }
+}
+
+extension SkinArt {
+    // Every name a skin can use, with the controls that accept their own artwork.
+    static let names: [String: [String]] = [
+        "player": [], "shelf": [], "hood": [], "windowshade": ["player", "playlist"],
+        "window": ["playlist", "library", "video", "visualizer", "dialog"], "drawer": [], "drawerPanel": [],
+        "titlebar": ["player", "playlist", "library", "video", "dialog"], "menubar": [],
+        "display": [], "miniDisplay": [], "list": [], "casing": [], "tab": [],
+        "flap": ["video", "config"],
+        "frame": ["player", "playlist", "library", "video", "visualizer", "dialog"],
+        "menu": [], "menuItem": [], "menuTitle": [], "menuLine": [], "menuCheck": [], "menuArrow": [],
+        "transport": ["previous", "play", "pause", "stop", "next"],
+        "key": [
+            "mute", "video", "config", "eq", "autoEQ", "presets", "crossfade", "fadeDown", "fadeUp", "back",
+            "forward", "top", "ticker", "hotkeys", "time", "themePrevious", "themeNext",
+        ],
+        "panelKey": ["repeat", "shuffle", "themeSwitch"],
+        "cap": [
+            "open", "playlist", "library", "add", "remove", "select", "misc", "manage", "libraryMenu", "play",
+            "pause", "enqueue", "bookmark", "edit", "reload", "filter", "accept", "cancel", "go", "parent",
+            "home",
+            "newFolder", "normalVideo", "doubleVideo", "external", "scale0", "scale1", "scale2", "scale3",
+        ],
+        "windowKey": ["menu", "minimize", "shade", "close"],
+        "scrollKey": ["up", "down", "left", "right", "thumb", "thumbAcross"], "scrollTrack": [],
+        "thumb": ["seek", "volume", "balance", "band"], "groove": ["seek", "volume", "balance", "band"],
+        "lamp": [], "logo": [], "socket": [], "capSocket": [], "tray": [], "trim": [], "dimple": [],
+    ]
+    static let states = ["pressed", "on", "hover"]
+    // A skin names these parts itself and places them in a layout.
+    static let custom = ["picture", "button"]
+    static func isID(_ text: Substring) -> Bool {
+        text.count <= 60 && text.wholeMatch(of: /[A-Za-z0-9_-]+/) != nil
+    }
+    static func recognizes(_ name: String) -> Bool {
+        let pieces = name.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        if pieces.count == 2 && !states.contains(String(pieces[1])) { return false }
+        let path = pieces[0].split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+        if custom.contains(String(path[0])) { return path.count == 2 && isID(path[1]) }
+        guard let own = names[String(path[0])] else { return false }
+        return path.count == 1 || own.contains(String(path[1]))
+    }
+    // The skin's name for a control, from the command it runs.
+    static func part(_ id: String) -> String? {
+        if id.hasPrefix("button.") || id.hasPrefix("canvas.") { return id }
+        if let name = controls[id] { return name }
+        return id.hasPrefix("band") ? "equalizer" : nil
+    }
+    private static let controls: [String: String] = {
+        var names = Dictionary(uniqueKeysWithValues: SkinLayout.controls.map { ($0.value, $0.key) })
+        for footers in SkinLayout.footers.values {
+            for (name, footer) in footers where names[footer.id] == nil { names[footer.id] = name }
+        }
+        for name in ["seek", "volume", "balance"] { names[name] = name }
+        for family in ["key", "cap", "panelKey", "scrollKey"] {
+            for id in SkinArt.names[family]! where names[id] == nil { names[id] = family + "." + id }
+        }
+        names["cancel"] = "windowKey.close"
+        return names
+    }()
+    // Controls keep their command names in code. Skins use the words people see.
+    static func alias(_ id: String) -> String {
+        [
+            "cross": "crossfade", "Add": "add", "Rem": "remove", "Sel": "select", "Misc": "misc",
+            "Manage": "manage",
+            "playSelection": "play", "secondary": "cancel", "pl": "playlist", "ml": "library",
+            "system": "menu", "hthumb": "thumb",
+        ][id] ?? id
+    }
+}
+
+extension SkinTheme {
+    // Artwork for one control replaces its icon as well. Family artwork keeps the icon.
+    @discardableResult
+    func paint(
+        _ family: String, _ id: String? = nil, in rect: R, down: Bool = false, on: Bool = false,
+        hot: Bool = false, colors: [SkinPart] = [], change: SkinChange? = nil
+    ) -> ArtMatch {
+        let across = id == "hthumb" && art["scrollKey.thumbAcross"] != nil
+        let own = id.map { across ? "thumbAcross" : SkinArt.alias($0) }.flatMap { id in
+            SkinArt.custom.contains(family) || SkinArt.names[family]?.contains(id) == true
+                ? family + "." + id : nil
+        }
+        Surface.painting?.mark(own ?? family, rect, colors)
+        guard !art.isEmpty else { return .none }
+        for (name, match) in [(own, ArtMatch.own), (family, .family)] {
+            guard let name else { continue }
+            for (active, state) in zip([down, on, hot], SkinArt.states) where active {
+                if let art = art[name + ":" + state] {
+                    art.draw(in: rect, change: change)
+                    return match
+                }
+            }
+            if let art = art[name] {
+                art.draw(in: down ? rect.offsetBy(dx: 0, dy: 0.7) : rect, change: change)
+                return match
+            }
+        }
+        return .none
+    }
+}
+
+extension SkinTheme {
+    func hasArt(for name: String) -> Bool {
+        if art[name] != nil || art[name + ":on"] != nil { return true }
+        guard let dot = name.firstIndex(of: "."), name.hasPrefix("window.") else { return false }
+        return art[String(name[..<dot])] != nil
+    }
+}
+
+extension Surface {
+    func paintList(_ rect: R) {
+        let colors: [SkinPart] = [.list, .listInk, .playing, .selection, .selectedInk]
+        if SkinTheme.current.paint("list", in: rect, colors: colors) == .none { fill(rect, .listFace) }
+    }
+}

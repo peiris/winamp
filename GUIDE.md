@@ -29,6 +29,10 @@ The gallery follows the order of the four Winamp 5 Modern reference posts from N
 
 The 32 Winamp 5 Modern themes use [Winamp Modern++ color presets](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/color-presets.xml) under the [MIT license](Assets/Modern-License.txt). The renderer applies the presets separately to the surface lighting, keys, title bar, display, ticker, meters and lists. The app adjusts low-contrast control text for readability.
 
+### Skins
+
+Skins are folders with a `skin.json` file and optional artwork, shared as `.wampskin` files. Double-click a skin or drop it on the player to install it, then switch between skins under **Options → Skins** or in the color themes list. **New Skin…** creates one and copies instructions for an AI agent. **Pick a Part** copies the skin name of anything you click. The player redraws as skin files are saved. Skins can reshape every window and add buttons, motion, fonts, sounds and scripts. Classic `.wsz` skins convert when opened, and modern `.wal` skins convert without their compiled scripts. The [skin guide](SKINS.md) lists every color and part.
+
 ## Play music
 
 Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. winamp-mac requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.

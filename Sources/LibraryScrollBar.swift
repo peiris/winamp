@@ -7,23 +7,31 @@ struct LibraryScrollBar {
     let page: CGFloat
     let maximum: CGFloat
     let position: CGFloat
+    var width = Self.width
+    var arrows = true
+    private var cap: CGFloat { arrows ? width : 0 }
 
     private var track: R {
-        R(viewport.maxX, viewport.minY + Self.width, Self.width, viewport.height - 2 * Self.width)
+        R(viewport.maxX, viewport.minY + cap, width, viewport.height - 2 * cap)
     }
     var thumb: R {
-        let length = max(Self.width, track.height * page / max(1, page + maximum))
+        let length = max(max(8, width), track.height * page / max(1, page + maximum))
         let y = track.minY + (track.height - length) * position / max(1, maximum)
-        return R(track.minX, y, Self.width, length)
+        return R(track.minX, y, width, length)
     }
     func draw(in view: Surface) {
-        fill(track, NSColor(0x142854, .list))
-        view.button("up", "", R(track.minX, viewport.minY, Self.width, Self.width), enabled: position > 0)
-        view.button(
-            "down", "", R(track.minX, track.maxY, Self.width, Self.width), enabled: position < maximum)
+        guard width > 0 else { return }
+        if SkinTheme.current.paint("scrollTrack", in: track, colors: [.list]) == .none {
+            fill(track, NSColor(0x142854, .list))
+        }
+        if arrows {
+            view.button("up", "", R(track.minX, viewport.minY, width, width), enabled: position > 0)
+            view.button(
+                "down", "", R(track.minX, track.maxY, width, width), enabled: position < maximum)
+        }
         if maximum > 0 { view.hit("scroll", track) }
         view.button("thumb", "", thumb, enabled: maximum > 0)
-        if maximum > 0 && thumb.height >= 18 {
+        if maximum > 0 && thumb.height >= 18 && !SkinTheme.current.hasArt(for: "scrollKey.thumb") {
             for delta: CGFloat in [-2.5, 0, 2.5] {
                 let y = thumb.midY + delta
                 line(thumb.minX + 4, y, thumb.maxX - 4, y, NSColor(0x7e879b), 0.75)

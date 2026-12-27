@@ -2,7 +2,7 @@ import AppKit
 
 // The system menu bar and the skin use the same commands, enabled states and check marks.
 final class MenuList: NSView {
-    static let face = NSFont(name: "Tahoma", size: 11) ?? NSFont.systemFont(ofSize: 11)
+    static var face: NSFont { skinFont(.menu, "Tahoma", 11) }
     let items: [NSMenuItem]
     let rows: [R]
     private let columns: [(String, String)]
@@ -11,7 +11,7 @@ final class MenuList: NSView {
     var offset: CGFloat = 0
     var selected: Int? { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
-    override var isOpaque: Bool { true }
+    override var isOpaque: Bool { !SkinTheme.current.hasArt(for: "menu") }
 
     private static func columns(_ item: NSMenuItem) -> (String, String) {
         let keys = [
@@ -84,27 +84,31 @@ final class MenuList: NSView {
         }
     }
     override func draw(_ dirtyRect: R) {
-        NSBezierPath(rect: bounds).metal([0xf4f6fa, 0xe1e4ec, 0xcbd2df], .menu)
-        outline(bounds, NSColor(0x1f2430))
-        let inner = bounds.insetBy(dx: 1, dy: 1)
-        outline(inner, NSColor(0x828999))
-        fill(R(1, 1, inner.width, 1), .white)
-        fill(R(1, 1, 1, inner.height), .white)
+        let theme = SkinTheme.current
+        if theme.paint("menu", in: bounds) == .none {
+            NSBezierPath(rect: bounds).metal([0xf4f6fa, 0xe1e4ec, 0xcbd2df], .menu)
+            outline(bounds, NSColor(0x1f2430))
+            let inner = bounds.insetBy(dx: 1, dy: 1)
+            outline(inner, NSColor(0x828999))
+            fill(R(1, 1, inner.width, 1), .shine(.menu))
+            fill(R(1, 1, 1, inner.height), .shine(.menu))
+        }
         NSGraphicsContext.saveGraphicsState()
         bounds.insetBy(dx: 3, dy: 3).clip()
         for (i, item) in items.enumerated() {
             let r = visibleRow(i)
             if !r.intersects(bounds) { continue }
             if item.isSeparatorItem {
+                if theme.paint("menuLine", in: R(5, r.minY + 2, r.width - 4, 3)) != .none { continue }
                 fill(R(5, r.minY + 3, r.width - 4, 1), NSColor(0x9095a1))
-                fill(R(5, r.minY + 4, r.width - 4, 1), .white)
+                fill(R(5, r.minY + 4, r.width - 4, 1), .shine(.menu))
                 continue
             }
             let active = selected == i
             let ink: NSColor =
                 !item.isEnabled
                 ? NSColor.menuInk.withAlphaComponent(0.48) : active ? .rowInk(selected: true) : .menuInk
-            if active { fill(r, .selectedFace) }
+            if active, theme.paint("menuItem", in: r, hot: true) == .none { fill(r, .selectedFace) }
             let (title, key) = columns[i]
             label(
                 title, R(22, r.minY, key.isEmpty ? r.width - 35 : titleWidth, 18), 11, ink,
@@ -114,10 +118,14 @@ final class MenuList: NSView {
                 let width = ceil((key as NSString).size(withAttributes: [.font: font]).width)
                 label(key, R(r.maxX - width - 14, r.minY, width + 2, 18), 11, ink, menuFont: Self.face)
             }
-            if item.submenu != nil {
+            if item.submenu != nil,
+                theme.paint("menuArrow", in: R(r.maxX - 13, r.midY - 5, 10, 10), hot: active) == .none
+            {
                 triangle(P(x: r.maxX - 8, y: r.midY), width: 4, height: 7, direction: P(x: 1, y: 0), ink: ink)
             }
-            if item.state == .on {
+            if item.state == .on,
+                theme.paint("menuCheck", in: R(6, r.midY - 5, 10, 10), hot: active) == .none
+            {
                 checkMark(R(6, r.midY - 5, 10, 10), ink: ink)
             }
         }
@@ -168,13 +176,15 @@ final class PlayerMenu {
             contentRect: rect.integral, styleMask: .borderless, backing: .buffered, defer: false)
         panel.hasShadow = false
         panel.isReleasedWhenClosed = false
-        panel.isOpaque = true
+        panel.isOpaque = view.isOpaque
+        if !view.isOpaque { panel.backgroundColor = .clear }
         panel.level = .popUpMenu
         panel.acceptsMouseMovedEvents = true
         panel.contentView = view
         view.bounds = R(0, 0, view.frame.width / scale, view.frame.height / scale)
         lists.append(view)
         panels.append(panel)
+        app.playSound("menu")
         panel.orderFront(nil)
     }
     func open(_ name: String, in surface: Surface, at p: P, bar: Bool = false) {

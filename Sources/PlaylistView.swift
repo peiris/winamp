@@ -2,7 +2,7 @@ import AppKit
 
 extension LibraryView {
     func paintQueueRows(_ table: R) {
-        let font = NSFont(name: "ArialMT", size: 11) ?? .systemFont(ofSize: 11)
+        let font = skinFont(.list, "ArialMT", 11)
         let numberWidth = CGFloat(max(2, String(rows.count).count)) * 6 + 4
         let textX = left + numberWidth + 1
         let current = app.prefs.queue.index

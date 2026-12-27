@@ -36,6 +36,10 @@ Open [Winamp for Mac 1.0](https://winamp-mac.vercel.app/winamp-mac-1.0.dmg) (2.9
 
 Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
 
+## Make your own skin
+
+Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins install the same way. See the [skin guide](SKINS.md).
+
 ## A tribute to Winamp, not the official app
 
 Winamp for Mac is an independent player. It’s inspired by the original Winamp, created in 1997 by [Justin Frankel](https://www.1014.org/) and [Dmitry Boldyrev](https://en.wikipedia.org/wiki/MacAmp) at [Nullsoft](https://en.wikipedia.org/wiki/Nullsoft).

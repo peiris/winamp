@@ -7,8 +7,12 @@ final class VideoView: Surface {
     let movie = AVPlayerLayer()
     private var preview: CGFloat?
     private var travel: ClosedRange<CGFloat> = 0...1
-    var screenRect: R { R(6, 22, max(1, w - 12), max(1, h - 22 - Footer.height)) }
-    var footerRect: R { R(0, h - Footer.height, w, Footer.height) }
+    override var skinWindow: SkinWindow? { .video }
+    var screenRect: R {
+        skinLayout.map { $0.part("screen")?.frame ?? .zero }
+            ?? R(6, 22, max(1, w - 12), max(1, h - 22 - Footer.height))
+    }
+    var footerRect: R { skinLayout != nil ? .zero : R(0, h - Footer.height, w, Footer.height) }
 
     private var picture: AVPlayer?
     private var seeking = false
@@ -71,9 +75,9 @@ final class VideoView: Surface {
         CATransaction.commit()
     }
     override func paint() {
-        paintCase(below: 17, controls: 48)
+        paintCase("video", below: 17, controls: 48)
         titlebar("VIDEO • YOUTUBE", "video")
-        Hardware.searchBezel.draw(screenRect.insetBy(dx: -2, dy: -2), radius: 4)
+        Hardware.searchBezel.draw(screenRect.insetBy(dx: -2, dy: -2), as: "socket", radius: 4)
         fill(screenRect, .black)
         paintFooter()
         grip(R(w - 18, h - 18, 17, 17))
@@ -113,8 +117,8 @@ final class VideoView: Surface {
             let x =
                 travel.lowerBound + (preview ?? app.player.seekFraction)
                 * (travel.upperBound - travel.lowerBound)
-            groove(rail, fillTo: x)
-            thumb(R(x - 9, key.midY - 4.5, 18, 9), down: pressed == "seek")
+            groove(rail, "seek", fillTo: x)
+            thumb(R(x - 9, key.midY - 4.5, 18, 9), "seek", down: pressed == "seek")
             hit("seek", rail.insetBy(dx: 0, dy: -7))
         } else {
             Hardware.trim.draw(rail)

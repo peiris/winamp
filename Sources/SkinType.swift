@@ -47,6 +47,10 @@ enum SkinType {
         return result
     }()
     static func heading(_ name: String, in rect: R) {
+        if let font = SkinTheme.current.fitted(name, .menu, 11, rect.width) {
+            label(name, rect, 11, .menuInk, center: true, menuFont: font)
+            return
+        }
         guard let path = headings[name], let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
         ctx.translateBy(x: floor(rect.midX - path.boundingBoxOfPath.width / 2), y: rect.minY + 3)
@@ -146,9 +150,23 @@ struct TickerLine {
     let width: CGFloat
     private let path: CGPath
     private let fallback: [(CGFloat, NSAttributedString)]
-    init(_ title: String, shaded: Bool) {
+    private let custom: SkinLine?
+    init(
+        _ title: String, shaded: Bool, role: SkinFontRole? = nil, font: SkinFont? = nil, size: CGFloat? = nil,
+        height: CGFloat? = nil
+    ) {
         self.title = title
         self.shaded = shaded
+        if let font = font ?? role.flatMap({ SkinTheme.current.face($0) }) {
+            let size = size ?? (shaded ? 9 : 12)
+            let line = SkinLine(title, font: font, size: size, height: height ?? size)
+            custom = line
+            width = line.width
+            fallback = []
+            path = CGMutablePath()
+            return
+        }
+        custom = nil
         let face = shaded ? Self.compact : Self.main
         let path = CGMutablePath()
         var x: CGFloat = 0
@@ -181,6 +199,10 @@ struct TickerLine {
     }
     func draw(x: CGFloat, midY: CGFloat, ink: NSColor = .white) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        if let custom {
+            custom.draw(x: x, midY: midY, ink: ink)
+            return
+        }
         ctx.saveGState()
         ctx.translateBy(x: x.rounded(), y: floor(midY - (shaded ? 3.5 : 4.5)))
         // At fractional zoom, preserve each column's coverage. Rounding every
@@ -214,6 +236,17 @@ extension SkinType {
         "C": [31, 17, 17], "F": [31, 5, 1], "G": [31, 17, 29],
     ]
     static func micro(_ text: String, in r: R, ink: NSColor) {
+        if let font = SkinTheme.current.face(.display) {
+            let line = SkinLine(text, font: font, size: r.height, height: r.height)
+            let scale = min(1, r.width / max(1, line.width))
+            guard let cg = NSGraphicsContext.current?.cgContext else { return }
+            cg.saveGState()
+            cg.translateBy(x: r.midX - line.width * scale / 2, y: r.midY)
+            cg.scaleBy(x: scale, y: scale)
+            line.draw(x: 0, midY: 0, ink: ink)
+            cg.restoreGState()
+            return
+        }
         let path = CGMutablePath()
         var x = 0
         for c in text {

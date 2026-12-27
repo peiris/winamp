@@ -29,6 +29,7 @@ final class SkinControl: NSAccessibilityElement {
                 return files.items[i].lastPathComponent
             }
         }
+        if id.hasPrefix("button."), let label = surface?.skinLayout?.part(id)?.label { return label }
         if let hint = app.hint(id) { return hint }
         if let table = surface as? LibraryView, let i = table.suggestions.index(for: id) {
             return table.suggestions.items[i]
@@ -37,6 +38,9 @@ final class SkinControl: NSAccessibilityElement {
             table.rows.indices.contains(i)
         {
             return table.rows[i].title
+        }
+        if id.hasPrefix("queue:"), let i = Int(id.dropFirst(6)), app.prefs.queue.tracks.indices.contains(i) {
+            return app.prefs.queue.tracks[i].title
         }
         if id.hasPrefix("tab"), let index = Int(id.suffix(1)) {
             return ["Equalizer", "Options", "Color Themes"][index]

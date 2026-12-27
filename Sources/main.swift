@@ -4,7 +4,7 @@ import Carbon
 
 let application = NSApplication.shared
 let app = App()
-application.setActivationPolicy(.regular)
+application.setActivationPolicy(SkinPreview.isRequested ? .prohibited : .regular)
 application.delegate = app
 application.run()
 
@@ -34,7 +34,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var streamSamples: SampleWindow?
     var stream: AVPlayer?
     var streamEnd: NSObjectProtocol?
-    var status = Playback.stopped { didSet { if oldValue != status { player.needsDisplay = true } } }
+    var status = Playback.stopped {
+        didSet {
+            guard oldValue != status else { return }
+            player.needsDisplay = true
+            redrawLayouts()
+        }
+    }
     var elapsed = 0.0, duration = 0.0
     var generation = 0
     var counted = false, stopAfter = false
@@ -44,10 +50,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var hotkeys: [EventHotKeyRef] = []
     let mediaKeys = MediaKeys()
     let popup = PlayerMenu()
+    let skins = SkinLibrary()
+    let inspector = SkinInspector()
     var monitor: Any?
     var pendingURLs: [URL] = []
     var ready = false
     var easyMove = true
+    var script: SkinScript?
+    var playingTime = 0.0
+    var skinTrack: URL?
     let secondary = CommandLine.arguments.contains("--secondary")
     var isMinimized = false
     var fadeTimer: Timer?
@@ -60,6 +71,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .appendingPathComponent("WinAmp-mac/Library.json")
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if SkinPreview.isRequested { exit(SkinPreview.run()) }
         if !testing, let data = try? Data(contentsOf: settingsURL),
             let restored = try? JSONDecoder().decode(Settings.self, from: data)
         {
@@ -71,6 +83,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         {
             prefs.bookmarks = (try? JSONDecoder().decode([Track].self, from: data)) ?? []
         }
+        if !testing { skins.watch() }
+        let problem = skins.reload()
         main.contentView = player
         list.contentView = playlist
         lib.contentView = library
@@ -116,9 +130,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .keyDown, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .mouseMoved,
             .leftMouseDragged, .scrollWheel,
         ]) { event in
-            if event.type != .keyDown { return self.popup.mouse(event) ? nil : event }
+            if event.type != .keyDown {
+                return self.popup.mouse(event) || self.inspector.handle(event) ? nil : event
+            }
             if NSApp.modalWindow == nil, self.mediaKeys.functionKey(event) { return nil }
-            if self.popup.key(event) { return nil }
+            if self.popup.key(event) || self.inspector.handle(event) { return nil }
             guard NSApp.modalWindow == nil, let win = event.window,
                 self.windows.contains(where: { $0 === win }), !(win.firstResponder is NSTextView)
             else { return event }
@@ -133,9 +149,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         main.makeKeyAndOrderFront(nil)
         ready = true
         if !pendingURLs.isEmpty {
-            add(pendingURLs.flatMap(Playlist.read), replace: true)
+            receive(pendingURLs, replace: true)
             pendingURLs = []
         }
+        if let problem { flash("Skin: " + problem, seconds: 8) }
         let timer = Timer(timeInterval: 1.0 / 40, repeats: true) { _ in self.tick() }
         RunLoop.main.add(timer, forMode: .common)
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { _ in self.save() }
@@ -144,7 +161,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         #endif
     }
     func application(_ sender: NSApplication, open urls: [URL]) {
-        if ready { add(urls.flatMap(Playlist.read), replace: true) } else { pendingURLs += urls }
+        if ready { receive(urls, replace: true) } else { pendingURLs += urls }
     }
     func applicationWillTerminate(_ notification: Notification) {
         save()
@@ -180,7 +197,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func save() {
         guard ready && !testing && !secondary else { return }
         prefs.windowScale = prefs.scale
-        for win in windows { prefs.frames[win.title] = NSStringFromRect(win.frame) }
+        for win in windows {
+            let size = win.standardSize ?? win.logicalSize
+            let frame = R(
+                win.frame.minX, win.frame.maxY - size.height * prefs.scale, size.width * prefs.scale,
+                size.height * prefs.scale)
+            prefs.frames[win.title] = NSStringFromRect(frame)
+        }
         if let height = playlist.expandedHeight {
             prefs.frames[list.title] = NSStringFromRect(
                 R(
@@ -219,7 +242,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func configureWindows() {
         if !SkinTheme.all.indices.contains(prefs.theme) { prefs.theme = 0 }
-        SkinTheme.current = SkinTheme.all[prefs.theme]
+        let theme = SkinTheme.all[prefs.theme]
+        if playlist.expandedHeight != nil, theme !== SkinTheme.current { playlist.toggleShade() }
+        SkinTheme.current = theme
+        prefs.skin = SkinTheme.current.folder?.lastPathComponent
         for w in windows { w.level = prefs.onTop ? .floating : .normal }
         for view in [player, library, playlist, scope] as [Surface] {
             view.wantsLayer = true
@@ -228,14 +254,36 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         video.contentView?.needsDisplay = true
         library.styleSearchEditor()
+        resizeMain()
+        main.keepOnScreen()
+        for window in [lib, list, video] {
+            let old = window.frame
+            window.adoptSkin { window.resize($0) }
+            if window.frame.size != old.size { window.keepOnScreen() }
+        }
+        library.needsLayout = true
+        playlist.rebuild()
+        library.rebuild()
+        if script?.theme !== SkinTheme.current { script = SkinScript(SkinTheme.current) }
     }
-    func resizeMain(width: CGFloat? = nil) {
+    func resizeLayout(_ view: Surface, _ size: NSSize) {
+        if view === player {
+            resizeMain(width: size.width * prefs.scale, height: size.height)
+        } else {
+            (view.window as? AmpWindow)?.resize(size)
+            (view as? LibraryView)?.rebuild()
+        }
+    }
+    func resizeMain(width: CGFloat? = nil, height: CGFloat? = nil) {
         let old = main.frame
         let scale = prefs.scale
         let docked = isDockedBelow(list, old)
         let sameWidth = abs(list.frame.width - old.width) < 2
-        let units = width.map { $0 / scale } ?? main.logicalSize.width
-        main.resize(NSSize(width: max(354, units), height: player.bodyHeight))
+        main.adoptSkin { size in
+            let size = NSSize(width: width.map { $0 / scale } ?? size.width, height: height ?? size.height)
+            let plain = player.skinPlan == nil
+            main.resize(plain ? NSSize(width: max(354, size.width), height: player.bodyHeight) : size)
+        }
         for win in [lib, video, list] where win.zoomFactor != scale {
             let size = win.preferredSize ?? win.logicalSize
             if win === list {
@@ -246,8 +294,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         if docked {
-            if sameWidth {
-                list.resize(NSSize(width: main.logicalSize.width, height: list.logicalSize.height))
+            if sameWidth && playlist.skinPlan == nil {
+                list.resize(NSSize(width: max(354, main.logicalSize.width), height: list.logicalSize.height))
             }
             list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
         }
@@ -274,7 +322,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
             if list.frame.minY < area.minY && playlist.expandedHeight == nil {
                 let height = max(164, (main.frame.minY - area.minY) / prefs.scale)
-                list.resize(NSSize(width: player.w, height: height))
+                list.resize(
+                    NSSize(
+                        width: playlist.skinPlan == nil ? max(354, player.w) : list.logicalSize.width,
+                        height: height))
             }
         } else {
             list.keepOnScreen()
@@ -323,7 +374,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let container = video.contentView as? VideoView {
             container.detach()
             video.contentView = scope
-            video.applyZoom()
+            video.adoptSkin { video.resize($0) }
         }
         if let (old, moved) = displacedLibrary, lib.top == moved {
             lib.setFrameTopLeftPoint(P(x: old.x, y: main.frame.minY))
@@ -342,7 +393,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else {
             video.contentView = scope
         }
-        video.applyZoom()
+        video.adoptSkin { video.resize($0) }
         if video.frame.intersects(main.frame) || !video.isVisible {
             let screen = main.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
             let preferred = list.isVisible ? list.frame.maxX : main.frame.maxX

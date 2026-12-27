@@ -36,32 +36,73 @@ enum SkinPart: String, CaseIterable {
 
 // Each group specifies three gain adjustments in 1/4096 units, a grayscale
 // mode and a highlight boost. Apply them to colors, including lit mesh vertices.
+// Installed skins map brightness to a ramp through the color they name.
 struct Tone {
     private let gain: SIMD3<Double>
     private let gray: Int
     private let boost: Bool
+    private var ramp: [(light: Double, color: SIMD3<Double>)] = []
     init(_ values: [Int]) {
         gain = 1 + SIMD3(Double(values[0]), Double(values[1]), Double(values[2])) / 4096
         gray = values[3]
         boost = values[4] != 0
     }
+    init(_ color: Int, reference: Int?, shadow: Int?, highlight: Int?) {
+        self.init([0, 0, 0, 0, 0])
+        let middle = Self.channels(color)
+        guard let reference else {
+            ramp = [(0, middle)]
+            return
+        }
+        let light = Self.light(Self.channels(reference))
+        let white = SIMD3<Double>(repeating: 255)
+        let bright = (middle * (255 / light)).clamped(lowerBound: .zero, upperBound: white)
+        ramp = [
+            (0, shadow.map(Self.channels) ?? .zero), (light, middle),
+            (255, highlight.map(Self.channels) ?? bright + (white - bright) * 0.18),
+        ]
+    }
+    private static func channels(_ color: Int) -> SIMD3<Double> {
+        SIMD3(Double(color >> 16), Double((color >> 8) & 255), Double(color & 255))
+    }
+    private static func light(_ color: SIMD3<Double>) -> Double {
+        (54 * color.x + 183 * color.y + 19 * color.z) / 256
+    }
     func apply(_ color: SIMD3<Double>) -> SIMD3<Double> {
         var channels = color.clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 255))
+        if ramp.count == 1 { return ramp[0].color }
+        if !ramp.isEmpty {
+            let light = Self.light(channels)
+            let low = light < ramp[1].light ? 0 : 1
+            let part = (light - ramp[low].light) / (ramp[low + 1].light - ramp[low].light)
+            return ramp[low].color + (ramp[low + 1].color - ramp[low].color) * part
+        }
         if gray == 1 { channels = SIMD3(repeating: channels.max()) }
         if gray == 2 { channels = SIMD3(repeating: channels.sum() / 3) }
         if boost { channels = 127.5 + channels / 2 }
         return (channels * gain).clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 255))
     }
     func rgb(_ color: Int) -> Int {
-        let c = apply(SIMD3(Double(color >> 16), Double((color >> 8) & 255), Double(color & 255)))
+        let c = apply(Self.channels(color))
         return (Int(c.x) << 16) | (Int(c.y) << 8) | Int(c.z)
     }
+}
+
+struct SkinContent {
+    var meter: [Int]
+    var corners: CGFloat?
+    var layouts: [SkinWindow: SkinLayout]
+    var margins: [SkinWindow: NSEdgeInsets]
+    var art = [String: SkinArt]()
+    var fonts = [String: SkinFont]()
+    var sounds = [String: NSSound]()
+    var script: String?
 }
 
 // Resolve each material before drawing. The glass has stronger color than
 // the brushed case, and the mesh renderer still computes its own reflections.
 final class SkinTheme {
-    static let all =
+    static let builtIn =
         [
             SkinTheme("Winamp Modern"),
             SkinTheme(
@@ -85,15 +126,26 @@ final class SkinTheme {
                 glass: [0x000000, 0x1e103d, 0x472775, 0x8253b5, 0xc79afa, 0xffffff],
                 metal: [0x000000, 0x1b1726, 0x443957, 0x80729a, 0xc6bbdc, 0xffffff]),
         ] + modernPresets()
-    // Keep persisted theme numbers stable when the visible list is sorted.
-    static let order =
-        [0]
-        + all.indices.dropFirst().sorted {
-            let left = all[$0]
-            let right = all[$1]
-            if left.isPreset != right.isPreset { return left.isPreset }
-            return left.name.localizedStandardCompare(right.name) == .orderedAscending
+    static var installed: [SkinTheme] = [] {
+        didSet {
+            all = builtIn + installed
+            order = sorted()
+            Hardware.reset()
         }
+    }
+    private(set) static var all = builtIn
+    private(set) static var order = sorted()
+    // Keep persisted theme numbers stable when the visible list is sorted.
+    private static func sorted() -> [Int] {
+        [0]
+            + all.indices.dropFirst().sorted {
+                let left = all[$0]
+                let right = all[$1]
+                if left.isInstalled != right.isInstalled { return left.isInstalled }
+                if left.isPreset != right.isPreset { return left.isPreset }
+                return left.name.localizedStandardCompare(right.name) == .orderedAscending
+            }
+    }
 
     private static func modernPresets() -> [SkinTheme] {
         struct Preset: Decodable {
@@ -115,11 +167,21 @@ final class SkinTheme {
         }
     }
 
-    static var current = all[0]
+    static var current = builtIn[0]
     let name: String
     private let glass, metal: [Int]
     private let groups: [SkinPart: Tone]
     var isPreset: Bool { !groups.isEmpty }
+    let folder: URL?
+    let art: [String: SkinArt]
+    let meter: [Int]
+    let corners: CGFloat?
+    let layouts: [SkinWindow: SkinLayout]
+    let margins: [SkinWindow: NSEdgeInsets]
+    let fonts: [String: SkinFont]
+    let sounds: [String: NSSound]
+    let script: String?
+    var isInstalled: Bool { folder != nil }
     func tone(_ part: SkinPart) -> Tone? { groups[part] }
     private var resolved = [Int: Int]()
 
@@ -128,6 +190,30 @@ final class SkinTheme {
         self.groups = groups
         self.glass = glass
         self.metal = metal
+        folder = nil
+        art = [:]
+        meter = name == "Good Ol' Winamp" ? [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000] : []
+        corners = nil
+        layouts = [:]
+        margins = [:]
+        fonts = [:]
+        sounds = [:]
+        script = nil
+    }
+    init(_ name: String, folder: URL, tones: [SkinPart: Tone], content: SkinContent) {
+        self.name = name
+        self.folder = folder
+        art = content.art
+        meter = content.meter
+        corners = content.corners
+        layouts = content.layouts
+        margins = content.margins
+        fonts = content.fonts
+        sounds = content.sounds
+        script = content.script
+        groups = tones
+        glass = []
+        metal = []
     }
 
     func rgb(_ source: Int, _ part: SkinPart = .body) -> Int {
@@ -160,26 +246,35 @@ final class SkinTheme {
 }
 
 extension NSColor {
+    var luminance: CGFloat {
+        let c = usingColorSpace(.sRGB) ?? .black
+        func linear(_ value: CGFloat) -> CGFloat {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722
+            * linear(c.blueComponent)
+    }
+    // The built-in artwork uses pure white for its highlights. On an installed skin they
+    // follow the surface, which may be dark.
+    static func shine(_ part: SkinPart = .body) -> NSColor {
+        SkinTheme.current.isInstalled ? NSColor(0xffffff, part) : .white
+    }
     // Some original presets use light backgrounds. Keep interactive text legible
     // even when a menu, list or search field uses a different material.
     func legible(on surface: NSColor, minimum: CGFloat = 3) -> NSColor {
-        guard SkinTheme.current.isPreset else { return self }
-        func luminance(_ color: NSColor) -> CGFloat {
-            let c = color.usingColorSpace(.sRGB) ?? .black
-            func linear(_ value: CGFloat) -> CGFloat {
-                value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722
-                * linear(c.blueComponent)
-        }
-        let bg = luminance(surface)
-        let fg = luminance(self)
+        guard SkinTheme.current.isPreset, !SkinTheme.current.isInstalled else { return self }
+        let bg = surface.luminance
+        let fg = luminance
         guard (max(fg, bg) + 0.05) / (min(fg, bg) + 0.05) < minimum else { return self }
         return bg > 0.179 ? .black : .white
     }
     static var caseInk: NSColor { NSColor(0x131929, .text).legible(on: NSColor(0xd2d9e6)) }
     static var menuInk: NSColor { NSColor(0x000000, .menuInk).legible(on: NSColor(0xeff2f7, .menu)) }
     static var keyInk: NSColor { NSColor(0x000000, .keyInk).legible(on: NSColor(0xe4e7ef, .key)) }
+    static var windowKeyInk: NSColor {
+        guard SkinTheme.current.isInstalled else { return NSColor(0x111523) }
+        return NSColor(0xe0e5ef, .trim).luminance > 0.179 ? .black : .white
+    }
     static var lcdInk: NSColor {
         NSColor(0xffffff, .digits).legible(on: NSColor(0x294980, .display), minimum: 4.5)
     }

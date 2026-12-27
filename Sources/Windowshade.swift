@@ -6,12 +6,15 @@ extension PlayerView {
     var shadeDisplay: R { shadeWidth > 413 ? R(299, 2, w - 356, 22) : .zero }
 
     func paintShade() {
-        let body = rounded(bounds.insetBy(dx: 0.5, dy: 0.5), 7.1)
-        body.metal([0xf7f9ff, 0xdce0e9, 0x969fb1, 0x5a6374, 0x788396])
-        paintShadeShelf()
-        Hardware.casing.draw(bounds, radius: 7.6)
-        body.edge(NSColor(0x121725), 1)
-        hit("drag", bounds)
+        let art = SkinTheme.current.paint("windowshade", "player", in: content, colors: [.body]) != .none
+        if !art {
+            let body = rounded(content.insetBy(dx: 0.5, dy: 0.5), corner(7.1))
+            body.metal([0xf7f9ff, 0xdce0e9, 0x969fb1, 0x5a6374, 0x788396])
+            paintShadeShelf()
+            Hardware.casing.draw(content, radius: corner(7.6))
+            body.edge(NSColor(0x121725), 1)
+        }
+        hit("drag", content)
         windowKey("system", R(5.5, 3.5, 12, 11))
         for (i, id) in commands.enumerated() {
             let outer = i == 0 || i == 4
@@ -21,8 +24,12 @@ extension PlayerView {
             let active =
                 (id == "play" && app.status == .playing) || (id == "pause" && app.status == .paused)
                 || (id == "stop" && app.status == .stopped)
-            metalKey(key, down: pressed == id, hot: hover == id)
-            transportGlyph(id, center: P(x: x, y: pressed == id ? 13 : 12.4), compact: true, active: active)
+            let art = metalKey(
+                key, id, as: "transport", down: pressed == id, on: active, hot: hover == id)
+            if art != .own {
+                transportGlyph(
+                    id, center: P(x: x, y: pressed == id ? 13 : 12.4), compact: true, active: active)
+            }
             hit(id, R(24.5 + CGFloat(i) * 22, 1, 22, 23))
         }
         paintVolume()
@@ -32,9 +39,9 @@ extension PlayerView {
 
         // The original resize ridges stand between the LCD and window controls.
         let x = w - 53
-        for i in 0..<4 {
+        for i in 0..<4 where !art {
             let offset = CGFloat(i) * 2
-            line(x + offset, 6 + offset, x + offset, 19 - offset, .white, 1)
+            line(x + offset, 6 + offset, x + offset, 19 - offset, .shine(), 1)
             line(x + offset - 0.6, 5.5 + offset, x + offset - 0.6, 18.5 - offset, NSColor(0x3c455b), 0.9)
         }
         hit("resize", R(w - 56, 1, 13, 23))
@@ -59,16 +66,21 @@ extension PlayerView {
     private func paintShadeDisplay(_ r: R) {
         let lcd = R(r.minX + 3, 4, r.width - 6, 14)
         let screen = rounded(lcd, 3.2)
-        Hardware.socket.draw(lcd.insetBy(dx: -1.8, dy: -1.8), radius: 5)
-        screen.metal([0x152a54, 0x335594, 0x1a366a, 0x0c214c], .display)
-        screen.edge(NSColor(0x071431), 0.8)
+        let frame = lcd.insetBy(dx: -1.8, dy: -1.8)
+        let art =
+            SkinTheme.current.paint("miniDisplay", in: frame, colors: [.display, .digits]) != .none
+        if !art {
+            Hardware.socket.draw(frame, radius: 5)
+            screen.metal([0x152a54, 0x335594, 0x1a366a, 0x0c214c], .display)
+            screen.edge(NSColor(0x071431), 0.8)
+        }
         screen.clipped {
-            for y in stride(from: 5.5, through: 16, by: 2.0) {
+            for y in stride(from: 5.5, through: 16, by: 2.0) where !art {
                 line(lcd.minX, y, lcd.maxX, y, NSColor(0xb1d1ff).withAlphaComponent(0.11), 0.5)
             }
             let remaining = app.prefs.remaining && app.duration > 0
             let time = remaining ? app.duration - app.elapsed : app.elapsed
-            let clock = TickerLine((remaining ? "-" : "") + clockText(time), shaded: true)
+            let clock = TickerLine((remaining ? "-" : "") + clockText(time), shaded: true, role: .display)
             let timer = R(lcd.minX, lcd.minY, min(lcd.width, max(46, clock.width + 6)), lcd.height)
             NSBezierPath(rect: timer).clipped {
                 clock.draw(x: timer.midX - clock.width / 2, midY: timer.midY, ink: .lcdInk)
@@ -90,8 +102,8 @@ extension PlayerView {
         if app.duration > 0 {
             let travel = seekTravel
             let center = travel.lowerBound + seekFraction * (travel.upperBound - travel.lowerBound)
-            groove(R(r.minX + 2, 18.5, r.width - 4, 4.75), fillTo: center)
-            thumb(R(center - 9, 17.75, 18, 6), down: pressed == "seek")
+            groove(R(r.minX + 2, 18.5, r.width - 4, 4.75), "seek", fillTo: center)
+            thumb(R(center - 9, 17.75, 18, 6), "seek", down: pressed == "seek")
             hit("seek", R(r.minX, 17, r.width, 8))
         }
     }

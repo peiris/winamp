@@ -4,6 +4,9 @@ extension PlayerView {
     // The crescent ridge runs from the top of the key to the indicator. The
     // lower edge fades back into the case before it reaches the lamp.
     private func sideRecess(_ x: CGFloat, _ y: CGFloat) {
+        guard !SkinTheme.current.hasArt(for: "player"),
+            SkinTheme.current.paint("hood", in: R(x - 12, y - 10, 35, 14), colors: [.body]) == .none
+        else { return }
         func p(_ dx: CGFloat, _ dy: CGFloat) -> P { P(x: x + dx, y: y + dy) }
         let hood = NSBezierPath()
         hood.move(to: p(-11, 3))
@@ -26,7 +29,7 @@ extension PlayerView {
         edge.move(to: p(-11, 3))
         edge.curve(to: p(-3, -10), controlPoint1: p(-14, -4), controlPoint2: p(-10, -10))
         edge.curve(to: p(22, -5), controlPoint1: p(4, -10), controlPoint2: p(18, -8))
-        edge.edge(NSColor.white.withAlphaComponent(0.52), 0.72)
+        edge.edge(NSColor.shine().withAlphaComponent(0.52), 0.72)
     }
 
     func paintSideControls() {
@@ -35,16 +38,18 @@ extension PlayerView {
             let y = 64.0 + CGFloat(i) * 23
             sideRecess(x, y)
             let down = pressed == id
-            Hardware.panelKey.draw(R(x - 11, y - 8.5, 22, 17), down: down, hot: hover == id)
+            let on = i == 0 ? app.prefs.queue.loop > 0 : app.prefs.queue.shuffle
+            let art = Hardware.panelKey.draw(
+                R(x - 11, y - 8.5, 22, 17), id, down: down, on: on, hot: hover == id)
             let c = P(x: x, y: y + (down ? 0.6 : 0))
-            if i == 0 {
+            if art == .own {
+            } else if i == 0 {
                 repeatGlyph(P(x: c.x, y: c.y - 0.5), .keyInk, single: app.prefs.queue.loop == 2)
             } else {
                 shuffleGlyph(P(x: c.x, y: c.y - 0.25), .keyInk)
             }
-            let on = i == 0 ? app.prefs.queue.loop > 0 : app.prefs.queue.shuffle
             let led = P(x: w - 12.5, y: y - 2)
-            if on {
+            if on && !SkinTheme.current.hasArt(for: "lamp") {
                 NSGradient(
                     starting: NSColor(0x4c8eff, .glow).withAlphaComponent(0.78),
                     ending: NSColor(0x83baff, .glow).withAlphaComponent(0))?.draw(
@@ -71,9 +76,9 @@ extension PlayerView {
             let cap = caps[index].offsetBy(dx: tray.minX, dy: tray.minY)
             let down = pressed == id
             Hardware.linkSocket.draw(cap.insetBy(dx: -lip, dy: -lip))
-            Hardware.linkCap.draw(cap, down: down, hot: hover == id)
             let active = (id == "pl" && app.list.isVisible) || (id == "ml" && app.lib.isVisible)
-            paintLinkMark(id, in: cap, active: active, down: down)
+            let art = Hardware.linkCap.draw(cap, id, down: down, on: active, hot: hover == id)
+            if art != .own { paintLinkMark(id, in: cap, active: active, down: down) }
 
             // Divide only the space between faces. Never leave dead strips
             // or assign a portion of one face to its neighbor.
@@ -130,7 +135,7 @@ extension PlayerView {
                 ]))
         }
         cg.translateBy(x: 0, y: 0.45)
-        mark.paint(NSColor.white.withAlphaComponent(0.86))
+        mark.paint(NSColor.shine(.key).withAlphaComponent(0.86))
         cg.translateBy(x: 0, y: -0.45)
         if !active && SkinTheme.current.isPreset {
             mark.paint(.keyInk)

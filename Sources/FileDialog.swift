@@ -276,7 +276,7 @@ final class FileDialog: DialogSurface {
         line(divider, header.minY, divider, header.maxY, NSColor(0x292938))
         label("Name", R(header.minX + 6, header.minY, 80, header.height), 11, .caseInk)
         label("Type", R(divider + 6, header.minY, 64, header.height), 11, .caseInk)
-        fill(viewport, .listFace)
+        paintList(viewport)
         outline(viewport.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         if items.isEmpty {
             let empty =

@@ -3,7 +3,7 @@ import AppKit
 final class PlayerField: NSTextField {
     override init(frame: R) {
         super.init(frame: frame)
-        font = NSFont(name: "ArialMT", size: 11)
+        font = skinFont(.text, "ArialMT", 11)
         isBezeled = false
         isBordered = false
         focusRingType = .none
@@ -47,7 +47,7 @@ final class PlayerDialog: DialogSurface {
     ) {
         self.links = links
         message = NSTextField(wrappingLabelWithString: text)
-        message.font = NSFont(name: "ArialMT", size: 12)
+        message.font = skinFont(.text, "ArialMT", 12)
         message.textColor = .rowInk(selected: false)
         message.isSelectable = true
         message.lineBreakMode = .byCharWrapping
@@ -130,7 +130,7 @@ final class PlayerDialog: DialogSurface {
     }
     override func paintContent() {
         if panel.height > 0 {
-            fill(panel, .listFace)
+            paintList(panel)
             outline(panel.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         }
         for (i, field) in fields.enumerated() {

@@ -19,13 +19,45 @@ enum Hardware: Hashable {
         static var exportMesh: ((Data, CGAffineTransform) -> Void)?
     #endif
     private static var cache = [Model: CGPDFDocument]()
+    static func reset() { cache.removeAll() }
 
+    // The name and colors a skin uses for this part.
+    private func entry(_ material: SkinPart?) -> (family: String, colors: [SkinPart])? {
+        switch self {
+        case .transport: ("transport", [.key, .hover, .keyInk, .active])
+        case .key where material == .scroll: ("scrollKey", [.scroll, .keyInk])
+        case .key: ("key", [.key, .hover, .keyInk])
+        case .panelKey: ("panelKey", [.key, .hover, .keyInk])
+        case .linkCap: ("cap", [.key, .hover, .keyInk, .active])
+        case .windowKey: ("windowKey", [.trim])
+        case .slider: ("thumb", [.key, .hover])
+        case .socket: ("socket", [.body])
+        case .linkSocket: ("capSocket", [.body])
+        case .channel: ("groove", [.body, .progress])
+        case .trim: ("trim", [.trim])
+        case .casing, .glass: ("casing", [])
+        case .dimple: ("dimple", [.shelf])
+        case .linkTray: ("tray", [.body])
+        case .searchBezel: ("miniDisplay", [.display, .digits])
+        case .led: ("lamp", [.led, .glow])
+        case .bezel: nil
+        }
+    }
+
+    @discardableResult
     func draw(
-        _ rect: R, radius: Double = 100, down: Bool = false, hot: Bool = false, material: SkinPart? = nil
-    ) {
+        _ rect: R, _ id: String? = nil, as family: String? = nil, radius: Double = 100, down: Bool = false,
+        on: Bool = false, hot: Bool = false, material: SkinPart? = nil
+    ) -> ArtMatch {
         guard rect.width > 0, rect.height > 0, let cg = NSGraphicsContext.current?.cgContext,
             cg.boundingBoxOfClipPath.intersects(rect)
-        else { return }
+        else { return .none }
+        if let entry = entry(material) {
+            let match = SkinTheme.current.paint(
+                family ?? entry.family, id, in: rect, down: down, on: on || self == .led(true), hot: hot,
+                colors: entry.colors)
+            if match != .none { return match }
+        }
         let key = Model(
             part: self, material: material, theme: ObjectIdentifier(SkinTheme.current), width: rect.width,
             height: rect.height,
@@ -51,6 +83,7 @@ enum Hardware: Hashable {
         #endif
         cg.drawPDFPage(document.page(at: 1)!)
         cg.restoreGState()
+        return .none
     }
 
     private struct Ring {

@@ -1,0 +1,358 @@
+{
+  "format": 1,
+  "name": "Green Head",
+  "author": "Kasun Peiris",
+  "corners": 12,
+  "colors": {
+    "case": [
+      "#1C5200",
+      "#62B80A",
+      "#C4F560"
+    ],
+    "shelf": [
+      "#1C5200",
+      "#57A80A",
+      "#B4EC50"
+    ],
+    "titlebar": [
+      "#2B6E00",
+      "#74CC16",
+      "#DCFF9A"
+    ],
+    "titlebarText": "#0E2E00",
+    "trim": [
+      "#2B6E00",
+      "#8BDB22",
+      "#E9FFB4"
+    ],
+    "menu": [
+      "#2B6E00",
+      "#7CCF1A",
+      "#D0F97A"
+    ],
+    "menuText": "#0E2E00",
+    "buttons": [
+      "#5A1E80",
+      "#A858D4",
+      "#ECC2FF"
+    ],
+    "buttonText": "#1C0A26",
+    "scrollbar": [
+      "#2B6E00",
+      "#8BDB22",
+      "#E9FFB4"
+    ],
+    "caseText": "#0E2E00",
+    "equalizerText": "#0E2E00",
+    "shelfText": "#0E2E00",
+    "display": "#020502",
+    "displayText": "#A6F03C",
+    "ticker": "#0A1A02",
+    "tickerText": "#D4FF8A",
+    "windowshadeText": "#D4FF8A",
+    "progress": "#A44FD0",
+    "lamp": "#FFD640",
+    "activeIcon": "#FFF36B",
+    "logo": "#F0B52C",
+    "spectrum": [
+      "#6FF0C0",
+      "#5FE0A0",
+      "#E8E070",
+      "#F0B040",
+      "#F07028",
+      "#E03838",
+      "#A050E0",
+      "#5878F0"
+    ],
+    "list": "#1B4705",
+    "listText": "#E6FFC8",
+    "listPlayingText": "#FFE66B",
+    "selection": "#5BA312",
+    "selectionText": "#FFFFFF"
+  },
+  "layout": {
+    "size": [
+      495,
+      292
+    ],
+    "parts": {
+      "windowKey.minimize": [
+        234,
+        19,
+        10,
+        10
+      ],
+      "windowKey.close": [
+        250,
+        19,
+        10,
+        10
+      ],
+      "key.config": [
+        281.7,
+        36.2,
+        14.6,
+        14.6
+      ],
+      "key.back": [
+        202.4,
+        57.9,
+        11.2,
+        11.2
+      ],
+      "key.forward": [
+        280.4,
+        57.9,
+        11.2,
+        11.2
+      ],
+      "title": {
+        "frame": [
+          217,
+          58,
+          60,
+          11
+        ],
+        "color": "#123400"
+      },
+      "spectrum": {
+        "frame": [
+          186,
+          72,
+          122,
+          68
+        ],
+        "style": "fan"
+      },
+      "clock": {
+        "frame": [
+          229,
+          141,
+          36,
+          9
+        ],
+        "color": "#9BE83A"
+      },
+      "seek": {
+        "frame": [
+          194,
+          159.2,
+          106,
+          8
+        ],
+        "thumb": [
+          17,
+          8
+        ]
+      },
+      "panelKey.repeat": [
+        179,
+        157.8,
+        11,
+        10
+      ],
+      "panelKey.shuffle": [
+        304,
+        157.8,
+        11,
+        10
+      ],
+      "cap.playlist": [
+        221,
+        170.5,
+        12,
+        10
+      ],
+      "cap.open": [
+        241,
+        171.5,
+        12,
+        10
+      ],
+      "cap.library": [
+        261,
+        170.5,
+        12,
+        10
+      ],
+      "balance": {
+        "frame": [
+          62,
+          83.5,
+          42,
+          7
+        ],
+        "thumb": [
+          6.5,
+          6.5
+        ]
+      },
+      "volume": {
+        "frame": [
+          115,
+          83.5,
+          42,
+          7
+        ],
+        "thumb": [
+          6.5,
+          6.5
+        ]
+      },
+      "equalizer": {
+        "frame": [
+          59,
+          105,
+          102,
+          44
+        ],
+        "thumb": [
+          6,
+          6
+        ],
+        "labels": true,
+        "color": "#A5E24A"
+      },
+      "key.eq": [
+        60,
+        159,
+        16,
+        7.5
+      ],
+      "key.presets": [
+        130,
+        159,
+        30,
+        7.5
+      ],
+      "key.mute": [
+        105.5,
+        82,
+        8,
+        8
+      ],
+      "list": {
+        "frame": [
+          329,
+          79,
+          108,
+          88
+        ],
+        "row": 11
+      },
+      "transport.previous": [
+        200.7,
+        36.2,
+        14.6,
+        14.6
+      ],
+      "transport.play": [
+        216.7,
+        36.2,
+        14.6,
+        14.6
+      ],
+      "transport.pause": [
+        232.7,
+        36.2,
+        14.6,
+        14.6
+      ],
+      "transport.stop": [
+        248.7,
+        36.2,
+        14.6,
+        14.6
+      ],
+      "transport.next": [
+        264.7,
+        36.2,
+        14.6,
+        14.6
+      ]
+    }
+  },
+  "art": {
+    "player": "images/player.png",
+    "capSocket": "none",
+    "transport.previous": "images/previous.svg",
+    "transport.previous:pressed": "images/previous-down.svg",
+    "transport.play": "images/play.svg",
+    "transport.play:pressed": "images/play-down.svg",
+    "transport.play:on": "images/play-on.svg",
+    "transport.pause": "images/pause.svg",
+    "transport.pause:pressed": "images/pause-down.svg",
+    "transport.pause:on": "images/pause-on.svg",
+    "transport.stop": "images/stop.svg",
+    "transport.stop:pressed": "images/stop-down.svg",
+    "transport.next": "images/next.svg",
+    "transport.next:pressed": "images/next-down.svg",
+    "key.config": "images/config.svg",
+    "key.config:pressed": "images/config-down.svg",
+    "key.back": "images/back.svg",
+    "key.back:pressed": "images/back-down.svg",
+    "key.forward": "images/forward.svg",
+    "key.forward:pressed": "images/forward-down.svg",
+    "windowKey.minimize": "images/minimize.svg",
+    "windowKey.minimize:pressed": "images/minimize-down.svg",
+    "windowKey.menu": "images/menu.svg",
+    "windowKey.menu:pressed": "images/menu-down.svg",
+    "windowKey.shade": "images/shade.svg",
+    "windowKey.shade:pressed": "images/shade-down.svg",
+    "windowKey.close": "images/close.svg",
+    "windowKey.close:pressed": "images/close-down.svg",
+    "panelKey.repeat": "images/repeat.svg",
+    "panelKey.repeat:pressed": "images/repeat-down.svg",
+    "panelKey.repeat:on": "images/repeat-on.svg",
+    "panelKey.shuffle": "images/shuffle.svg",
+    "panelKey.shuffle:pressed": "images/shuffle-down.svg",
+    "panelKey.shuffle:on": "images/shuffle-on.svg",
+    "cap.open": "images/open.svg",
+    "cap.open:pressed": "images/open-down.svg",
+    "cap.playlist": "images/playlist.svg",
+    "cap.playlist:pressed": "images/playlist-down.svg",
+    "cap.playlist:on": "images/playlist-on.svg",
+    "cap.library": "images/library.svg",
+    "cap.library:pressed": "images/library-down.svg",
+    "cap.library:on": "images/library-on.svg",
+    "thumb.volume": "images/ball.svg",
+    "thumb.balance": "images/ball.svg",
+    "thumb.band": "images/ball.svg",
+    "groove.volume": "images/rail-h.svg",
+    "groove.balance": "images/rail-h.svg",
+    "groove.band": "images/rail-v.svg",
+    "groove.seek": "none",
+    "thumb.seek": "images/seek.svg",
+    "thumb.seek:pressed": "images/seek-down.svg",
+    "cap": {
+      "image": "images/cap.svg",
+      "slice": [
+        27,
+        30,
+        27,
+        30
+      ],
+      "scale": 4
+    },
+    "cap:pressed": {
+      "image": "images/cap-down.svg",
+      "slice": [
+        27,
+        30,
+        27,
+        30
+      ],
+      "scale": 4
+    },
+    "cap:hover": {
+      "image": "images/cap-hover.svg",
+      "slice": [
+        27,
+        30,
+        27,
+        30
+      ],
+      "scale": 4
+    }
+  }
+}

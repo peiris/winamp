@@ -1,0 +1,207 @@
+import AppKit
+import CoreServices
+
+final class SkinLibrary {
+    private var stream: FSEventStreamRef?
+    var folder: URL {
+        app.testing
+            ? URL(fileURLWithPath: ".build/skins", isDirectory: true)
+            : app.settingsURL.deletingLastPathComponent().appendingPathComponent("Skins", isDirectory: true)
+    }
+
+    static func load(_ folder: URL) throws -> (theme: SkinTheme, warnings: [String]) {
+        let file = folder.appendingPathComponent(SkinFile.fileName)
+        guard let data = try? Data(contentsOf: file) else {
+            throw SkinError("There is no skin.json in " + folder.lastPathComponent)
+        }
+        let skin = try SkinFile(data)
+        return (try skin.theme(in: folder), skin.warnings)
+    }
+
+    // Keep the last working version while someone is halfway through an edit.
+    @discardableResult
+    func reload() -> String? {
+        var problem: String?
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
+        SkinTheme.installed = folders.sorted { $0.path < $1.path }.compactMap { url in
+            guard FileManager.default.fileExists(atPath: url.appendingPathComponent(SkinFile.fileName).path)
+            else { return nil }
+            do {
+                let loaded = try Self.load(url)
+                if let warning = loaded.warnings.first, url.lastPathComponent == app.prefs.skin {
+                    problem = warning
+                }
+                return loaded.theme
+            } catch {
+                if url.lastPathComponent == app.prefs.skin || problem == nil {
+                    problem = error.localizedDescription
+                }
+                return SkinTheme.installed.first { $0.folder?.lastPathComponent == url.lastPathComponent }
+            }
+        }
+        if let name = app.prefs.skin {
+            app.prefs.theme = index(of: name) ?? 0
+        } else if app.prefs.theme >= SkinTheme.builtIn.count {
+            app.prefs.theme = 0
+        }
+        return problem
+    }
+    func index(of name: String) -> Int? {
+        SkinTheme.all.firstIndex { $0.folder?.lastPathComponent == name }
+    }
+
+    func watch() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let callback: FSEventStreamCallback = { _, _, _, _, _, _ in app.skinsChanged() }
+        guard
+            let stream = FSEventStreamCreate(
+                nil, callback, nil, [folder.path] as CFArray,
+                FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.25,
+                FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents))
+        else { return }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+        self.stream = stream
+    }
+
+    private func destination(for name: String) -> URL {
+        let safe = name.replacing(/[\/:]/, with: "-").trimmingCharacters(
+            in: CharacterSet(charactersIn: ". "))
+        return folder.appendingPathComponent(safe.isEmpty ? "Skin" : safe, isDirectory: true)
+    }
+
+    static let packageTypes = [SkinFile.packageType, "wsz", "wal"]
+
+    // An old skin becomes a normal skin folder. The note says what could not come along.
+    static func unpack(_ file: URL, to folder: URL) throws -> (skin: SkinFile, note: String?) {
+        let archive = try SkinArchive(file)
+        let name = file.deletingPathExtension().lastPathComponent
+        let type = file.pathExtension.lowercased()
+        if type == SkinFile.packageType { return (try archive.unpack(to: folder), nil) }
+        var note: String?
+        if type == "wsz" {
+            try ClassicSkin(archive, to: folder).convert(name)
+        } else {
+            let modern = try ModernSkin(archive, to: folder)
+            try modern.convert(name)
+            if modern.scripts > 0 {
+                note = """
+                    Its pictures, buttons, sliders and text are here. It also has \
+                    \(modern.scripts) compiled \(modern.scripts == 1 ? "script" : "scripts") that only run \
+                    in Winamp, so anything they moved or animated stays still.
+                    """
+            }
+        }
+        return (try SkinFile(Data(contentsOf: folder.appendingPathComponent(SkinFile.fileName))), note)
+    }
+
+    func install(_ file: URL) throws -> (folder: String, skin: SkinFile, note: String?) {
+        let files = FileManager.default
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        let temporary = try files.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true)
+        defer { try? files.removeItem(at: temporary) }
+        let unpacked = temporary.appendingPathComponent("skin", isDirectory: true)
+        try files.createDirectory(at: unpacked, withIntermediateDirectories: true)
+        let (skin, note) = try Self.unpack(file, to: unpacked)
+        _ = try skin.theme(in: unpacked)
+        let target = destination(for: skin.name)
+        if files.fileExists(atPath: target.path) { try files.trashItem(at: target, resultingItemURL: nil) }
+        try files.moveItem(at: unpacked, to: target)
+        return (target.lastPathComponent, skin, note)
+    }
+
+    func create(_ name: String) throws -> URL {
+        let target = destination(for: name)
+        guard !FileManager.default.fileExists(atPath: target.path) else {
+            throw SkinError("There is already a skin named “\(name)”.")
+        }
+        guard let guide = Bundle.main.url(forResource: "SKINS", withExtension: "md") else {
+            throw SkinError("The skin guide is missing from the app.")
+        }
+        let title = String(decoding: try JSONEncoder().encode(name), as: UTF8.self)
+        let starter = """
+            {
+              "format": 1,
+              "name": \(title),
+              "colors": {
+                "case": "#CBD2DF",
+                "display": "#294980",
+                "displayText": "#FFFFFF",
+                "lamp": "#409FFF"
+              },
+              "art": {}
+            }
+
+            """
+        _ = try SkinFile(Data(starter.utf8))
+        let text = try String(contentsOf: guide, encoding: .utf8).replacing(
+            "/Applications/winamp-mac.app", with: Bundle.main.bundlePath)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        try Data(starter.utf8).write(to: target.appendingPathComponent(SkinFile.fileName))
+        try Data(text.utf8).write(to: target.appendingPathComponent("AGENTS.md"))
+        return target
+    }
+}
+
+extension App {
+    func receive(_ urls: [URL], replace: Bool) {
+        let packages = urls.filter { SkinLibrary.packageTypes.contains($0.pathExtension.lowercased()) }
+        for package in packages {
+            do {
+                let (folder, skin, note) = try skins.install(package)
+                selectSkin(folder)
+                flash(
+                    "Installed " + skin.name + (skin.author.isEmpty ? "" : " by " + skin.author), seconds: 4)
+                if let note {
+                    PlayerDialog("Install Skin", text: skin.name + " is installed.\n\n" + note).run()
+                }
+            } catch {
+                PlayerDialog(
+                    "Install Skin", text: package.lastPathComponent + "\n" + error.localizedDescription
+                ).showError()
+            }
+        }
+        let media = urls.filter { !packages.contains($0) }
+        if !media.isEmpty { add(media.flatMap(Playlist.read), replace: replace) }
+    }
+    func selectSkin(_ folder: String?) {
+        prefs.skin = folder
+        if folder == nil { prefs.theme = 0 }
+        skins.reload()
+        configureWindows()
+        player.themes.select(prefs.theme)
+        playSound("start")
+        save()
+    }
+    func skinsChanged() {
+        let problem = skins.reload()
+        configureWindows()
+        player.themes.select(prefs.theme)
+        if let problem { flash("Skin: " + problem, seconds: 8) }
+    }
+    func newSkin() {
+        guard let name = prompt("New Skin", placeholder: "Skin name") else { return }
+        do {
+            let folder = try skins.create(name)
+            selectSkin(folder.lastPathComponent)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(
+                "Read AGENTS.md in \"\(folder.path)\", then edit that Winamp for Mac skin. Here is what I want: ",
+                forType: .string)
+            PlayerDialog(
+                "New Skin",
+                text: """
+                    \(name) is ready, and instructions for your AI agent are on the clipboard. \
+                    Paste them to your agent and describe the skin you want.
+
+                    The player updates each time your agent saves. To point at something, choose \
+                    Options, Skins, Pick a Part and click it, then paste what it copies.
+                    """,
+                links: [("Open Folder", folder)]
+            ).run()
+        } catch { PlayerDialog("New Skin", text: error.localizedDescription).showError() }
+    }
+}
