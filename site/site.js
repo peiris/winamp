@@ -32,6 +32,11 @@ async function changeTheme(input) {
 }
 themes.addEventListener('change', event => changeTheme(event.target))
 
+// Browsers fade the hidden views out on an uncached load if the transition is always on.
+document.querySelector('.views').addEventListener('change', event => {
+  event.currentTarget.closest('.stage').classList.add('fade')
+}, { once: true })
+
 const requestedTheme = new URLSearchParams(location.search).get('theme')
 const selectedTheme = Array.from(themes.elements).find(input => input.value === requestedTheme)
 if (selectedTheme) {

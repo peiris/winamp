@@ -106,7 +106,7 @@ h1 {
   background: url("assets/desktop.webp") left / cover;
   box-shadow: 0 24px 48px -20px #14203059;
 }
-.screens { display: grid; place-items: center; height: 100%; padding-bottom: 4.5cqi }
+.screens { display: grid; place-items: center; height: 100%; padding-bottom: 3cqi }
 .screens img {
   grid-area: 1 / 1;
   width: 54cqi;
@@ -114,9 +114,11 @@ h1 {
   visibility: hidden;
   opacity: 0;
   filter: drop-shadow(0 1.6cqi 2cqi #050b2480);
-  transition: opacity 240ms ease, visibility 240ms;
 }
+.fade .screens img { transition: opacity 240ms ease, visibility 240ms }
+.screens [data-view="app"] { width: 45.14cqi }
 .screens [data-view="library"] { width: 64cqi }
+.stage:has([value="app"]:checked) [data-view="app"],
 .stage:has([value="player"]:checked) [data-view="player"],
 .stage:has([value="list"]:checked) [data-view="list"],
 .stage:has([value="library"]:checked) [data-view="library"] { visibility: visible; opacity: 1 }
@@ -198,6 +200,8 @@ footer a { color: #424245 }
   .desktop { aspect-ratio: 1; margin-block: 20px; border-width: 6px; border-radius: 18px }
   .screens { padding-bottom: 8cqi }
   .screens img, .screens [data-view="library"] { width: 92cqi }
+  .screens [data-view="app"] { width: 78cqi }
+  .views label { padding-inline: 11px }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important }
