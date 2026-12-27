@@ -119,17 +119,19 @@ struct Settings: Codable {
     var showLibrary = true
     var showPlaylist = false
     var showEQ = false
-    // Keep saved window sizes in points. 100% now draws the original skin at 5:4.
-    static let defaultScale = 1.25
+    static let defaultScale = 1.0
     static let scalePercentages = [100, 125, 150, 200]
-    static let scales = scalePercentages.map { defaultScale * Double($0) / 100 }
+    static let scales = scalePercentages.map { Double($0) / 100 }
     var scale: Double = Self.defaultScale
-    private var scaleDefaultsVersion: Int? = 3
+    private var scaleDefaultsVersion: Int? = 4
 
     mutating func migratePlayerScale() {
-        guard (scaleDefaultsVersion ?? 0) < 3 else { return }
+        let version = scaleDefaultsVersion ?? 0
+        guard version < 4 else { return }
+        // Version 3 drew 100% at 1.25. Keep the percentage that was chosen.
+        if version == 3 { scale /= 1.25 }
         scale = Self.scales.min { abs($0 - scale) < abs($1 - scale) } ?? Self.defaultScale
-        scaleDefaultsVersion = 3
+        scaleDefaultsVersion = 4
     }
 
     mutating func migrateMainWindowTitle() {

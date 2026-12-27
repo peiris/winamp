@@ -59,12 +59,15 @@ import Foundation
         precondition(played.count == 10 && Set(played).count == 10)
         for index in played.dropLast().reversed() { precondition(q.advance(-1) && q.index == index) }
         var prefs = Settings()
-        precondition(prefs.scale == 1.25)
-        precondition(Settings.scales == [1.25, 1.5625, 1.875, 2.5])
-        for (oldScale, expected) in [(1.0, 1.25), (1.25, 1.25), (1.5, 1.5625), (2.0, 1.875)] {
+        precondition(prefs.scale == 1)
+        precondition(Settings.scales == [1, 1.25, 1.5, 2])
+        for (versions, oldScale, expected) in [
+            ([nil, 2], 1.0, 1.0), ([nil, 2], 1.25, 1.25), ([nil, 2], 1.5, 1.5), ([nil, 2], 2.0, 2.0),
+            ([3], 1.25, 1.0), ([3], 1.5625, 1.25), ([3], 1.875, 1.5), ([3], 2.5, 2.0),
+        ] as [([Int?], Double, Double)] {
             prefs.scale = oldScale
             var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(prefs)) as! [String: Any]
-            for version in [nil, 2] as [Int?] {
+            for version in versions {
                 legacy["scaleDefaultsVersion"] = version
                 var migrated = try JSONDecoder().decode(
                     Settings.self, from: JSONSerialization.data(withJSONObject: legacy))

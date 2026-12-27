@@ -94,8 +94,7 @@ final class SkinBuilder {
     private(set) var windows = [SkinWindow: Options]()
     private(set) var parts = [SkinWindow: Options]()
     private var written = [ObjectIdentifier: String]()
-    private var kept: [CGImage] = []
-    private var count = 0
+    private var images = [String: CGImage]()
 
     init(_ folder: URL, scale: Double) throws {
         self.folder = folder
@@ -147,19 +146,16 @@ final class SkinBuilder {
 
     func write(_ image: CGImage) throws -> String {
         if let name = written[ObjectIdentifier(image)] { return name }
-        guard
-            let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-        else { throw SkinError("Couldn’t convert an image in the skin") }
-        count += 1
-        let name = "images/\(count).png"
-        try data.write(to: folder.appendingPathComponent(name))
+        let name = "images/\(images.count + 1).png"
+        images[name] = image
         written[ObjectIdentifier(image)] = name
-        kept.append(image)
         return name
     }
     func add(_ name: String, _ image: CGImage?, _ options: Options = [:]) throws {
         guard let image, art[name] == nil else { return }
-        art[name] = ["image": try write(image), "scale": 1 / scale, "smooth": false].merging(options) { $1 }
+        art[name] = [
+            "image": try write(image), "scale": 1 / scale, "smooth": SkinEnhancer.isEnabled,
+        ].merging(options) { $1 }
     }
     func open(_ window: SkinWindow, _ size: NSSize, _ options: Options = [:]) {
         windows[window] = ["size": [size.width, size.height], "scale": scale].merging(options) { $1 }
@@ -218,8 +214,130 @@ final class SkinBuilder {
         }
     }
 
+    // Frames and letters are cut apart first, so none leaks into the one beside it.
+    private func enhance() throws {
+        var cells = [String: NSSize]()
+        var tiles = Set<String>()
+        var letters = Set<String>()
+        for case let options as Options in fonts.values {
+            guard let file = options["image"] as? String, let cell = options["cell"] as? [NSNumber] else {
+                continue
+            }
+            letters.insert(file)
+            if cell.allSatisfy({ $0.doubleValue == $0.doubleValue.rounded() }) {
+                cells[file] = NSSize(width: cell[0].intValue, height: cell[1].intValue)
+            }
+        }
+        for case let options as Options in art.values {
+            guard let file = options["image"] as? String else { continue }
+            if options["tile"] as? Bool == true { tiles.insert(file) }
+            guard let frames = options["frames"] as? Int, frames > 1, let image = images[file] else {
+                continue
+            }
+            let across = options["direction"] as? String == "across"
+            cells[file] = NSSize(
+                width: max(1, image.width / (across ? frames : 1)),
+                height: max(1, image.height / (across ? 1 : frames)))
+        }
+        var factors = [String: Double]()
+        var rest = images.sorted { $0.value.width * $0.value.height < $1.value.width * $1.value.height }[...]
+        while !rest.isEmpty {
+            var area = 0
+            let group = rest.prefix {
+                area += $0.value.width * $0.value.height
+                return area < 1 << 18
+            }
+            let batch = group.isEmpty ? rest.prefix(1) : group
+            rest = rest.dropFirst(batch.count)
+            let files = Array(batch.map(\.key))
+            var places = [(file: Int, x: Int, y: Int)]()
+            var pieces = [SkinEnhancer.Piece]()
+            for (i, (file, image)) in batch.enumerated() {
+                let pixels = SkinPixels(image)
+                let width = cells[file].map { Int($0.width) } ?? image.width
+                let height = cells[file].map { Int($0.height) } ?? image.height
+                for y in stride(from: 0, to: image.height, by: height) {
+                    for x in stride(from: 0, to: image.width, by: width) {
+                        places.append((i, x, y))
+                        pieces.append(
+                            SkinEnhancer.Piece(
+                                pixels: pixels.cropped(
+                                    x, y, min(width, image.width - x), min(height, image.height - y)),
+                                wraps: tiles.contains(file), letters: letters.contains(file)))
+                    }
+                }
+            }
+            var sheets = [SkinPixels?](repeating: nil, count: batch.count)
+            for (place, part) in zip(places, SkinEnhancer.enlarge(pieces)) {
+                let image = images[files[place.file]]!
+                let size = (image.width * SkinEnhancer.factor, image.height * SkinEnhancer.factor)
+                if (part.width, part.height) == size {
+                    sheets[place.file] = part
+                    continue
+                }
+                if sheets[place.file] == nil { sheets[place.file] = SkinPixels(size.0, size.1) }
+                sheets[place.file]!.paste(
+                    part, place.x * SkinEnhancer.factor, place.y * SkinEnhancer.factor)
+            }
+            var saved = [Result<Double, Error>?](repeating: nil, count: files.count)
+            let lock = NSLock()
+            DispatchQueue.concurrentPerform(iterations: files.count) { i in
+                let result = Result { try save(sheets[i]!, files[i]) }
+                lock.lock()
+                saved[i] = result
+                lock.unlock()
+            }
+            for (file, result) in zip(files, saved) { factors[file] = try result!.get() }
+        }
+        func enlarge(_ entries: inout Options, _ keys: [String]) {
+            for (name, value) in entries {
+                guard var options = value as? Options, let file = options["image"] as? String,
+                    let factor = factors[file]
+                else { continue }
+                for key in keys {
+                    if let number = options[key] as? NSNumber {
+                        options[key] = number.doubleValue * factor
+                    } else if let list = options[key] as? [NSNumber] {
+                        options[key] = list.map { $0.doubleValue * factor }
+                    } else if let list = options[key] as? [String: NSNumber] {
+                        options[key] = list.mapValues { $0.doubleValue * factor }
+                    }
+                }
+                entries[name] = options
+            }
+        }
+        enlarge(&art, ["scale", "slice"])
+        enlarge(&fonts, ["cell", "spacing", "widths"])
+    }
+    private func save(_ picture: SkinPixels, _ file: String) throws -> Double {
+        var picture = picture
+        var factor = SkinEnhancer.factor
+        while true {
+            if max(picture.width, picture.height) <= 8192, let image = picture.image,
+                let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+                data.count <= SkinFile.fileLimit
+            {
+                try data.write(to: folder.appendingPathComponent(file))
+                return Double(factor)
+            }
+            guard factor > 1 else { throw SkinError("Couldn’t convert an image in the skin") }
+            factor /= 2
+            picture = picture.halved(2)
+        }
+    }
+
     func finish(_ name: String, author: String) throws {
         fixColors()
+        if SkinEnhancer.isEnabled {
+            try enhance()
+        } else {
+            for (file, image) in images {
+                guard
+                    let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+                else { throw SkinError("Couldn’t convert an image in the skin") }
+                try data.write(to: folder.appendingPathComponent(file))
+            }
+        }
         var root: Options = [
             "format": 1, "name": String(name.prefix(60)), "author": author, "colors": colors, "art": art,
             "fonts": fonts,
@@ -253,8 +371,8 @@ struct ClassicSkin {
             files[file] = try archive.read(name, limit: SkinFile.fileLimit)
         }
         self.files = files
-        // One old pixel is two screen points at the normal 100% size.
-        out = try SkinBuilder(folder, scale: 1.6)
+        // One old pixel is three pixels of a Retina display at 100%.
+        out = try SkinBuilder(folder, scale: 1.5)
         for (file, data) in files where !file.hasSuffix(".txt") {
             sheets[(file as NSString).deletingPathExtension] = SkinBuilder.decode(data)
         }

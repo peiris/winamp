@@ -858,8 +858,8 @@ final class ModernSkin {
         let width = CGFloat(sheet.width)
         let height = CGFloat(sheet.height)
         let cell = NSSize(
-            width: node.number("framewidth") ?? node.number("w") ?? width,
-            height: node.number("frameheight") ?? node.number("h") ?? height)
+            width: node.number("framewidth") ?? (node.flag("relatw") ? nil : node.number("w")) ?? width,
+            height: node.number("frameheight") ?? (node.flag("relath") ? nil : node.number("h")) ?? height)
         let across = cell.width < width
         let length = across ? cell.width : cell.height
         let frames = Int((across ? width : height) / max(1, length))

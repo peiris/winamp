@@ -41,11 +41,11 @@ final class SkinGlyphs {
     private func advance(_ c: Character) -> CGFloat { (widths[c] ?? cell.width) + spacing }
     func width(_ text: String) -> CGFloat { max(0, text.reduce(0) { $0 + advance($1) } - spacing) }
 
-    private func glyph(_ c: Character, _ ink: NSColor) -> CGImage? {
+    private func glyph(_ c: Character, _ ink: NSColor, _ size: NSSize) -> CGImage? {
         guard let c = find(c), let rect = cells[c] else { return nil }
-        let key = String(c) + (tint ? "\(ink)" : "")
+        let key = String(c) + "\(size)" + (tint ? "\(ink)" : "")
         if let glyph = glyphs[key] { return glyph }
-        guard var glyph = sheet.cropping(to: rect) else { return nil }
+        guard var glyph = sheet.cropping(to: rect)?.shrunk(to: size) else { return nil }
         if tint,
             let context = CGContext(
                 data: nil, width: glyph.width, height: glyph.height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -66,12 +66,17 @@ final class SkinGlyphs {
     func draw(_ text: String, at p: P, scale: CGFloat, ink: NSColor) {
         guard let cg = NSGraphicsContext.current?.cgContext else { return }
         cg.saveGState()
+        let zoom = scale * hypot(cg.deviceMatrix.a, cg.deviceMatrix.b)
+        let size = NSSize(width: cell.width * zoom, height: cell.height * zoom)
         cg.interpolationQuality = .none
-        cg.translateBy(x: p.x, y: p.y)
+        let start = cg.snapped(R(p.x, p.y, cell.width * scale, cell.height * scale)).origin
+        cg.translateBy(x: start.x, y: start.y)
         cg.scaleBy(x: scale, y: -scale)
         var x: CGFloat = 0
         for c in text {
-            if let glyph = glyph(c, ink) { cg.draw(glyph, in: R(x, -cell.height, cell.width, cell.height)) }
+            if let glyph = glyph(c, ink, size) {
+                cg.draw(glyph, in: cg.snapped(R(x, -cell.height, cell.width, cell.height)))
+            }
             x += advance(c)
         }
         cg.restoreGState()

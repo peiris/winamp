@@ -163,9 +163,10 @@ final class SkinArt {
         guard image != nil, let cg = NSGraphicsContext.current?.cgContext else { return }
         let value = motion.follow.map { CGFloat(app.skinValue($0)) }
         if isAnimated { Surface.painting?.animate(rect, self) }
-        let matrix = cg.ctm
-        let width = Int((rect.width * hypot(matrix.a, matrix.b)).rounded(.up))
-        let height = Int((rect.height * hypot(matrix.c, matrix.d)).rounded(.up))
+        let rect = cg.snapped(rect)
+        let matrix = cg.deviceMatrix
+        let width = Int((rect.width * hypot(matrix.a, matrix.b)).rounded())
+        let height = Int((rect.height * hypot(matrix.c, matrix.d)).rounded())
         guard width > 0, height > 0, max(width, height) <= 16384 else { return }
         let index = change?.frame.map { min(count - 1, max(0, $0)) } ?? frame(value)
         let key = "\(UInt(bitPattern: ObjectIdentifier(self))) \(index) \(width) \(height)" as NSString
@@ -189,8 +190,12 @@ final class SkinArt {
         cg.draw(picture, in: R(-rect.width / 2, -rect.height / 2, rect.width, rect.height))
     }
 
-    private func picture(_ index: Int) -> NSImage? {
+    private func picture(_ index: Int, fitting target: NSSize) -> NSImage? {
         guard let source else { return image }
+        func fit(_ image: CGImage) -> NSImage {
+            let small = motion.sharp ? image : image.shrunk(to: target)
+            return NSImage(cgImage: small, size: pixels)
+        }
         if motion.frames > 1 {
             sheet = sheet ?? CGImageSourceCreateImageAtIndex(source, 0, nil)
             let offset = CGFloat(index)
@@ -198,13 +203,16 @@ final class SkinArt {
                 to: R(
                     motion.horizontal ? offset * pixels.width : 0,
                     motion.horizontal ? 0 : offset * pixels.height, pixels.width, pixels.height)
-            ).map { NSImage(cgImage: $0, size: pixels) }
+            ).map(fit)
         }
-        return CGImageSourceCreateImageAtIndex(source, index, nil).map { NSImage(cgImage: $0, size: pixels) }
+        return CGImageSourceCreateImageAtIndex(source, index, nil).map(fit)
     }
 
     private func compose(_ size: NSSize, _ width: Int, _ height: Int, _ index: Int) -> CGImage? {
-        guard let image = picture(index),
+        let isWhole = !tile && slice.isEmpty
+        let across = isWhole ? CGFloat(width) : units.width * CGFloat(width) / size.width
+        let down = isWhole ? CGFloat(height) : units.height * CGFloat(height) / size.height
+        guard let image = picture(index, fitting: NSSize(width: across, height: down)),
             let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -268,6 +276,65 @@ final class SkinArt {
             }
         }
         return context.makeImage()
+    }
+}
+
+extension CGContext {
+    // In a window the ctm leaves out the scale of a Retina display. This has it everywhere.
+    var deviceMatrix: CGAffineTransform { userSpaceToDeviceSpaceTransform }
+
+    // Moves the edges of a rectangle onto whole device pixels.
+    func snapped(_ rect: R) -> R {
+        let matrix = deviceMatrix
+        guard matrix.b == 0, matrix.c == 0, matrix.a != 0, matrix.d != 0 else { return rect }
+        let r = rect.applying(matrix)
+        let (x, y) = (r.minX.rounded(), r.minY.rounded())
+        return R(x, y, max(1, r.maxX.rounded() - x), max(1, r.maxY.rounded() - y)).applying(matrix.inverted())
+    }
+}
+
+extension CGImage {
+    // Core Graphics spreads each edge over several pixels when it shrinks an image. Averaging the
+    // area under each new pixel keeps an edge sharp wherever the two grids meet.
+    func shrunk(to size: NSSize) -> CGImage {
+        let toWidth = min(width, max(1, Int(size.width.rounded())))
+        let toHeight = min(height, max(1, Int(size.height.rounded())))
+        func context(_ width: Int, _ height: Int) -> CGContext? {
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        }
+        guard (toWidth, toHeight) != (width, height), let from = context(width, height),
+            let to = context(toWidth, toHeight)
+        else { return self }
+        from.draw(self, in: R(0, 0, CGFloat(width), CGFloat(height)))
+        func spans(_ from: Int, _ to: Int) -> [[(Int, Float)]] {
+            (0..<to).map { i in
+                let (start, end) = (i * from, (i + 1) * from)
+                return (start / to...(end - 1) / to).map { j in
+                    (j, Float(min(end, (j + 1) * to) - max(start, j * to)) / Float(from))
+                }
+            }
+        }
+        let columns = spans(width, toWidth)
+        let rows = spans(height, toHeight)
+        let input = from.data!.assumingMemoryBound(to: UInt8.self)
+        let output = to.data!.assumingMemoryBound(to: UInt8.self)
+        for (y, row) in rows.enumerated() {
+            for (x, column) in columns.enumerated() {
+                var sum = SIMD4<Float>(repeating: 0.5)
+                for (fromY, down) in row {
+                    for (fromX, across) in column {
+                        let p = input + (fromY * width + fromX) * 4
+                        sum += SIMD4(Float(p[0]), Float(p[1]), Float(p[2]), Float(p[3])) * (down * across)
+                    }
+                }
+                let p = output + (y * toWidth + x) * 4
+                for c in 0..<4 { p[c] = UInt8(min(255, sum[c])) }
+            }
+        }
+        return to.makeImage() ?? self
     }
 }
 

@@ -186,7 +186,7 @@
             zip.arguments = ["-c", "-k", "--keepParent", folder.path, package.path]
             try! zip.run()
             zip.waitUntilExit()
-            receive([package], replace: true)
+            install(package)
             let theme = SkinTheme.current
             precondition(theme.name == "Check" && prefs.skin == "Check")
             precondition(prefs.theme == SkinTheme.builtIn.count && SkinTheme.order[1] == prefs.theme)
@@ -278,9 +278,17 @@
                 samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB,
                 bytesPerRow: 0, bitsPerPixel: 0)!
             for y in 0..<height {
-                for x in 0..<width { image.setColor(x / 9 % 2 == y / 9 % 2 ? .red : .blue, atX: x, y: y) }
+                for x in 0..<width {
+                    image.bitmapData![y * image.bytesPerRow + x * 3 + (x / 9 % 2 == y / 9 % 2 ? 0 : 2)] = 255
+                }
             }
             return image.representation(using: .bmp, properties: [:])!
+        }
+        private func install(_ package: URL) {
+            receive([package], replace: true)
+            let end = Date() + 30
+            while skins.waiting > 0 && end > Date() { RunLoop.main.run(until: Date() + 0.01) }
+            precondition(skins.waiting == 0, "\(package.lastPathComponent) never finished installing")
         }
         private func zip(_ folder: URL, _ package: URL) {
             try? FileManager.default.removeItem(at: package)
@@ -336,7 +344,7 @@
                   "video": {"frame": [20, 10, 10, 10]}, "dialog": {"frame": [20, 10, 10, 10]}}}
                 """, "all/skin.json")
             zip(source.appendingPathComponent("all"), source.appendingPathComponent("Powers.wampskin"))
-            receive([source.appendingPathComponent("Powers.wampskin")], replace: true)
+            install(source.appendingPathComponent("Powers.wampskin"))
             precondition(SkinTheme.current.name == "Powers" && script != nil && script!.problem != nil)
             func expect(_ a: R, _ b: R) {
                 precondition(
@@ -393,7 +401,7 @@
             text("while (true) {}", "all/skin.js")
             zip(source.appendingPathComponent("all"), source.appendingPathComponent("Powers.wampskin"))
             let start = Date()
-            receive([source.appendingPathComponent("Powers.wampskin")], replace: true)
+            install(source.appendingPathComponent("Powers.wampskin"))
             precondition(-start.timeIntervalSinceNow < 3 && script!.problem!.contains("terminated"))
 
             for (name, width, height) in [
@@ -403,11 +411,11 @@
             ] { write(classicSheet(width, height), "old/\(name).BMP") }
             text("[Text]\nNormal=#00FF00\nNormalBG=#000000\n", "old/PLEDIT.TXT")
             zip(source.appendingPathComponent("old"), source.appendingPathComponent("Old Skin.wsz"))
-            receive([source.appendingPathComponent("Old Skin.wsz")], replace: true)
+            install(source.appendingPathComponent("Old Skin.wsz"))
             precondition(
-                SkinTheme.current.name == "Old Skin" && abs(main.logicalSize.height - 185.6) < 0.01)
+                SkinTheme.current.name == "Old Skin" && abs(main.logicalSize.height - 174) < 0.01)
             precondition(SkinTheme.current.rgb(0x1c3d7d, .list) == 0)
-            click(player, 172 * 1.6, 63 * 1.6, "volume")
+            click(player, 172 * 1.5, 63 * 1.5, "volume")
             precondition(prefs.volume == 100)
             for view in [player, playlist, library] as [Surface] { view.display() }
 
@@ -435,7 +443,7 @@
                 NSBitmapImageRep(data: classicSheet(18, 18))!.representation(using: .png, properties: [:])!,
                 "modern/art/A.PNG")
             zip(source.appendingPathComponent("modern"), source.appendingPathComponent("Modern.wal"))
-            receive([source.appendingPathComponent("Modern.wal")], replace: true)
+            install(source.appendingPathComponent("Modern.wal"))
             precondition(SkinTheme.current.name == "Modern Check" && main.logicalSize.width == 320)
             precondition(SkinTheme.current.rgb(0x1c3d7d, .list) == 0x808080)
             precondition(SkinTheme.current.rgb(0xffffff, .listInk) == 0)
@@ -446,7 +454,9 @@
             prefs.showEQ = saved.showEQ
             selectSkin(nil)
             precondition(windows.map(\.logicalSize) == sizes, "\(windows.map(\.logicalSize)) \(sizes)")
-            print("Skin windows, resizing, motion, sounds, scripts, time limit and old skin imports passed")
+            print(
+                "Skin windows, resizing, motion, sounds, scripts, time limit and old skin imports passed"
+            )
         }
 
         func checkSubwindows() {
@@ -472,7 +482,7 @@
             }
             for i in [0, 1, 3, 2] {
                 press(player, "scale\(i)")
-                precondition(prefs.scale == [1.25, 1.5625, 1.875, 2.5][i])
+                precondition(prefs.scale == [1, 1.25, 1.5, 2][i])
             }
             checkThemes()
             checkSkins()

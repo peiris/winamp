@@ -3,6 +3,8 @@ import CoreServices
 
 final class SkinLibrary {
     private var stream: FSEventStreamRef?
+    fileprivate let queue = DispatchQueue(label: "skins", qos: .userInitiated)
+    fileprivate(set) var waiting = 0
     var folder: URL {
         app.testing
             ? URL(fileURLWithPath: ".build/skins", isDirectory: true)
@@ -149,23 +151,36 @@ final class SkinLibrary {
 extension App {
     func receive(_ urls: [URL], replace: Bool) {
         let packages = urls.filter { SkinLibrary.packageTypes.contains($0.pathExtension.lowercased()) }
-        for package in packages {
-            do {
-                let (folder, skin, note) = try skins.install(package)
-                selectSkin(folder)
-                flash(
-                    "Installed " + skin.name + (skin.author.isEmpty ? "" : " by " + skin.author), seconds: 4)
-                if let note {
-                    PlayerDialog("Install Skin", text: skin.name + " is installed.\n\n" + note).run()
-                }
-            } catch {
-                PlayerDialog(
-                    "Install Skin", text: package.lastPathComponent + "\n" + error.localizedDescription
-                ).showError()
-            }
-        }
+        for package in packages { installSkin(package) }
         let media = urls.filter { !packages.contains($0) }
         if !media.isEmpty { add(media.flatMap(Playlist.read), replace: replace) }
+    }
+    // Redrawing the pictures of an old skin takes a few seconds, so the player keeps going meanwhile.
+    private func installSkin(_ package: URL) {
+        flash("Installing " + package.deletingPathExtension().lastPathComponent + "…", seconds: 60)
+        let skins = skins
+        skins.waiting += 1
+        skins.queue.async {
+            let result = Result { try skins.install(package) }
+            RunLoop.main.perform(inModes: [.common]) {
+                skins.waiting -= 1
+                self.messageUntil = .distantPast
+                do {
+                    let (folder, skin, note) = try result.get()
+                    self.selectSkin(folder)
+                    self.flash(
+                        "Installed " + skin.name + (skin.author.isEmpty ? "" : " by " + skin.author),
+                        seconds: 4)
+                    if let note {
+                        PlayerDialog("Install Skin", text: skin.name + " is installed.\n\n" + note).run()
+                    }
+                } catch {
+                    PlayerDialog(
+                        "Install Skin", text: package.lastPathComponent + "\n" + error.localizedDescription
+                    ).showError()
+                }
+            }
+        }
     }
     func selectSkin(_ folder: String?) {
         prefs.skin = folder

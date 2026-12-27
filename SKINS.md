@@ -328,6 +328,8 @@ Scripts have no access to files, the internet or other apps. A script that runs 
 
 Double-click a `.wsz` or `.wal` file or drop it on the player. It becomes a normal skin folder that you can edit.
 
+Its pictures are redrawn four times larger while it installs, so they stay sharp on Retina displays. Two small neural networks inside the app do this: one trained on player artwork for drawn parts and letters, and one for painted and photographic pictures. Nothing leaves your Mac. Very large pictures are enlarged less. To enhance an old skin you installed before, install it again.
+
 - **Classic skins (`.wsz`)** bring their main window, equalizer, playlist, windowshade, library and video frames, letters, digits, colors and window shape. Custom pointers are left out.
 - **Modern skins (`.wal`)** bring their pictures, buttons, sliders, text, fonts, menus and window shapes. Their compiled scripts only run in Winamp, so drawers and animations made by scripts stay still. The skin’s default color theme is applied and the others are left out. A separate equalizer window becomes the drawer under the player. When the equalizer was inside a scripted drawer, the player adds a plain one. A skin that builds its whole main window with scripts cannot be installed, and neither can ClassicPro (cPro) skins, which only hold artwork for that add-on.
 

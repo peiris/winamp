@@ -90,9 +90,13 @@ final class AmpWindow: NSWindow {
         preferredSize = size
         zoomFactor = app.prefs.scale
         let edges = margins
+        let isSkinned = surface?.skinPlan != nil
+        func whole(_ length: CGFloat) -> CGFloat {
+            isSkinned ? (length * zoomFactor - 0.01).rounded(.up) : (length * zoomFactor).rounded()
+        }
         let extent = NSSize(
-            width: ((size.width + edges.left + edges.right) * zoomFactor).rounded(),
-            height: ((size.height + edges.top + edges.bottom) * zoomFactor).rounded())
+            width: whole(size.width + edges.left + edges.right),
+            height: whole(size.height + edges.top + edges.bottom))
         setFrame(
             R(x: frame.minX, y: frame.maxY - extent.height, width: extent.width, height: extent.height),
             display: false)
@@ -128,8 +132,13 @@ final class AmpWindow: NSWindow {
     }
     func applyZoom() {
         guard let view = contentView as? Surface else { return }
-        view.margins = view.skinMargins
-        let edges = view.margins
+        var edges = view.skinMargins
+        // Windows are whole points. Stretching a skin to fill the last one would blur all of it.
+        if view.skinPlan != nil {
+            edges.right += max(0, frame.width / zoomFactor - logicalSize.width - edges.left - edges.right)
+            edges.bottom += max(0, frame.height / zoomFactor - logicalSize.height - edges.top - edges.bottom)
+        }
+        view.margins = edges
         view.bounds = R(
             -edges.left, -edges.top, logicalSize.width + edges.left + edges.right,
             logicalSize.height + edges.top + edges.bottom)
