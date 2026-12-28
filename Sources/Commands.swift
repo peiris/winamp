@@ -15,7 +15,7 @@ extension App: NSMenuDelegate {
             "open": "Open file(s) • Right-click for URL", "quit": "Close winamp-mac", "ml": "Media Library",
             "pl": "Playlist Editor", "video": "Video / Visualization", "config": "Configuration drawer",
             "time": "Elapsed / remaining time", "shade": "Windowshade mode", "mute": "Toggle mute",
-            "seek": "Seek", "info": "Double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
+            "seek": "Seek", "info": "Click for lyrics, double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
             "shuffle": "Shuffle playlist", "visual": visualizationNames[prefs.visual] + " • Click to change",
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",

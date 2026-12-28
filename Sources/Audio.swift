@@ -22,6 +22,12 @@ final class Deck {
         }
         return position
     }
+    // The moment now leaving the speakers, smooth between render cycles.
+    var heard: Double {
+        guard node.isPlaying, let stamp = node.lastRenderTime, stamp.isHostTimeValid else { return elapsed }
+        let ahead = AVAudioTime.seconds(forHostTime: stamp.hostTime) + latency - CACurrentMediaTime()
+        return elapsed - min(1, max(-0.1, ahead))
+    }
     var finished: (() -> Void)?
     var interrupted: (() -> Void)?
     static let frequencies: [Float] = [70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000, 16000]

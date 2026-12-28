@@ -35,6 +35,12 @@ actor YouTubeMusic {
         var runs: String { self["runs"].items.compactMap { $0["text"].string }.joined() }
     }
 
+    // YouTube refuses every audio link of some anonymous sessions, so a new session is needed.
+    func freshSource(_ video: String) async throws -> PlaybackSource {
+        refreshed = .distantPast
+        return try await source(video)
+    }
+
     private func configure() async throws {
         if -refreshed.timeIntervalSinceNow < 3600 { return }
         var request = URLRequest(url: URL(string: origin)!, timeoutInterval: 10)

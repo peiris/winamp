@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import Carbon
 
+LyricSheet.matchIfRequested()
 let application = NSApplication.shared
 let app = App()
 application.setActivationPolicy(SkinPreview.isRequested ? .prohibited : .regular)
@@ -28,6 +29,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let offline = OfflineLibrary()
     let catalog = Catalog()
     let notifier = Notifier()
+    let lyrics = Lyrics()
     var fullscreen: FullscreenWindow?
     var videoWanted = false
     var measuredAt = 0.0

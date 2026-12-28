@@ -197,14 +197,25 @@ extension Surface {
             if !title.hasSuffix(suffix) { title += suffix }
         }
         if app.status == .loading { title = "Connecting • " + title }
-        if app.messageUntil > Date() { title = app.message }
         let look = "\(SkinTheme.current.id) \(r.height) \(shaded)"
+        func line(_ text: String) -> TickerLine {
+            TickerLine(
+                text, shaded: shaded, role: .title,
+                font: part?.font.flatMap { SkinTheme.current.fonts[$0] }, size: part?.size, height: r.height)
+        }
+        if app.messageUntil > Date() {
+            title = app.message
+        } else if app.lyrics.showing {
+            let key = "\(look) \(r.width) \(app.lyrics.edition)"
+            if lyricParts.key != key {
+                lyricParts = LyricParts(key: key, lines: app.lyrics.lines, width: r.width, make: line)
+            }
+            title = lyricParts.text(at: app.deck?.heard ?? app.elapsed) ?? title
+        }
         if title != tickerLine.title || look != tickerLook {
             titleStart = Date()
             tickerLook = look
-            tickerLine = TickerLine(
-                title, shaded: shaded, role: .title,
-                font: part?.font.flatMap { SkinTheme.current.fonts[$0] }, size: part?.size, height: r.height)
+            tickerLine = line(title)
         }
         mark(nil, r, shaded ? [.shadeInk] : [.tickerInk, .ticker])
         tickerOverflows = tickerLine.width > r.width

@@ -223,6 +223,7 @@ class Surface: NSView {
     var titleStart = Date()
     var tickerLook = ""
     var tickerOverflows = false
+    var lyricParts = LyricParts()
     var bandValue = 0.5
     var knob: (P, CGFloat)?
     var lastPressed = ""
@@ -392,8 +393,9 @@ class Surface: NSView {
     func clicked(_ id: String, _ event: NSEvent) {
         if id == "system" || id == "presets" {
             app.popup.open(id == "system" ? "System" : "Presets", in: self, at: point(event))
-        } else if id == "info" && event.clickCount < 2 {
-            return
+        } else if id == "info" {
+            app.lyrics.toggle()
+            if event.clickCount == 2 { app.action(id) }
         } else {
             app.action(id)
         }

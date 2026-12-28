@@ -529,6 +529,7 @@ extension App {
             }
         }
         mediaKeys.update()
+        lyrics.update()
         let title = messageUntil > Date() ? message : current?.title ?? ""
         let scrolling = prefs.scrollTitle && player.tickerOverflows
         if status == .stopped && lastIdleTitle == title && !scrolling {
@@ -548,7 +549,7 @@ extension App {
                 redrawLayouts()
             }
         }
-        let interval = moving ? 0.0 : (scrolling ? 0.04 : 0.35)
+        let interval = moving ? 0.0 : (scrolling || lyrics.showing ? 0.04 : 0.35)
         guard -lastDisplayTime.timeIntervalSinceNow >= interval else { return }
         lastDisplayTime = Date()
         lastIdleTitle = status == .stopped ? title : nil

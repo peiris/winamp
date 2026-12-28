@@ -106,8 +106,6 @@ final class SkinControl: NSAccessibilityElement {
             } else {
                 table.perform("playSelection")
             }
-        } else if id == "info" {
-            app.action("info")
         } else if let event = NSEvent.mouseEvent(
             with: .leftMouseUp, location: surface.convert(P(x: bounds.midX, y: bounds.midY), to: nil),
             modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,

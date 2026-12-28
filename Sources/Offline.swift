@@ -2,6 +2,7 @@ import AVFoundation
 import CryptoKit
 
 final class OfflineLibrary {
+    private struct Refused: Error {}
     private var saving = Set<URL>()
     private let session = URLSession(configuration: .ephemeral)
     var folder: URL {
@@ -42,12 +43,28 @@ final class OfflineLibrary {
         guard saving.insert(file).inserted else { return }
         Task { @MainActor in
             defer { saving.remove(file) }
-            guard (try? await download(source, to: file)) != nil else { return }
+            guard await fetch(track, from: source, to: file) else { return }
             list(track)
             app.catalog.noteAdditions()
             app.catalog.scan()
             app.refresh()
         }
+    }
+
+    private func fetch(_ track: Track, from source: URL, to file: URL) async -> Bool {
+        var source = source
+        for attempt in 1...3 {
+            do {
+                try await download(source, to: file)
+                return true
+            } catch {
+                guard attempt < 3, error is Refused, let video = track.youtube?.video,
+                    let fresh = try? await app.music.freshSource(video).audio
+                else { return false }
+                source = fresh
+            }
+        }
+        return false
     }
 
     private func list(_ track: Track) {
@@ -114,12 +131,13 @@ final class OfflineLibrary {
         while true {
             do {
                 let (data, response) = try await session.data(for: request)
+                if (response as? HTTPURLResponse)?.statusCode == 403 { throw Refused() }
                 guard let http = response as? HTTPURLResponse,
                     http.statusCode == 206 || (http.statusCode == 200 && offset == 0)
                 else { throw URLError(.badServerResponse) }
                 return (data, http)
             } catch {
-                if attempt == 3 { throw error }
+                if attempt == 3 || error is Refused { throw error }
                 try await Task.sleep(for: .seconds(2 * attempt))
                 attempt += 1
             }

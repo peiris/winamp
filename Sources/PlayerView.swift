@@ -280,7 +280,10 @@ final class PlayerView: Surface {
     }
     override func clicked(_ id: String, _ event: NSEvent) {
         if showingThemes && themes.click(id) { return }
-        if id == "info" && event.clickCount < 2 { return }
+        if id == "info" {
+            super.clicked(id, event)
+            return
+        }
         if let bar = queueBar {
             if id == "up" || id == "down" {
                 scrollQueue(to: bar.position + (id == "down" ? 1 : -1))

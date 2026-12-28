@@ -151,6 +151,7 @@ struct Settings: Codable {
     var quietSongs: Bool?
     var milkdrop: Bool?
     var closedVideo: Bool?
+    var lyrics: Bool?
     var scene: Int?
     var skin: String?
     var eq = false
