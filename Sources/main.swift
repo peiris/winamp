@@ -30,6 +30,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let notifier = Notifier()
     var fullscreen: FullscreenWindow?
     var videoWanted = false
+    var measuredAt = 0.0
     var visualsBehindVideo = false
     var playingTrack: Track?
     var resolution: Task<Void, Never>?

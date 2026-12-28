@@ -1,34 +1,47 @@
 import AVFoundation
 import MediaToolbox
+import os
 
-// AVPlayer may decode ahead of the speakers. Retain a short stereo history so
-// the display can take the FFT window ending at the current playback position.
-// The audio thread never allocates a buffer or waits for the display.
+// Audio is rendered ahead of the speakers. Retain a short stereo history so the
+// display can take the FFT window around the sound that is being heard now.
+// The audio thread never allocates, and waits at most for one short copy.
 final class SampleWindow {
     static let length = 2048
     private static let capacity = 131072
     private var left = [Float](repeating: 0, count: capacity)
     private var right = [Float](repeating: 0, count: capacity)
-    private let lock = NSLock()
+    private let lock = OSAllocatedUnfairLock()
     private var cursor = 0
     private var count = 0
     private var rate = 0.0
     private var stereo = false
     private var endTime: Double?
     private var arrival: UInt64 = 0
+    private var heard: Double?
     private var tapRate = 0.0
+    private var restore: Float = 1
     let equalizer = StreamEqualizer()
 
+    // A tap on the whole mix hears the player's volume, so undo it to show the music itself.
+    // Muting keeps an inaudible trace, because silence could not be restored.
+    func setVolume(_ volume: Float, of player: AVPlayer) {
+        let mixed = player.currentItem?.audioMix?.inputParameters.first?.trackID == kCMPersistentTrackID_Invalid
+        player.volume = mixed ? max(volume, 0.0001) : volume
+        lock.lock()
+        defer { lock.unlock() }
+        restore = mixed ? 1 / player.volume : 1
+    }
+
     func clear() {
-        lock.withLock {
-            count = 0
-            endTime = nil
-        }
+        lock.lock()
+        defer { lock.unlock() }
+        count = 0
+        endTime = nil
     }
 
     func push(
         _ buffers: UnsafeMutablePointer<AudioBufferList>, frames: Int, rate: Double,
-        start: Double? = nil, discontinuity: Bool = false
+        start: Double? = nil, heard: Double? = nil, discontinuity: Bool = false
     ) {
         let list = UnsafeMutableAudioBufferListPointer(buffers)
         guard rate.isFinite, rate > 0, frames > 0, let first = list.first,
@@ -39,8 +52,9 @@ final class SampleWindow {
         guard stride > 0, first.mDataByteSize >= frames * stride * MemoryLayout<Float>.stride,
             second.mNumberChannels == first.mNumberChannels,
             second.mDataByteSize >= frames * stride * MemoryLayout<Float>.stride,
-            let base = second.mData?.assumingMemoryBound(to: Float.self), lock.try()
+            let base = second.mData?.assumingMemoryBound(to: Float.self)
         else { return }
+        lock.lock()
         defer { lock.unlock() }
         let r = stride > 1 ? l + 1 : base
         if discontinuity || self.rate != rate || stereo != (l != r) {
@@ -51,33 +65,40 @@ final class SampleWindow {
         self.rate = rate
         stereo = l != r
         for i in max(0, frames - Self.capacity)..<frames {
-            left[cursor] = l[i * stride]
-            if stereo { right[cursor] = r[i * stride] }
+            left[cursor] = l[i * stride] * restore
+            if stereo { right[cursor] = r[i * stride] * restore }
             cursor = (cursor + 1) & (Self.capacity - 1)
         }
         count = min(Self.capacity, count + frames)
         endTime = start.map { $0 + Double(frames) / rate }
+        self.heard = heard.map { $0 + Double(frames) / rate }
         arrival = DispatchTime.now().uptimeNanoseconds
     }
 
-    func read(at position: Double?, left l: inout [Float], right r: inout [Float])
+    // Higher sample rates get longer windows, so every rate has the same resolution.
+    func read(at position: Double?, windows: Int = 1, left l: inout [Float], right r: inout [Float])
         -> (rate: Double, stereo: Bool)?
     {
         lock.lock()
         defer { lock.unlock() }
         guard count > 0 else { return nil }
-        var behind = 0
+        let length = Self.length * windows * (rate > 128000 ? 4 : rate > 64000 ? 2 : 1)
+        var ahead = 0
         if let position, let endTime {
             let delta = endTime - position
             guard delta >= -0.15, delta * rate < Double(count) else { return nil }
-            behind = max(0, Int((delta * rate).rounded()))
+            ahead = Int((delta * rate).rounded())
         } else if DispatchTime.now().uptimeNanoseconds - arrival > 180_000_000 {
             return nil
+        } else if let heard {
+            ahead = Int((heard - CACurrentMediaTime()) * rate)
         }
-        let available = min(Self.length, count - behind)
+        let behind = min(count - 1, max(0, ahead - length / 2))
+        let available = min(length, count - behind)
         let start = (cursor - behind - available) & (Self.capacity - 1)
         func copy(_ samples: [Float], _ dest: inout [Float]) {
-            let padding = Self.length - available
+            if dest.count != length { dest = [Float](repeating: 0, count: length) }
+            let padding = length - available
             for i in 0..<padding { dest[i] = 0 }
             for i in 0..<available { dest[padding + i] = samples[(start + i) & (Self.capacity - 1)] }
         }

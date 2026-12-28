@@ -12,6 +12,7 @@ final class Deck {
     private var observer: NSObjectProtocol?
     var serial = 0
     let samples = SampleWindow()
+    private var latency = 0.0
     lazy var kbps = Int(
         Double((try? file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) * 0.008 / duration)
     var duration: Double { Double(file.length) / rate }
@@ -24,6 +25,15 @@ final class Deck {
     var finished: (() -> Void)?
     var interrupted: (() -> Void)?
     static let frequencies: [Float] = [70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000, 16000]
+
+    private static let observe: AURenderCallback = { info, flags, time, _, frames, buffers in
+        guard flags.pointee.contains(.unitRenderAction_PostRender), let buffers else { return noErr }
+        let deck = Unmanaged<Deck>.fromOpaque(info).takeUnretainedValue()
+        deck.samples.push(
+            buffers, frames: Int(frames), rate: deck.rate, start: time.pointee.mSampleTime / deck.rate,
+            heard: AVAudioTime.seconds(forHostTime: time.pointee.mHostTime) + deck.latency)
+        return noErr
+    }
 
     init(_ url: URL) throws {
         file = try AVAudioFile(forReading: url)
@@ -39,12 +49,8 @@ final class Deck {
             band.bandwidth = 1
             band.bypass = false
         }
-        equalizer.installTap(onBus: 0, bufferSize: 2048, format: nil) { [samples] buffer, _ in
-            guard buffer.format.commonFormat == .pcmFormatFloat32 else { return }
-            samples.push(
-                buffer.mutableAudioBufferList, frames: Int(buffer.frameLength), rate: buffer.format.sampleRate
-            )
-        }
+        // installTap delivers 100 ms blocks after they are heard, too late for a display.
+        AudioUnitAddRenderNotify(equalizer.audioUnit, Self.observe, Unmanaged.passUnretained(self).toOpaque())
         // AVAudioEngine stops itself when the output device or its format changes.
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
@@ -52,10 +58,12 @@ final class Deck {
             DispatchQueue.main.async { self?.interrupted?() }
         }
         try engine.start()
+        latency = engine.outputNode.presentationLatency
     }
     func restart() throws {
         engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
         try engine.start()
+        latency = engine.outputNode.presentationLatency
     }
     func configure(_ prefs: Settings, level: Double = 0) {
         equalizer.globalGain = Float((prefs.eq ? prefs.gains[0] : 0) + level)
@@ -89,5 +97,6 @@ final class Deck {
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         stop()
+        AudioUnitRemoveRenderNotify(equalizer.audioUnit, Self.observe, Unmanaged.passUnretained(self).toOpaque())
     }
 }

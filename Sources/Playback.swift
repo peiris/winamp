@@ -10,6 +10,9 @@ extension App {
         guard prefs.evenVolume == true, let loudness = source?.loudness, loudness > 0 else { return gain }
         return gain * pow(10, Float(-loudness) / 20)
     }
+    private func setStreamVolume(_ volume: Float) {
+        if let stream { streamSamples?.setVolume(volume, of: stream) }
+    }
     var visualsRunning: Bool { fullscreen != nil || (scope.milkdrop.map { !$0.isHidden } ?? false && video.isVisible) }
     func changeVolume(_ value: Int) {
         prefs.volume = min(100, max(0, value))
@@ -20,7 +23,7 @@ extension App {
     func applyVolume() {
         let progress = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
         deck?.node.volume = gain * progress
-        stream?.volume = streamGain
+        setStreamVolume(streamGain)
         outgoing?.node.volume = gain * (1 - progress)
     }
     func flash(_ text: String, seconds: Double = 1.4) {
@@ -315,7 +318,7 @@ extension App {
         streamSamples = samples
         let p = AVPlayer(playerItem: item)
         stream = p
-        p.volume = streamGain
+        setStreamVolume(streamGain)
         if usingHLS, let container = video.contentView as? VideoView {
             container.detach()
             container.movie.player = p
@@ -398,7 +401,7 @@ extension App {
             step -= 1
             let level = initial * Float(step) / 20
             self.deck?.node.volume = level
-            self.stream?.volume = level
+            self.setStreamVolume(level)
             if step <= 0 {
                 timer.invalidate()
                 self.stop()
@@ -538,7 +541,8 @@ extension App {
                 let mix = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
                 spectrum.update(
                     input: deck?.samples ?? streamSamples, at: stream == nil ? nil : elapsed,
-                    outgoing: outgoing?.samples, mix: mix)
+                    outgoing: outgoing?.samples, mix: mix, step: min(0.1, CACurrentMediaTime() - measuredAt))
+                measuredAt = CACurrentMediaTime()
             } else if spectrum.measured {
                 spectrum.reset()
                 redrawLayouts()
@@ -579,7 +583,7 @@ extension App {
         streamSamples?.equalizer.configure(prefs)
         deck?.configure(prefs, level: current.map(catalog.levelling) ?? 0)
         outgoing?.configure(prefs)
-        stream?.volume = streamGain
+        setStreamVolume(streamGain)
         player.needsDisplay = true
     }
     func reportEQ(_ message: String) {

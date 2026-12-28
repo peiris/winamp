@@ -520,11 +520,11 @@ func drawScope(_ r: R, style: Int? = nil) {
     let meter = app.spectrum
     if (style ?? app.prefs.visual) == 1 {
         let path = NSBezierPath()
-        for i in 0..<80 {
-            let sample = meter.wave[i]
+        path.lineJoinStyle = .round
+        for (i, sample) in meter.wave.enumerated() {
             let p = P(
-                x: r.minX + CGFloat(i) * r.width / 80,
-                y: r.midY + CGFloat(min(1, max(-1, sample))) * r.height / 2)
+                x: r.minX + CGFloat(i) * r.width / CGFloat(meter.wave.count - 1),
+                y: r.midY - CGFloat(sample) * r.height / 2)
             if i == 0 { path.move(to: p) } else { path.line(to: p) }
         }
         NSColor(0xffffff, .spectrum).setStroke()
