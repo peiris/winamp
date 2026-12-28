@@ -43,21 +43,21 @@
             let audio = FileDialog(.audio, directory: root)
             precondition(audio.items.count == 32)
             inModal {
-                self.click(audio, 50, 77, "entry:0", count: 2)
+                self.click(audio, 60, 92.5, "entry:0", count: 2)
                 precondition(audio.directory.lastPathComponent == "Album" && audio.items.isEmpty)
                 self.press(audio, "parent")
                 self.press(audio, "down")
                 precondition(audio.scrollBar?.position == 1)
                 self.press(audio, "up")
                 let bar = audio.scrollBar!
-                self.click(audio, bar.thumb.midX, bar.viewport.maxY - 16, "scroll")
+                self.click(audio, bar.thumb.midX, bar.viewport.maxY - 19, "scroll")
                 precondition(audio.scrollBar?.position == bar.page)
                 self.dragThumb(audio, endY: audio.h)
                 precondition(audio.scrollBar?.position == bar.maximum)
                 self.dragThumb(audio, endY: 0)
-                self.click(audio, 40, 109, "entry:2")
-                self.click(audio, 40, 141, "entry:4", flags: .shift)
-                self.click(audio, 40, 125, "entry:3", flags: .command)
+                self.click(audio, 48, 131, "entry:2")
+                self.click(audio, 48, 169, "entry:4", flags: .shift)
+                self.click(audio, 48, 150, "entry:3", flags: .command)
                 self.capture(audio, "open-files")
                 self.press(audio, "accept")
             }
@@ -73,7 +73,7 @@
             let playlist = FileDialog(.playlists, directory: root)
             precondition(playlist.items.count == 2)
             inModal {
-                self.click(playlist, 40, 93, "entry:1", count: 2)
+                self.click(playlist, 48, 111.5, "entry:1", count: 2)
             }
             precondition(playlist.run() && playlist.urls.first?.lastPathComponent == "List.m3u8")
 

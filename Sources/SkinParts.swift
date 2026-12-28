@@ -240,16 +240,16 @@ extension Surface {
         switch id {
         case _ where part.label != nil: paintLabel(part, .keyInk, in: r.offsetBy(dx: -r.midX, dy: -r.midY))
         case "previous", "play", "pause", "stop", "next":
-            scale(29)
+            scale(35)
             transportGlyph(id, center: .zero, active: on)
         case "mute":
-            scale(18)
+            scale(21.5)
             speaker(.zero, muted: app.prefs.muted)
         case "repeat":
-            scale(17)
+            scale(20.5)
             repeatGlyph(.zero, on ? NSColor(0x4488e0, .active) : .keyInk, single: app.prefs.queue.loop == 2)
         case "shuffle":
-            scale(17)
+            scale(20.5)
             shuffleGlyph(.zero, on ? NSColor(0x4488e0, .active) : .keyInk)
         case "back", "forward":
             scale(12)

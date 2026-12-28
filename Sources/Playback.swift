@@ -427,8 +427,8 @@ extension App {
                 player.setNeedsDisplay(player.shadeDisplay.insetBy(dx: -2, dy: -1))
             }
         } else if player.skinPlan == nil {
-            player.setNeedsDisplay(R(12, 48, player.w - 60, 51))
-            player.setNeedsDisplay(R(7, 110, player.w - 101, 14))
+            player.setNeedsDisplay(R(14, 57, player.w - 71, 62))
+            player.setNeedsDisplay(R(8, 130, player.w - 120, 18))
         }
         if video.isVisible && video.contentView === scope { scope.needsDisplay = true }
         if video.isVisible, let view = video.contentView as? VideoView {

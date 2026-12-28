@@ -3,7 +3,7 @@ import AppKit
 final class PlayerField: NSTextField {
     override init(frame: R) {
         super.init(frame: frame)
-        font = skinFont(.text, "ArialMT", 11)
+        font = skinFont(.text, "ArialMT", 13)
         isBezeled = false
         isBordered = false
         focusRingType = .none
@@ -47,25 +47,25 @@ final class PlayerDialog: DialogSurface {
     ) {
         self.links = links
         message = NSTextField(wrappingLabelWithString: text)
-        message.font = skinFont(.text, "ArialMT", 12)
+        message.font = skinFont(.text, "ArialMT", 14.5)
         message.textColor = .rowInk(selected: false)
         message.isSelectable = true
         message.lineBreakMode = .byCharWrapping
         message.maximumNumberOfLines = 0
-        let fieldHeight = CGFloat(inputs.count * 26)
+        let fieldHeight = CGFloat(inputs.count * 31)
         let available = (app.main.screen ?? NSScreen.main)?.visibleFrame.height ?? 740
-        let limit = floor(min(300, max(70, floor(available / app.prefs.scale) - fieldHeight - 86)) / 14) * 14
-        message.preferredMaxLayoutWidth = 390
+        let limit = floor(min(360, max(84, floor(available / app.prefs.scale) - fieldHeight - 103)) / 17) * 17
+        message.preferredMaxLayoutWidth = 468
         hasScroll = ceil(message.fittingSize.height) > limit
         if hasScroll { message.preferredMaxLayoutWidth -= LibraryScrollBar.width }
         let full = ceil(message.fittingSize.height)
-        let height = text.isEmpty ? 0 : min(limit, full) + 12
-        panel = R(8, 24, 404 - (hasScroll ? LibraryScrollBar.width : 0), height)
-        message.frame = R(0, 0, panel.width - 14, full)
+        let height = text.isEmpty ? 0 : min(limit, full) + 14.5
+        panel = R(9.5, 29, 485 - (hasScroll ? LibraryScrollBar.width : 0), height)
+        message.frame = R(0, 0, panel.width - 17, full)
         labels = inputs.map { $0.0 }
         fields = inputs.enumerated().map { i, pair in
-            let x: CGFloat = inputs.count > 1 ? 60 : 14
-            let field = PlayerField(frame: R(x, 29 + height + CGFloat(i * 26), 406 - x, 13))
+            let x: CGFloat = inputs.count > 1 ? 72 : 17
+            let field = PlayerField(frame: R(x, 35 + height + CGFloat(i * 31), 487 - x, 15.5))
             field.placeholderAttributedString = NSAttributedString(
                 string: pair.0, attributes: [.foregroundColor: NSColor.lcdInk.withAlphaComponent(0.8)])
             field.setAccessibilityLabel(pair.0)
@@ -73,10 +73,10 @@ final class PlayerDialog: DialogSurface {
             return field
         }
         super.init(
-            caption, size: NSSize(width: 420, height: 60 + height + fieldHeight), primary: primary,
+            caption, size: NSSize(width: 504, height: 72 + height + fieldHeight), primary: primary,
             secondary: secondary)
         if !text.isEmpty {
-            body.frame = panel.insetBy(dx: 7, dy: 6)
+            body.frame = panel.insetBy(dx: 8.5, dy: 7)
             body.drawsBackground = false
             body.automaticallyAdjustsContentInsets = false
             body.documentView = message
@@ -95,7 +95,7 @@ final class PlayerDialog: DialogSurface {
     required init?(coder: NSCoder) { fatalError() }
 
     @objc private func scrolled() { needsDisplay = true }
-    override var lineHeight: CGFloat { 14 }
+    override var lineHeight: CGFloat { 17 }
     override var scrollBar: LibraryScrollBar? {
         guard hasScroll else { return nil }
         let page = body.contentView.bounds.height
@@ -116,7 +116,7 @@ final class PlayerDialog: DialogSurface {
     override func paintFooterSpace(_ space: R) {
         var x = space.minX
         for link in links {
-            footerSocket("link:" + link.title, link.title, in: R(x, space.minY, 88, space.height))
+            footerSocket("link:" + link.title, link.title, in: R(x, space.minY, 105.5, space.height))
             x += 92
         }
         footerTrim(from: x, to: space.maxX, midY: space.midY)
@@ -135,9 +135,9 @@ final class PlayerDialog: DialogSurface {
         }
         for (i, field) in fields.enumerated() {
             if fields.count > 1 {
-                label(labels[i], R(12, field.frame.midY - 7, 42, 14), 10.5, .caseInk, bold: true)
+                label(labels[i], R(14.5, field.frame.midY - 8.5, 50.5, 17), 12.5, .caseInk, bold: true)
             }
-            LibrarySearch.drawGlass(field.frame.insetBy(dx: -6, dy: -4.5))
+            LibrarySearch.drawGlass(field.frame.insetBy(dx: -7, dy: -5.5))
         }
     }
 }

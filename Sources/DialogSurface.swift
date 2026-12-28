@@ -80,21 +80,21 @@ class DialogSurface: Surface {
     }
     func paintContent() {}
     override func paint() {
-        paintCase("dialog", below: 17, controls: 48)
+        paintCase("dialog", below: 20.5, controls: 57.5)
         titlebar(caption.uppercased(), "cancel")
         paintContent()
         scrollBar?.draw(in: self)
-        let tray = R(4, h - Footer.height + 4, w - 8, 25)
-        Hardware.linkTray.draw(tray, radius: 9)
-        let key = R(tray.maxX - 81, tray.minY + 4, 76, 17)
+        let tray = R(5, h - Footer.height + 5, w - 9.5, 30)
+        Hardware.linkTray.draw(tray, radius: 11)
+        let key = R(tray.maxX - 97, tray.minY + 5, 91, 20.5)
         footerSocket("accept", primary, in: key)
         var lead = key.minX
         if let secondary {
-            let cancel = key.offsetBy(dx: -80, dy: 0)
+            let cancel = key.offsetBy(dx: -96, dy: 0)
             footerSocket("secondary", secondary, in: cancel)
             lead = cancel.minX
         }
-        paintFooterSpace(R(tray.minX + 5, key.minY, lead - tray.minX - 9, key.height))
+        paintFooterSpace(R(tray.minX + 6, key.minY, lead - tray.minX - 11, key.height))
     }
     func paintFooterSpace(_ space: R) {
         footerTrim(from: space.minX, to: space.maxX, midY: space.midY)

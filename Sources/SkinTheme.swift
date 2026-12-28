@@ -102,6 +102,7 @@ struct SkinContent {
 // Resolve each material before drawing. The glass has stronger color than
 // the brushed case, and the mesh renderer still computes its own reflections.
 final class SkinTheme {
+    let id = UUID()
     static let builtIn =
         [
             SkinTheme("Winamp Modern"),

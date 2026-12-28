@@ -129,7 +129,7 @@ extension App {
             precondition(library.suggestions.items.indices.contains(index))
             precondition(library.search.stringValue == original)
             if cancel {
-                let outside = P(x: row.minX - 10, y: point.y)
+                let outside = P(x: row.minX - 12, y: point.y)
                 mouse(library, outside, .leftMouseDragged)
                 mouse(library, outside, .leftMouseUp)
                 precondition(library.search.stringValue == original && !library.showingResults)
@@ -149,12 +149,12 @@ extension App {
                     keyCode: code)!
                 NSApp.sendEvent(event)
             }
-            mouse(player, P(x: 15, y: 25), .leftMouseDown)
-            mouse(player, P(x: 15, y: 25), .leftMouseUp)
+            mouse(player, P(x: 18, y: 30), .leftMouseDown)
+            mouse(player, P(x: 18, y: 30), .leftMouseUp)
             precondition(popup.lists.count == 1 && player.openHeading == "menu:File")
             let file = popup.lists[0]
             let bookmark = file.items.firstIndex(where: { $0.title == "Play Bookmark" })!
-            mouse(file, P(x: 30, y: file.rows[bookmark].midY), .mouseMoved)
+            mouse(file, P(x: 36, y: file.rows[bookmark].midY), .mouseMoved)
             precondition(file.selected == bookmark)
             key(124)
             precondition(popup.lists.count == 2)
@@ -166,11 +166,11 @@ extension App {
             }
             key(53)
             precondition(popup.lists.count == 1)
-            mouse(player, P(x: 45, y: 25), .mouseMoved)
+            mouse(player, P(x: 54, y: 30), .mouseMoved)
             precondition(player.openHeading == "menu:Play")
             let playMenu = popup.lists[0]
             let shuffle = playMenu.items.firstIndex(where: { $0.title == "Shuffle" })!
-            let p = P(x: 28, y: playMenu.rows[shuffle].midY)
+            let p = P(x: 33.5, y: playMenu.rows[shuffle].midY)
             let old = prefs.queue.shuffle
             mouse(playMenu, p, .leftMouseDown)
             mouse(playMenu, p, .leftMouseUp)
@@ -190,7 +190,7 @@ extension App {
                 elapsed = 0
                 status = .stopped
                 spectrum = Spectrum()
-                resizeMain(width: 354 * prefs.scale)
+                resizeMain(width: 425 * prefs.scale)
             }
             elapsed = 46
             duration = 169
@@ -200,11 +200,11 @@ extension App {
             previewSpectrum()
             for (index, scale) in Settings.scales.enumerated() {
                 prefs.scale = scale
-                resizeMain(width: 354 * scale)
+                resizeMain(width: 425 * scale)
                 capture(player, "icons-\(Settings.scalePercentages[index])")
                 for (id, left, right) in [("open", 268.0, 287.0), ("pl", 294, 316), ("ml", 320, 342)] {
                     for x in [left, right - 0.5] {
-                        precondition(player.target(P(x: x, y: 115.5)) == id)
+                        precondition(player.target(P(x: x, y: 138.5)) == id)
                     }
                 }
                 for (x, y, id) in [
@@ -228,42 +228,42 @@ extension App {
             messageUntil = .distantPast
             status = .playing
             prefs.scale = Settings.scales[2]
-            resizeMain(width: 512 * prefs.scale)
+            resizeMain(width: 614 * prefs.scale)
             capture(player, "ticker")
-            precondition(player.tickerLine.width == CGFloat(sample.count * 9) && !player.tickerOverflows)
-            resizeMain(width: 354 * prefs.scale)
+            precondition(player.tickerLine.width == CGFloat(sample.count) * 11.5 && !player.tickerOverflows)
+            resizeMain(width: 425 * prefs.scale)
             capture(player, "ticker-start")
             precondition(player.tickerOverflows)
             player.titleStart = Date(timeIntervalSinceNow: -4)
             capture(player, "ticker-scroll")
-            precondition(TickerLine("WINAMP", shaded: true).width == 36)
-            precondition(TickerLine("歌 WINAMP", shaded: false).width > 63)
+            precondition(TickerLine("WINAMP", shaded: true).width == 42)
+            precondition(TickerLine("歌 WINAMP", shaded: false).width > 80)
             print("Song ticker checks passed")
         }
         private func checkShadeLayout(_ scale: CGFloat) {
             player.shaded = true
             defer {
                 player.shaded = false
-                resizeMain(width: 354 * scale)
+                resizeMain(width: 425 * scale)
             }
-            for width in [354.0, 413, 414, 433, 434, 511, 573, 574, 720] {
+            for width in [425.0, 495, 496, 519, 520, 613, 687, 688, 864] {
                 resizeMain(width: width * scale)
                 player.display()
                 precondition(
-                    abs(player.h - 25) < 0.01 && abs(player.w - width) < 0.01,
+                    abs(player.h - 30) < 0.01 && abs(player.w - width) < 0.01,
                     "Shade at \(scale), \(width) got \(player.size)")
                 for (x, y, key) in [
                     (36.0, 12.5, "previous"), (57, 12, "play"), (79, 12, "pause"), (101, 12, "stop"),
                     (123, 12, "next"), (154, 14, "mute"), (192, 17, "volume"),
                     (236, 14, "open"), (255, 14, "pl"), (274, 14, "ml"),
-                    (width - 50, 13, "resize"), (width - 24, 9, "shade"), (width - 12, 9, "quit"),
+                    (width - 60, 15.5, "resize"), (width - 29, 11, "shade"), (width - 14.5, 11, "quit"),
                 ] {
                     precondition(player.target(P(x: x, y: y)) == key, "Windowshade " + key)
                 }
-                for (id, threshold) in [("time", 413.0), ("seek", 413), ("info", 433), ("visual", 573)] {
+                for (id, threshold) in [("time", 495.0), ("seek", 495), ("info", 519), ("visual", 687)] {
                     precondition(player.hits.contains { $0.0 == id } == (width > threshold), id)
                 }
-                if width == 511 && scale == Settings.scales[2] { capture(player, "shade-wide") }
+                if width == 613 && scale == Settings.scales[2] { capture(player, "shade-wide") }
             }
         }
         func checkReference() {
@@ -316,14 +316,14 @@ extension App {
             previewSpectrum()
             lib.orderOut(nil)
             main.makeKeyAndOrderFront(nil)
-            resizeMain(width: 354 * prefs.scale)
-            list.resize(NSSize(width: 354, height: 265))
+            resizeMain(width: 425 * prefs.scale)
+            list.resize(NSSize(width: 425, height: 318))
             list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
             refresh()
             playlist.reveal(8)
             for (index, zoom) in Settings.scales.enumerated() {
                 prefs.scale = zoom
-                resizeMain(width: 354 * zoom)
+                resizeMain(width: 425 * zoom)
                 for win in windows {
                     let view = win.contentView!
                     precondition(
@@ -344,7 +344,7 @@ extension App {
                     let lastQuery = library.search.stringValue
                     library.choose("YouTube", focusSearch: false)
                     let size = lib.logicalSize
-                    library.resizeWindow(520, 370)
+                    library.resizeWindow(624, 444)
                     library.search.stringValue = "Milk Inc"
                     library.showResults(prefs.queue.tracks)
                     library.reveal(8)
@@ -353,13 +353,13 @@ extension App {
                     library.search.stringValue = lastQuery
                     library.choose(section)
                 }
-                precondition(playlist.target(P(x: 104, y: 160)) == "row8")
-                precondition(playlist.target(P(x: 10, y: 187)) == "row10")
-                precondition(playlist.target(P(x: 333, y: 9)) == "shade")
-                precondition(playlist.target(P(x: 261, y: 252)) == "Manage")
-                precondition(playlist.target(P(x: 14, y: 26)) == "menu:File")
+                precondition(playlist.target(P(x: 125, y: 192)) == "row8")
+                precondition(playlist.target(P(x: 12, y: 224.5)) == "row10")
+                precondition(playlist.target(P(x: 399.5, y: 11)) == "shade")
+                precondition(playlist.target(P(x: 313, y: 302.5)) == "Manage")
+                precondition(playlist.target(P(x: 17, y: 31)) == "menu:File")
                 precondition(library.search.frame.maxX <= library.w)
-                click(playlist, 25, 251, "Add")
+                click(playlist, 30, 301, "Add")
                 precondition(popup.isOpen)
                 let panel = popup.lists[0]
                 precondition(abs(panel.frame.width / panel.bounds.width - zoom) < 0.02)
@@ -375,7 +375,7 @@ extension App {
                 elapsed = 0
                 status = .stopped
                 spectrum = Spectrum()
-                resizeMain(width: 354)
+                resizeMain(width: 425)
                 refresh()
             }
             prefs.queue.tracks = [Track(URL(string: "https://example.org/radio")!, title: "NRJ HITS")]
@@ -395,7 +395,7 @@ extension App {
             scope.needsDisplay = true
             capture(scope, "visualization")
             let oldSize = video.logicalSize
-            scope.resizeWindow(689, 369)
+            scope.resizeWindow(827, 443)
             capture(scope, "visualization-resized")
             video.contentView = VideoView(frame: R(origin: .zero, size: oldSize))
             video.applyZoom()
@@ -407,26 +407,26 @@ extension App {
             duration = originalDuration
             video.contentView = scope
             video.resize(oldSize)
-            for width in [354.0, 355, 413, 491, 610, 812] {
+            for width in [425.0, 426, 496, 589, 732, 974] {
                 resizeMain(width: width * prefs.scale)
                 player.display()
-                precondition(player.target(P(x: width - 10, y: 149)) == "resize")
-                precondition(player.target(P(x: width - 58, y: 270)) == "config")
-                precondition(player.target(P(x: player.eqLeft + 302, y: 204)) == "band10")
-                precondition(player.target(P(x: player.eqLeft + 40, y: 265)) == "tab0")
-                if width == 491 { capture(player, "wide") }
+                precondition(player.target(P(x: width - 12, y: 179)) == "resize")
+                precondition(player.target(P(x: width - 69.5, y: 324)) == "config")
+                precondition(player.target(P(x: player.eqLeft + 362.5, y: 245)) == "band10")
+                precondition(player.target(P(x: player.eqLeft + 48, y: 318)) == "tab0")
+                if width == 589 { capture(player, "wide") }
             }
             for (index, scale) in Settings.scales.enumerated() {
                 prefs.scale = scale
-                resizeMain(width: 491 * scale)
+                resizeMain(width: 589 * scale)
                 messageUntil = .distantPast
-                capture(player, "width-491-scale-\(Settings.scalePercentages[index])")
+                capture(player, "width-589-scale-\(Settings.scalePercentages[index])")
                 checkMenus()
-                click(player, player.balanceCenter, 178, "balance")
+                click(player, player.balanceCenter, 213.5, "balance")
                 precondition(prefs.balance == 0)
                 for i in 0...10 {
                     let x = player.eqLeft + CGFloat(i == 0 ? 88 : 140 + 18 * (i - 1))
-                    click(player, x, 204, "band\(i)")
+                    click(player, x, 245, "band\(i)")
                     precondition(prefs.gains[i] == 0)
                 }
             }
@@ -500,11 +500,11 @@ extension App {
             let originalScale = prefs.scale
             defer {
                 prefs.scale = originalScale
-                resizeMain(width: 354 * originalScale)
+                resizeMain(width: 425 * originalScale)
             }
             for (index, zoom) in Settings.scales.enumerated() {
                 prefs.scale = zoom
-                resizeMain(width: 354 * zoom)
+                resizeMain(width: 425 * zoom)
                 let suffix = "-" + String(Settings.scalePercentages[index])
                 capture(library, "library" + suffix)
                 let navigation = library.hits.map(\.0).filter { $0.hasPrefix("nav:") }
@@ -531,7 +531,7 @@ extension App {
                     precondition((dialog.window as? AmpWindow)?.zoomFactor == CGFloat(zoom))
                     precondition(dialog.fields.allSatisfy { dialog.bounds.contains($0.frame) })
                     precondition(dialog.window?.firstResponder is NSTextView)
-                    self.click(dialog, 300, dialog.h - 20, "secondary")
+                    self.click(dialog, 360, dialog.h - 24, "secondary")
                 }
                 RunLoop.main.add(timer, forMode: .modalPanel)
                 precondition(!dialog.run())
@@ -548,7 +548,7 @@ extension App {
                 library.showResults(tracks)
                 capture(library, "search-results" + suffix)
                 let priorSize = lib.logicalSize
-                library.resizeWindow(520, 370)
+                library.resizeWindow(624, 444)
                 capture(library, "search-narrow" + suffix)
                 checkSearchField("-youtube" + suffix)
                 let actions = ["libraryMenu", "playSelection", "enqueue", "bookmark", "remove", "filter"]
@@ -559,16 +559,16 @@ extension App {
                     precondition(library.bounds.contains(rect))
                     precondition(library.target(P(x: rect.midX, y: rect.midY)) == action)
                 }
-                precondition(library.target(P(x: 127, y: 26)) == "")
-                precondition(library.target(P(x: 174, y: 26)) == "music:Songs")
-                precondition(library.target(P(x: 225, y: 26)) == "music:Videos")
+                precondition(library.target(P(x: 152.5, y: 31)) == "")
+                precondition(library.target(P(x: 209, y: 31)) == "music:Songs")
+                precondition(library.target(P(x: 270, y: 31)) == "music:Videos")
                 precondition(library.searchBar.field.contains(library.search.frame))
                 let bar = library.searchBar
-                precondition(bar.text.minX - bar.submit.minX == 7 + 10 + 7)
-                precondition(bar.clear.maxX - bar.text.maxX == 7 + 7 + 7)
-                precondition(library.target(P(x: bar.submit.midX, y: 27)) == "searchSubmit")
-                precondition(library.target(P(x: bar.clear.midX, y: 27)) == "")
-                click(library, bar.submit.midX, 27, "searchSubmit")
+                precondition(bar.text.minX - bar.submit.minX == 8.5 + 12 + 8.5)
+                precondition(bar.clear.maxX - bar.text.maxX == 8.5 + 8.5 + 8.5)
+                precondition(library.target(P(x: bar.submit.midX, y: 32.5)) == "searchSubmit")
+                precondition(library.target(P(x: bar.clear.midX, y: 32.5)) == "")
+                click(library, bar.submit.midX, 32.5, "searchSubmit")
                 guard let editor = library.search.currentEditor() as? NSTextView else {
                     fatalError("Empty search should focus the editor")
                 }
@@ -592,7 +592,7 @@ extension App {
                 editor.doCommand(by: #selector(NSResponder.insertTab(_:)))
                 precondition(suggestions.items.isEmpty && library.search.stringValue == options.last)
                 precondition(library.showingResults && library.rows.isEmpty)
-                click(library, bar.clear.midX, 27, "searchClear")
+                click(library, bar.clear.midX, 32.5, "searchClear")
                 guard let field = library.search.currentEditor() as? NSTextView else { fatalError() }
                 field.insertText("emi", replacementRange: field.selectedRange())
                 suggestions.present(options, in: library)
@@ -600,12 +600,12 @@ extension App {
                 precondition(lib.makeFirstResponder(library.search))
                 suggestions.present(options, in: library)
                 clickSuggestion(1)
-                click(library, bar.clear.midX, 27, "searchClear")
+                click(library, bar.clear.midX, 32.5, "searchClear")
                 precondition(library.search.stringValue.isEmpty && library.search.currentEditor() != nil)
                 precondition(suggestions.items.isEmpty)
-                click(library, 225, 26, "music:Videos")
+                click(library, 270, 31, "music:Videos")
                 capture(library, "video-mode" + suffix)
-                click(library, 174, 26, "music:Songs")
+                click(library, 209, 31, "music:Songs")
                 lib.makeFirstResponder(library)
                 library.showResults(tracks)
                 lib.resize(priorSize)
@@ -641,7 +641,11 @@ extension App {
             precondition(
                 Bundle.main.urls(forResourcesWithExtension: "png", subdirectory: "Skin")?.isEmpty != false)
             print("Light and dark icon checks passed")
-            precondition(prefs.scale == 1 && main.frame.size == NSSize(width: 354, height: 164))
+            precondition(prefs.scale == Settings.defaultScale && main.logicalSize == NSSize(width: Self.startWidth, height: 197))
+            precondition(lib.logicalSize.width == main.logicalSize.width)
+            resizeMain(width: 425)
+            list.resize(NSSize(width: 425, height: 318))
+            lib.resize(NSSize(width: 957.5, height: 419))
             capture(player, "player")
             checkPlayerIcons()
             capture(library, "library")
@@ -663,41 +667,41 @@ extension App {
             ] {
                 precondition(player.hits.contains { $0.0 == id }, id)
             }
-            click(player, 326, 63, "repeat")
+            click(player, 391, 75.5, "repeat")
             precondition(prefs.queue.loop == 1)
             action("repeat")
             action("repeat")
-            click(player, 326, 86, "shuffle")
+            click(player, 391, 103, "shuffle")
             precondition(prefs.queue.shuffle)
             action("shuffle")
-            click(player, 225, 151, "volume")
+            click(player, 270, 181, "volume")
             precondition((46...50).contains(prefs.volume))
-            click(player, 55, 61, "time")
+            click(player, 66, 73, "time")
             precondition(prefs.remaining)
             action("time")
-            click(player, 333, 116, "ml")
+            click(player, 399.5, 139, "ml")
             precondition(!lib.isVisible)
-            click(player, 333, 116, "ml")
+            click(player, 399.5, 139, "ml")
             precondition(lib.isVisible)
             precondition(library.section == "YouTube")
             action("bookmarks")
             precondition(library.rows == prefs.bookmarks)
-            click(library, 205, 66, "row0")
-            click(library, 227, 326, "enqueue")
+            click(library, 246, 79, "row0")
+            click(library, 272.5, 391, "enqueue")
             precondition(prefs.queue.tracks.count == 1)
             action("clear")
-            click(player, 295, 154, "config")
-            precondition(main.frame.size == NSSize(width: 354, height: 280))
+            click(player, 354, 185, "config")
+            precondition(main.frame.size == NSSize(width: 425, height: 336))
             capture(player, "drawer")
-            click(player, 160, 180, "band1")
+            click(player, 192, 216, "band1")
             precondition(prefs.gains[1] > 0)
-            click(player, 160, 196, "band1", count: 2)
+            click(player, 192, 235, "band1", count: 2)
             precondition(prefs.gains[1] == 0)
-            click(player, 126, 264, "tab1")
+            click(player, 151, 317, "tab1")
             capture(player, "options")
-            click(player, 206, 264, "tab2")
+            click(player, 247, 317, "tab2")
             capture(player, "themes")
-            click(player, 35, 264, "tab0")
+            click(player, 42, 317, "tab0")
             checkSpectrum()
             checkSubwindows()
             checkDialogs()
@@ -709,9 +713,9 @@ extension App {
             action("scale3")
             capture(player, "large")
             action("scale0")
-            precondition(main.frame.width == 354)
+            precondition(main.frame.width == 425)
             action("scale2")
-            precondition(main.frame.width == 531)
+            precondition(main.frame.width == 638)
             action("shuffle")
             precondition(prefs.queue.shuffle)
             action("shuffle")
@@ -721,13 +725,13 @@ extension App {
             }
             action("mute")
             precondition(prefs.muted)
-            click(player, 305, 116, "pl")
+            click(player, 366, 139, "pl")
             add(Array(prefs.bookmarks.prefix(12)), replace: false)
             checkReference()
             capture(playlist, "playlist")
             checkPlaylistControls()
             checkShortcuts()
-            click(playlist, 75, 64, "row1")
+            click(playlist, 90, 77, "row1")
             precondition(playlist.selected.first == 1)
             let original = playlist.rows[1]
             reorder(1, 3)
@@ -764,18 +768,18 @@ extension App {
                 precondition(self.spectrum.measured && self.spectrum.levels.max()! > 0.25)
                 print("Local spectrum", self.spectrum.levels.max()!)
                 self.capture(self.player, "playing")
-                self.click(self.player, 80, 141, "pause")
+                self.click(self.player, 96, 169, "pause")
                 precondition(self.status == .paused)
                 self.checkEqualizer(self.deck!)
-                self.click(self.player, 133, 116, "seek")
+                self.click(self.player, 159.5, 139, "seek")
                 precondition(abs(self.elapsed - 2) < 0.1)
-                self.click(self.player, 51, 141, "play")
+                self.click(self.player, 61, 169, "play")
                 precondition(self.status == .playing)
-                self.click(self.player, 140, 141, "next")
+                self.click(self.player, 168, 169, "next")
                 precondition(self.prefs.queue.index == 1)
-                self.click(self.player, 19, 141, "previous")
+                self.click(self.player, 23, 169, "previous")
                 precondition(self.prefs.queue.index == 0)
-                self.click(self.player, 110, 141, "stop")
+                self.click(self.player, 132, 169, "stop")
                 precondition(self.status == .stopped)
                 self.action("config")
                 print("Native control checks passed")
@@ -851,7 +855,7 @@ extension App {
                 capture(library, "youtube-results")
                 library.activateMusic(enqueue: true)
                 precondition(prefs.queue.tracks.last == library.rows.first)
-                click(library, library.searchBar.submit.minX - 26, 26, "music:Videos")
+                click(library, library.searchBar.submit.minX - 31, 31, "music:Videos")
                 await wait("native video search") { library.showingResults && !library.rows.isEmpty }
                 print("Native video results", library.rows.count)
                 let clip = "https://music.youtube.com/watch?v=jNQXAC9IVRw"
@@ -860,7 +864,7 @@ extension App {
                 let later = Track.link(clip + "&t=4")!
                 library.showResults([start, later])
                 library.activateMusic(enqueue: false)
-                click(player, 140, 141, "next")
+                click(player, 168, 169, "next")
                 await wait("search next") { status == .playing && elapsed >= 4 }
                 precondition(current?.url == later.url && library.selected.first == 1)
                 mediaKeys.handle(.previous)
@@ -891,13 +895,13 @@ extension App {
                     spectrum.measured && priorWave != spectrum.wave
                         && spectrum.wave.contains { abs($0) > 0.001 }
                 }
-                click(player, 80, 141, "pause")
+                click(player, 96, 169, "pause")
                 await wait("pause") { status == .paused && spectrum.levels.max() == 0 }
                 action("shade")
-                resizeMain(width: 511 * prefs.scale)
+                resizeMain(width: 613 * prefs.scale)
                 player.display()
                 let travel = player.seekTravel
-                click(player, (travel.lowerBound + travel.upperBound) / 2, 21, "seek")
+                click(player, (travel.lowerBound + travel.upperBound) / 2, 25, "seek")
                 try? await Task.sleep(for: .milliseconds(800))
                 precondition(abs(elapsed - duration / 2) < 1)
                 print("Windowshade seek", status, elapsed)

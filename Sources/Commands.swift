@@ -397,7 +397,7 @@ extension App: NSMenuDelegate {
             resizeMain()
         case "config" where !player.canOpenDrawer:
             let key = player.hits.last { $0.0 == "config" }?.1
-            popup.open("System", in: player, at: P(x: key?.midX ?? player.w / 2, y: key?.maxY ?? 20))
+            popup.open("System", in: player, at: P(x: key?.midX ?? player.w / 2, y: key?.maxY ?? 24))
         case "config":
             if player.shaded {
                 player.shaded = false

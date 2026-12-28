@@ -31,6 +31,7 @@ final class SkinArt {
         cache.totalCostLimit = 256 << 20
         return cache
     }()
+    private let id = UUID().uuidString
     private let image: NSImage?
     private let source: CGImageSource?
     private let delays: [Double]
@@ -38,6 +39,7 @@ final class SkinArt {
     private let units: NSSize
     private let slice: [CGFloat]
     private let tile: Bool
+    private let isWhole: Bool
     let motion: SkinMotion
     private let started = Date()
     private var sheet: CGImage?
@@ -50,10 +52,12 @@ final class SkinArt {
         units = .zero
         slice = []
         tile = false
+        isWhole = false
         motion = SkinMotion()
     }
     init(
-        data: Data, svg: Bool, scale: CGFloat, slice: [CGFloat], tile: Bool, motion: SkinMotion = SkinMotion()
+        data: Data, svg: Bool, scale: CGFloat, slice: [CGFloat], tile: Bool, isWhole: Bool = false,
+        motion: SkinMotion = SkinMotion()
     ) throws {
         guard let image = NSImage(data: data), image.isValid else {
             throw SkinError("is not a readable image")
@@ -97,6 +101,7 @@ final class SkinArt {
         units = NSSize(width: pixels.width / scale, height: pixels.height / scale)
         self.slice = slice.map { $0 / scale }
         self.tile = tile
+        self.isWhole = isWhole
         if svg {
             image.size = NSSize(
                 width: pixels.width * (motion.horizontal ? CGFloat(motion.frames) : 1),
@@ -132,6 +137,11 @@ final class SkinArt {
         return 0.1
     }
 
+    // The length of a scroll handle that keeps the proportions of its picture.
+    func handleLength(width: CGFloat) -> CGFloat? {
+        guard isWhole, pixels.width > 0, pixels.height > 0 else { return nil }
+        return width * max(pixels.width, pixels.height) / min(pixels.width, pixels.height)
+    }
     var count: Int { max(motion.frames, delays.count) }
     var isAnimated: Bool {
         motion.followsSound || motion.spin != 0 || (motion.follow == nil && count > 1)
@@ -169,7 +179,7 @@ final class SkinArt {
         let height = Int((rect.height * hypot(matrix.c, matrix.d)).rounded())
         guard width > 0, height > 0, max(width, height) <= 16384 else { return }
         let index = change?.frame.map { min(count - 1, max(0, $0)) } ?? frame(value)
-        let key = "\(UInt(bitPattern: ObjectIdentifier(self))) \(index) \(width) \(height)" as NSString
+        let key = "\(id) \(index) \(width) \(height)" as NSString
         guard let picture = Self.cache.object(forKey: key) ?? compose(rect.size, width, height, index) else {
             return
         }
@@ -209,9 +219,9 @@ final class SkinArt {
     }
 
     private func compose(_ size: NSSize, _ width: Int, _ height: Int, _ index: Int) -> CGImage? {
-        let isWhole = !tile && slice.isEmpty
-        let across = isWhole ? CGFloat(width) : units.width * CGFloat(width) / size.width
-        let down = isWhole ? CGFloat(height) : units.height * CGFloat(height) / size.height
+        let isPlain = !tile && slice.isEmpty
+        let across = isPlain ? CGFloat(width) : units.width * CGFloat(width) / size.width
+        let down = isPlain ? CGFloat(height) : units.height * CGFloat(height) / size.height
         guard let image = picture(index, fitting: NSSize(width: across, height: down)),
             let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,

@@ -5,42 +5,42 @@ extension PlayerView {
     // lower edge fades back into the case before it reaches the lamp.
     private func sideRecess(_ x: CGFloat, _ y: CGFloat) {
         guard !SkinTheme.current.hasArt(for: "player"),
-            SkinTheme.current.paint("hood", in: R(x - 12, y - 10, 35, 14), colors: [.body]) == .none
+            SkinTheme.current.paint("hood", in: R(x - 14.5, y - 12, 42, 17), colors: [.body]) == .none
         else { return }
         func p(_ dx: CGFloat, _ dy: CGFloat) -> P { P(x: x + dx, y: y + dy) }
         let hood = NSBezierPath()
-        hood.move(to: p(-11, 3))
-        hood.curve(to: p(-3, -10), controlPoint1: p(-14, -4), controlPoint2: p(-10, -10))
-        hood.curve(to: p(22, -5), controlPoint1: p(4, -10), controlPoint2: p(18, -8))
-        hood.curve(to: p(23, 0), controlPoint1: p(23, -4), controlPoint2: p(24, -1))
-        hood.line(to: p(11, 4))
-        hood.line(to: p(-11, 3))
+        hood.move(to: p(-13, 3.5))
+        hood.curve(to: p(-3.5, -12), controlPoint1: p(-17, -5), controlPoint2: p(-12, -12))
+        hood.curve(to: p(26.5, -6), controlPoint1: p(5, -12), controlPoint2: p(21.5, -9.5))
+        hood.curve(to: p(27.5, 0), controlPoint1: p(27.5, -5), controlPoint2: p(29, -1))
+        hood.line(to: p(13, 5))
+        hood.line(to: p(-13, 3.5))
         hood.close()
         hood.clipped {
             NSGradient(colors: [
                 NSColor(0x778196), NSColor(0xaab3c2), NSColor(0xdde3ee).withAlphaComponent(0),
             ])?.draw(
-                from: p(0, -10), to: p(-1, 3),
+                from: p(0, -12), to: p(-1, 3.5),
                 options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation])
-            let shadow = NSBezierPath(ovalIn: R(x - 10, y - 8, 20, 15))
+            let shadow = NSBezierPath(ovalIn: R(x - 12, y - 9.5, 24, 18))
             shadow.paint(NSColor(0x48526b).withAlphaComponent(0.45))
         }
         let edge = NSBezierPath()
-        edge.move(to: p(-11, 3))
-        edge.curve(to: p(-3, -10), controlPoint1: p(-14, -4), controlPoint2: p(-10, -10))
-        edge.curve(to: p(22, -5), controlPoint1: p(4, -10), controlPoint2: p(18, -8))
+        edge.move(to: p(-13, 3.5))
+        edge.curve(to: p(-3.5, -12), controlPoint1: p(-17, -5), controlPoint2: p(-12, -12))
+        edge.curve(to: p(26.5, -6), controlPoint1: p(5, -12), controlPoint2: p(21.5, -9.5))
         edge.edge(NSColor.shine().withAlphaComponent(0.52), 0.72)
     }
 
     func paintSideControls() {
-        let x = w - 30
+        let x = w - 36
         for (i, id) in ["repeat", "shuffle"].enumerated() {
-            let y = 64.0 + CGFloat(i) * 23
+            let y = 77.0 + CGFloat(i) * 27.5
             sideRecess(x, y)
             let down = pressed == id
             let on = i == 0 ? app.prefs.queue.loop > 0 : app.prefs.queue.shuffle
             let art = Hardware.panelKey.draw(
-                R(x - 11, y - 8.5, 22, 17), id, down: down, on: on, hot: hover == id)
+                R(x - 13, y - 10.0, 26.5, 20.5), id, down: down, on: on, hot: hover == id)
             let c = P(x: x, y: y + (down ? 0.6 : 0))
             if art == .own {
             } else if i == 0 {
@@ -48,28 +48,28 @@ extension PlayerView {
             } else {
                 shuffleGlyph(P(x: c.x, y: c.y - 0.25), .keyInk)
             }
-            let led = P(x: w - 12.5, y: y - 2)
+            let led = P(x: w - 15.0, y: y - 2.5)
             if on && !SkinTheme.current.hasArt(for: "lamp") {
                 NSGradient(
                     starting: NSColor(0x4c8eff, .glow).withAlphaComponent(0.78),
                     ending: NSColor(0x83baff, .glow).withAlphaComponent(0))?.draw(
-                        in: NSBezierPath(ovalIn: R(led.x - 6.5, led.y - 6.5, 13, 13)),
+                        in: NSBezierPath(ovalIn: R(led.x - 8.0, led.y - 8.0, 15.5, 15.5)),
                         relativeCenterPosition: .zero)
             }
             lamp(led, on: on)
-            hit(id, R(w - 44, y - 10, 38, 21))
+            hit(id, R(w - 53, y - 12, 45.5, 25))
         }
     }
 
     func paintLinks() {
         // Each socket and its movable cap have their own profile. Coordinates
         // refer to the cap itself, measured from the original tray's origin.
-        let tray = shaded ? R(223, 6, 64, 17) : R(w - 94, 103, 90, 25)
+        let tray = shaded ? R(267.5, 7, 77, 20.5) : R(w - 113, 123.5, 108, 30)
         let caps: [R] =
             shaded
-            ? [R(6, 4, 14, 9), R(26, 4, 14, 9), R(44, 4, 15, 9)]
-            : [R(8, 6, 19, 13), R(34, 6, 22, 13), R(60, 6, 22, 13)]
-        let lip: CGFloat = shaded ? 1.5 : 2
+            ? [R(7, 5, 17, 11), R(31, 5, 17, 11), R(53, 5, 18, 11)]
+            : [R(9.5, 7, 23, 15.5), R(41, 7, 26.5, 15.5), R(72, 7, 26.5, 15.5)]
+        let lip: CGFloat = shaded ? 2.0 : 2.5
         Hardware.linkTray.draw(tray)
         var left = tray.minX
         for (index, id) in ["open", "pl", "ml"].enumerated() {
@@ -94,49 +94,49 @@ extension PlayerView {
         guard let cg = NSGraphicsContext.current?.cgContext else { return }
         cg.saveGState()
         defer { cg.restoreGState() }
-        cg.translateBy(x: cap.midX, y: cap.midY + (down ? 0.55 : 0))
+        cg.translateBy(x: cap.midX, y: cap.midY + (down ? 0.65 : 0))
         if shaded { cg.scaleBy(x: 0.7, y: 0.7) }
 
         let mark = NSBezierPath()
         if id == "open" {
-            mark.append(polygon([P(x: -3.5, y: 0.5), P(x: 0, y: -3.65), P(x: 3.5, y: 0.5)]))
-            mark.appendRect(R(-3.5, 1.5, 7, 1.9))
+            mark.append(polygon([P(x: -4.2, y: 0.6), P(x: 0, y: -4.4), P(x: 4.2, y: 0.6)]))
+            mark.appendRect(R(-4.2, 1.8, 8.4, 2.3))
         } else {
             // Both legends share a seven-unit cap height and a five-unit L.
             let pl = id == "pl"
-            cg.translateBy(x: pl ? -6 : -6.4, y: -3.5)
+            cg.translateBy(x: pl ? -7.2 : -7.7, y: -4.2)
             if pl {
-                mark.move(to: P(x: 0, y: 7))
+                mark.move(to: P(x: 0, y: 8.4))
                 mark.line(to: P(x: 0, y: 0))
-                mark.line(to: P(x: 4.3, y: 0))
+                mark.line(to: P(x: 5.15, y: 0))
                 mark.curve(
-                    to: P(x: 5.8, y: 1.6), controlPoint1: P(x: 5.3, y: 0), controlPoint2: P(x: 5.8, y: 0.6))
-                mark.line(to: P(x: 5.8, y: 2.5))
+                    to: P(x: 6.95, y: 1.9), controlPoint1: P(x: 6.35, y: 0), controlPoint2: P(x: 6.95, y: 0.7))
+                mark.line(to: P(x: 6.95, y: 3.0))
                 mark.curve(
-                    to: P(x: 4.3, y: 4.1), controlPoint1: P(x: 5.8, y: 3.5), controlPoint2: P(x: 5.3, y: 4.1))
-                mark.line(to: P(x: 1.7, y: 4.1))
-                mark.line(to: P(x: 1.7, y: 7))
+                    to: P(x: 5.15, y: 4.9), controlPoint1: P(x: 6.95, y: 4.2), controlPoint2: P(x: 6.35, y: 4.9))
+                mark.line(to: P(x: 2.05, y: 4.9))
+                mark.line(to: P(x: 2.05, y: 8.4))
                 mark.close()
                 mark.windingRule = .evenOdd
-                mark.append(rounded(R(1.7, 1.1, 2.45, 1.9), 0.42))
+                mark.append(rounded(R(2.05, 1.3, 2.95, 2.3), 0.5))
             } else {
                 mark.append(
                     polygon([
-                        P(x: 0, y: 7), P(x: 0, y: 0), P(x: 1.36, y: 0), P(x: 3.4, y: 3.08),
-                        P(x: 5.5, y: 0), P(x: 6.8, y: 0), P(x: 6.8, y: 7), P(x: 5.15, y: 7),
-                        P(x: 5.15, y: 2.8), P(x: 3.4, y: 5.25), P(x: 1.65, y: 2.8), P(x: 1.65, y: 7),
+                        P(x: 0, y: 8.4), P(x: 0, y: 0), P(x: 1.65, y: 0), P(x: 4.1, y: 3.7),
+                        P(x: 6.6, y: 0), P(x: 8.15, y: 0), P(x: 8.15, y: 8.4), P(x: 6.2, y: 8.4),
+                        P(x: 6.2, y: 3.35), P(x: 4.1, y: 6.3), P(x: 2.0, y: 3.35), P(x: 2.0, y: 8.4),
                     ]))
             }
-            let l: CGFloat = pl ? 7 : 8
+            let l: CGFloat = pl ? 8.4 : 9.6
             mark.append(
                 polygon([
-                    P(x: l, y: 0), P(x: l + 1.7, y: 0), P(x: l + 1.7, y: 5.9),
-                    P(x: l + 5, y: 5.9), P(x: l + 5, y: 7), P(x: l, y: 7),
+                    P(x: l, y: 0), P(x: l + 2.05, y: 0), P(x: l + 2.05, y: 7.1),
+                    P(x: l + 6, y: 7.1), P(x: l + 6, y: 8.4), P(x: l, y: 8.4),
                 ]))
         }
-        cg.translateBy(x: 0, y: 0.45)
+        cg.translateBy(x: 0, y: 0.55)
         mark.paint(NSColor.shine(.key).withAlphaComponent(0.86))
-        cg.translateBy(x: 0, y: -0.45)
+        cg.translateBy(x: 0, y: -0.55)
         if !active && SkinTheme.current.isPreset {
             mark.paint(.keyInk)
             return

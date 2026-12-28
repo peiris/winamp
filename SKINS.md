@@ -111,6 +111,7 @@ Images can be SVG, PNG, JPEG, WebP or GIF, up to 16 MB and 8192 pixels each, and
 | `image` | Path to the file |
 | `slice` | `[top, right, bottom, left]` in image pixels. These edges keep their size while the middle stretches. Use it for frames and for anything that changes width |
 | `tile` | `true` repeats the image. Use it for textures |
+| `whole` | `true` keeps a scroll handle at the proportions of its image. Otherwise its length shows how much of the list is visible |
 | `scale` | Image pixels per player unit for `slice` and `tile`. Use `2` for artwork drawn at double size. The default is `1` |
 
 [Motion](#motion) lists the options for animation. Without `slice` or `tile`, the image stretches to fill the part, so draw it with the same proportions as the part.
@@ -121,20 +122,20 @@ Every button can have its own design. A family name such as `transport` covers e
 
 Add a state to either: `:pressed` while held down, `:on` while active, or `:hover` under the pointer. They apply in that order. A part without a pressed image moves down slightly when clicked.
 
-Sizes below are width x height in player units at the smallest player width, which is 354. The origin is the top left of the window. `W` and `H` are the window's width and height. People can widen every window.
+Sizes below are width x height in player units at the smallest player width, which is 425. The origin is the top left of the window. `W` and `H` are the window's width and height. People can widen every window.
 
 #### Windows
 
 | Name | Size | Position and notes |
 | --- | --- | --- |
-| `player` | W x 162 | 0, 0. The whole main window. Also removes the `shelf`, `hood`, `casing` and grip. The title bar and menu are drawn over the top 35 units |
-| `drawer` | W-17 x 128.5 | 8.5, 150. Configuration drawer. The top 12 units are behind the player. Also removes the inner panel |
-| `drawerPanel` | 326 x 110 | Centered, y 150. Panel behind the drawer controls |
-| `tab` | 66 to 96 x 14 | y 260. Drawer tabs. `:on` is the open tab |
+| `player` | W x 194.5 | 0, 0. The whole main window. Also removes the `shelf`, `hood`, `casing` and grip. The title bar and menu are drawn over the top 42 units |
+| `drawer` | W-20.5 x 154 | 10, 180. Configuration drawer. The top 14.5 units are behind the player. Also removes the inner panel |
+| `drawerPanel` | 391 x 132 | Centered, y 180. Panel behind the drawer controls |
+| `tab` | 79 to 115 x 17 | y 312. Drawer tabs. `:on` is the open tab |
 | `window` | W x H | `window.playlist`, `window.library`, `window.video`, `window.visualizer`, `window.dialog`. Background of the other windows. Use `slice` or `tile` |
-| `windowshade` | W x 25 | `windowshade.player`, `windowshade.playlist` |
-| `titlebar` | W x 18 | 0, 0. `titlebar.player`, `titlebar.playlist`, `titlebar.library`, `titlebar.video`, `titlebar.dialog`. A full name also removes the title text |
-| `menubar` | W x 17 | 0, 18 |
+| `windowshade` | W x 30 | `windowshade.player`, `windowshade.playlist` |
+| `titlebar` | W x 21.5 | 0, 0. `titlebar.player`, `titlebar.playlist`, `titlebar.library`, `titlebar.video`, `titlebar.dialog`. A full name also removes the title text |
+| `menubar` | W x 20.5 | 0, 21.5 |
 | `list` | varies | Rows area of the playlist, library and dialogs. Use `tile` or a plain gradient |
 | `casing` | window | Rounded shading around window edges |
 
@@ -142,29 +143,29 @@ Sizes below are width x height in player units at the smallest player width, whi
 
 | Name | Size | Position and notes |
 | --- | --- | --- |
-| `display` | W-51 x 64 | 6, 39. Frame and glass. The clock, badges, analyzer and title are drawn on top. The title strip starts at y 81 |
-| `miniDisplay` | varies x 17 to 22 | Search and text fields, footer displays and the windowshade display. Use `slice` |
-| `groove` | varies | `groove.seek` W-103.5 x 7.7 at 8.25, 111.7. `groove.volume` 81.4 x 6.8 at 184.8, 146.4. `groove.balance` 67 x 6. `groove.band` 10.4 x 78, upright. A full name also removes the `progress` fill |
-| `thumb` | varies | `thumb.seek` 33 x 10. `thumb.volume` 17 x 8.4. `thumb.balance` 17 x 9.5. `thumb.band` 9.3 x 18.8, upright |
-| `dimple` | 3 to 9, square | Seven dots above the volume slider |
+| `display` | W-61 x 77 | 7, 47. Frame and glass. The clock, badges, analyzer and title are drawn on top. The title strip starts at y 97 |
+| `miniDisplay` | varies x 20.5 to 26.5 | Search and text fields, footer displays and the windowshade display. Use `slice` |
+| `groove` | varies | `groove.seek` W-124 x 9.1 at 10, 134.2. `groove.volume` 97.6 x 8.15 at 221.8, 175.7. `groove.balance` 80.5 x 7. `groove.band` 12.5 x 93.5, upright. A full name also removes the `progress` fill |
+| `thumb` | varies | `thumb.seek` 39.5 x 12. `thumb.volume` 20.5 x 10.1. `thumb.balance` 20.5 x 11.5. `thumb.band` 11.15 x 22.55, upright |
+| `dimple` | 3.5 to 11, square | Seven dots above the volume slider |
 
 #### Buttons
 
 | Name | Size | Position and notes |
 | --- | --- | --- |
-| `transport` | 29 x 29 | `transport.play`, `transport.pause`, `transport.stop` centered at x 49, 79, 109, y 141.5. `transport.previous` and `transport.next` are 26 x 26, centered at 19.7 and 138.3, y 140. Family artwork on those two leans inward. `:on` is the current state. In windowshade mode they are 16 to 20 units |
-| `key` | varies | `key.mute` 18 x 18 at 162.5, 137.5. `key.video` and `key.config` 26.6 x 9.6. `key.eq` 25 x 13.9. `key.autoEQ` 37 x 13.9. `key.presets` 54 x 13.9. `key.crossfade` 22 x 15. `key.fadeDown` and `key.fadeUp` 10 x 14.7. `key` also covers the switches on the Options tab |
-| `flap` | 37 x 12.5 to 15 | `flap.video`, `flap.config`. Bumps behind those two keys |
-| `panelKey` | 22 x 17 | `panelKey.repeat` at W-41, 55.5. `panelKey.shuffle` at W-41, 78.5 |
-| `hood` | 35 x 14 | Ridge around Repeat and Shuffle |
-| `cap` | 19 to 22 x 13 | `cap.open` at W-86, 109. `cap.playlist` at W-60, 109. `cap.library` at W-34, 109. `cap` also covers the wide footer buttons, so use `slice` |
-| Footer buttons | 31 to 107 x 13.6 | Playlist: `cap.add`, `cap.remove`, `cap.select`, `cap.misc`, `cap.manage`. Library: `cap.libraryMenu`, `cap.play`, `cap.enqueue`, `cap.bookmark`, `cap.edit`, `cap.reload`, `cap.remove`, `cap.filter`. Dialogs: `cap.accept`, `cap.cancel`, `cap.go`, `cap.parent`, `cap.home`, `cap.newFolder`. Video: `cap.play`, `cap.pause`, `cap.normalVideo`, `cap.doubleVideo`, `cap.external`. These replace the words too, so draw them as paths |
-| Options switches | 33 x 16 | `key.top`, `key.ticker`, `key.hotkeys`, `key.time`, each with `:on`. `cap.scale0` to `cap.scale3` are the size buttons, 57 x 13.6 |
-| `windowKey` | 11 x 11 | `windowKey.menu`, `windowKey.minimize`, `windowKey.shade`, `windowKey.close` |
-| `scrollKey` | 14 x 14 | `scrollKey.up`, `scrollKey.down`, `scrollKey.left`, `scrollKey.right`, and `scrollKey.thumb`, which changes length in both directions. `scrollKey.thumbAcross` is the sideways one. `scrollTrack` is the strip behind them |
-| Color Themes tab | 12.5 x 15 and 52 x 15 | `key.themePrevious`, `key.themeNext` and `panelKey.themeSwitch` |
-| `lamp` | 7.2 x 7.2 | `lamp` is unlit and `lamp:on` is lit |
-| `logo` | 15.6 x 16.7 | W-30, 137.4. Lightning bolt |
+| `transport` | 35 x 35 | `transport.play`, `transport.pause`, `transport.stop` centered at x 59, 95, 131, y 170. `transport.previous` and `transport.next` are 31 x 31, centered at 23.7 and 166.3, y 168. Family artwork on those two leans inward. `:on` is the current state. In windowshade mode they are 19 to 24 units |
+| `key` | varies | `key.mute` 21.5 x 21.5 at 195, 165. `key.video` and `key.config` 31.9 x 11.5. `key.eq` 30 x 16.7. `key.autoEQ` 44.5 x 16.7. `key.presets` 65 x 16.7. `key.crossfade` 26.5 x 18. `key.fadeDown` and `key.fadeUp` 12 x 17.65. `key` also covers the switches on the Options tab |
+| `flap` | 44.5 x 15 to 18 | `flap.video`, `flap.config`. Bumps behind those two keys |
+| `panelKey` | 26.5 x 20.5 | `panelKey.repeat` at W-49, 67. `panelKey.shuffle` at W-49, 94.5 |
+| `hood` | 42 x 17 | Ridge around Repeat and Shuffle |
+| `cap` | 23 to 26.5 x 15.5 | `cap.open` at W-103.5, 130.5. `cap.playlist` at W-72, 130.5. `cap.library` at W-41, 130.5. `cap` also covers the wide footer buttons, so use `slice` |
+| Footer buttons | 37 to 128.5 x 16.4 | Playlist: `cap.add`, `cap.remove`, `cap.select`, `cap.misc`, `cap.manage`. Library: `cap.libraryMenu`, `cap.play`, `cap.enqueue`, `cap.bookmark`, `cap.edit`, `cap.reload`, `cap.remove`, `cap.filter`. Dialogs: `cap.accept`, `cap.cancel`, `cap.go`, `cap.parent`, `cap.home`, `cap.newFolder`. Video: `cap.play`, `cap.pause`, `cap.normalVideo`, `cap.doubleVideo`, `cap.external`. These replace the words too, so draw them as paths |
+| Options switches | 39.5 x 19 | `key.top`, `key.ticker`, `key.hotkeys`, `key.time`, each with `:on`. `cap.scale0` to `cap.scale3` are the size buttons, 68.5 x 16.4 |
+| `windowKey` | 13 x 13 | `windowKey.menu`, `windowKey.minimize`, `windowKey.shade`, `windowKey.close` |
+| `scrollKey` | 17 x 17 | `scrollKey.up`, `scrollKey.down`, `scrollKey.left`, `scrollKey.right`, and `scrollKey.thumb`, which changes length in both directions. `scrollKey.thumbAcross` is the sideways one. `scrollTrack` is the strip behind them |
+| Color Themes tab | 15 x 18 and 62.5 x 18 | `key.themePrevious`, `key.themeNext` and `panelKey.themeSwitch` |
+| `lamp` | 8.65 x 8.65 | `lamp` is unlit and `lamp:on` is lit |
+| `logo` | 18.7 x 20.05 | W-36, 164.9. Lightning bolt |
 
 #### Menus
 
@@ -179,11 +180,11 @@ Sizes below are width x height in player units at the smallest player width, whi
 
 | Name | Notes |
 | --- | --- |
-| `tray` | Raised tray around the footer buttons and the OPEN, PL and ML buttons, W-dependent x 25. Use `slice` |
+| `tray` | Raised tray around the footer buttons and the OPEN, PL and ML buttons, W-dependent x 30. Use `slice` |
 | `capSocket` | Dark well around each `cap` |
 | `socket` | Recess behind the drawer and other keys |
 | `trim` | Rails in title bars and footers |
-| `shelf` | W-135 x 31.5 at 135, 130.5. Raised panel behind the volume slider |
+| `shelf` | W-162 x 38 at 162, 156.5. Raised panel behind the volume slider |
 
 When artwork covers a window, set the fittings that no longer suit it to `"none"`.
 
@@ -328,7 +329,7 @@ Scripts have no access to files, the internet or other apps. A script that runs 
 
 Double-click a `.wsz` or `.wal` file or drop it on the player. It becomes a normal skin folder that you can edit.
 
-Its pictures are redrawn four times larger while it installs, so they stay sharp on Retina displays. Two small neural networks inside the app do this: one trained on player artwork for drawn parts and letters, and one for painted and photographic pictures. Nothing leaves your Mac. Very large pictures are enlarged less. To enhance an old skin you installed before, install it again.
+Its pictures are redrawn four times larger while it installs, so they stay sharp on Retina displays. A neural network inside the app does this, trained on the skins of the [Winamp Skin Museum](https://skins.webamp.org). Small blurred labels such as PLAY or 170 are read and set again in a matching typeface, and the little bolts in the corners of metal skins are drawn again. A label that can't be read with confidence stays as it is. Nothing leaves your Mac. Very large pictures are enlarged less. To enhance an old skin you installed before, install it again.
 
 - **Classic skins (`.wsz`)** bring their main window, equalizer, playlist, windowshade, library and video frames, letters, digits, colors and window shape. Custom pointers are left out.
 - **Modern skins (`.wal`)** bring their pictures, buttons, sliders, text, fonts, menus and window shapes. Their compiled scripts only run in Winamp, so drawers and animations made by scripts stay still. The skin’s default color theme is applied and the others are left out. A separate equalizer window becomes the drawer under the player. When the equalizer was inside a scripted drawer, the player adds a plain one. A skin that builds its whole main window with scripts cannot be installed, and neither can ClassicPro (cPro) skins, which only hold artwork for that add-on.

@@ -43,15 +43,15 @@ final class FileDialog: DialogSurface {
         }
         let available =
             (app.main.screen ?? NSScreen.main)?.visibleFrame.size ?? NSSize(width: 1024, height: 768)
-        let width = max(354, min(492, floor(available.width / app.prefs.scale) - 10))
-        let extra: CGFloat = mode == .save ? 27 : 0
-        page = min(14, max(4, Int((available.height / app.prefs.scale - 114 - extra) / 16)))
-        viewport = R(8, 69, width - 16 - LibraryScrollBar.width, CGFloat(page * 16))
+        let width = max(425, min(590.5, floor(available.width / app.prefs.scale) - 12))
+        let extra: CGFloat = mode == .save ? 32.5 : 0
+        page = min(14, max(4, Int((available.height / app.prefs.scale - 137 - extra) / 19)))
+        viewport = R(9.5, 83, width - 19 - LibraryScrollBar.width, CGFloat(page * 19))
         self.directory = directory ?? Self.lastFolder
-        location = PlayerField(frame: R(14, 28, width - 152, 13))
-        filename = PlayerField(frame: R(64, viewport.maxY + 9, width - 78, 13))
+        location = PlayerField(frame: R(17, 33.5, width - 182.5, 15.5))
+        filename = PlayerField(frame: R(77, viewport.maxY + 11, width - 93.5, 15.5))
         super.init(
-            title, size: NSSize(width: width, height: viewport.maxY + extra + 35),
+            title, size: NSSize(width: width, height: viewport.maxY + extra + 42),
             primary: mode == .save ? "Save" : append ? "Add" : "Open", secondary: "Cancel")
         location.setAccessibilityLabel("Folder path")
         location.lineBreakMode = .byTruncatingHead
@@ -266,64 +266,64 @@ final class FileDialog: DialogSurface {
     }
 
     override func paintContent() {
-        LibrarySearch.drawGlass(location.frame.insetBy(dx: -6, dy: -4.5))
+        LibrarySearch.drawGlass(location.frame.insetBy(dx: -7, dy: -5.5))
         footerBank(
-            R(w - 128, 26, 120, 17), keys: [("go", "Go", 34), ("parent", "Up", 34), ("home", "Home", 47)])
-        let header = R(viewport.minX - 1, viewport.minY - 20, w - 14, 20)
+            R(w - 153.5, 31, 144, 20.5), keys: [("go", "Go", 41), ("parent", "Up", 41), ("home", "Home", 56.5)])
+        let header = R(viewport.minX - 1, viewport.minY - 24, w - 17, 24)
         gradient(header, 0xdce0e8, 0xbac0cc)
         outline(header, NSColor(0x292938))
-        let divider = viewport.maxX - 71
+        let divider = viewport.maxX - 85
         line(divider, header.minY, divider, header.maxY, NSColor(0x292938))
-        label("Name", R(header.minX + 6, header.minY, 80, header.height), 11, .caseInk)
-        label("Type", R(divider + 6, header.minY, 64, header.height), 11, .caseInk)
+        label("Name", R(header.minX + 7, header.minY, 96, header.height), 13, .caseInk)
+        label("Type", R(divider + 7, header.minY, 77, header.height), 13, .caseInk)
         paintList(viewport)
         outline(viewport.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         if items.isEmpty {
             let empty =
                 mode == .folders ? "No subfolders" : mode == .audio ? "No audio or playlists" : "No playlists"
-            label(empty, viewport, 11, .rowInk(selected: false), center: true)
+            label(empty, viewport, 13, .rowInk(selected: false), center: true)
         }
         for i in offset..<min(items.count, offset + page) {
             let item = items[i]
-            let row = R(viewport.minX, viewport.minY + CGFloat(i - offset) * 16, viewport.width, 16)
+            let row = R(viewport.minX, viewport.minY + CGFloat(i - offset) * 19, viewport.width, 19)
             let id = "entry:" + String(i)
             if selection.contains(i) {
                 fill(row, .selectedFace)
             } else if hover == id {
                 fill(row, NSColor.rowInk(selected: false).withAlphaComponent(0.12))
             }
-            let x = row.minX + 6
+            let x = row.minX + 7
             if item.hasDirectoryPath {
-                fill(R(x, row.midY - 4.5, 4.5, 2.5), NSColor(0xffda78))
-                gradient(R(x, row.midY - 3, 11, 7), 0xffedac, 0xe6a63d)
+                fill(R(x, row.midY - 5.5, 5.5, 3.0), NSColor(0xffda78))
+                gradient(R(x, row.midY - 3.5, 13, 8.5), 0xffedac, 0xe6a63d)
             } else {
-                fill(R(x + 1, row.midY - 5, 8, 10), NSColor(0xd5e4ff))
-                for j in [-2, 0, 2] { fill(R(x + 2.5, row.midY + CGFloat(j), 5, 0.8), NSColor(0x28467d)) }
+                fill(R(x + 1, row.midY - 6, 9.5, 12), NSColor(0xd5e4ff))
+                for j in [-2.5, 0, 2.5] { fill(R(x + 3.0, row.midY + CGFloat(j), 6, 0.8), NSColor(0x28467d)) }
             }
             label(
-                item.lastPathComponent, R(x + 16, row.minY, divider - x - 20, 16), 11,
+                item.lastPathComponent, R(x + 19, row.minY, divider - x - 24, 19), 13,
                 .rowInk(selected: selection.contains(i)))
             let kind = item.hasDirectoryPath ? "Folder" : item.pathExtension.uppercased()
-            label(kind, R(divider + 6, row.minY, 62, 16), 11, .rowInk(selected: selection.contains(i)))
+            label(kind, R(divider + 7, row.minY, 74.5, 19), 13, .rowInk(selected: selection.contains(i)))
             hit(id, row)
         }
         if mode == .save {
-            label("Name", R(12, filename.frame.midY - 7, 42, 14), 10.5, .caseInk, bold: true)
-            LibrarySearch.drawGlass(filename.frame.insetBy(dx: -6, dy: -4.5))
+            label("Name", R(14.5, filename.frame.midY - 8.5, 50.5, 17), 12.5, .caseInk, bold: true)
+            LibrarySearch.drawGlass(filename.frame.insetBy(dx: -7, dy: -5.5))
         }
     }
     override func paintFooterSpace(_ space: R) {
         if !errorText.isEmpty {
-            label(errorText, space.insetBy(dx: 4, dy: 0), 10, .caseInk)
+            label(errorText, space.insetBy(dx: 5, dy: 0), 12, .caseInk)
             return
         }
         let count = selection.isEmpty ? items.count : selection.count
-        let lcd = R(space.minX, space.minY, min(97, space.width - (mode == .save ? 82 : 0)), space.height)
+        let lcd = R(space.minX, space.minY, min(116.5, space.width - (mode == .save ? 98.5 : 0)), space.height)
         let suffix = selection.isEmpty ? (count == 1 ? " ITEM" : " ITEMS") : " SELECTED"
         footerDisplay(lcd, text: String(count) + suffix)
         if mode == .save {
-            footerSocket("newFolder", "New Folder", in: R(space.maxX - 78, space.minY, 78, space.height))
+            footerSocket("newFolder", "New Folder", in: R(space.maxX - 93.5, space.minY, 93.5, space.height))
         }
-        footerTrim(from: lcd.maxX, to: space.maxX - (mode == .save ? 78 : 0), midY: space.midY)
+        footerTrim(from: lcd.maxX, to: space.maxX - (mode == .save ? 93.5 : 0), midY: space.midY)
     }
 }

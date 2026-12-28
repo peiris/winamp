@@ -97,10 +97,10 @@
             precondition(prefs.theme == order.last!)
             press(player, "themeNext")
             precondition(prefs.theme == 0)
-            dragThumb(player, endY: 251)
+            dragThumb(player, endY: 301)
             player.displayIfNeeded()
             precondition(player.hits.contains { $0.0 == "theme" + String(order.last!) } && prefs.theme == 0)
-            dragThumb(player, endY: 162)
+            dragThumb(player, endY: 194.5)
             player.displayIfNeeded()
             let second = "theme" + String(order[1])
             let rect = player.hits.first { $0.0 == second }!.1
@@ -258,7 +258,7 @@
             press(player, "queue:3")
             precondition(playlist.selected == [3])
             press(player, "shade")
-            precondition(player.shaded && main.logicalSize == NSSize(width: 354, height: 25))
+            precondition(player.shaded && main.logicalSize == NSSize(width: 425, height: 30))
             press(player, "shade")
             precondition(!player.shaded && main.logicalSize == NSSize(width: 300, height: 200))
             for part in ["\"nope\": 1", "\"seek\": [0, 0, 900, 9]"] {
@@ -468,7 +468,7 @@
                 library.choose("Bookmarks")
                 playlist.offset = 0
                 playlist.selected = []
-                resizeMain(width: 354 * prefs.scale)
+                resizeMain(width: 425 * prefs.scale)
                 refresh()
             }
             press(player, "tab1")
@@ -494,12 +494,12 @@
             press(player, "mute")
             precondition(prefs.muted)
             press(player, "mute")
-            resizeMain(width: 610 * prefs.scale)
+            resizeMain(width: 732 * prefs.scale)
             capture(player, "shade-controls")
             press(player, "time")
             precondition(prefs.remaining)
             press(player, "time")
-            resizeMain(width: 354 * prefs.scale)
+            resizeMain(width: 425 * prefs.scale)
             press(player, "shade")
             press(player, "config")
             precondition(!player.shaded && prefs.showEQ)
@@ -560,7 +560,7 @@
                 popup.close()
             }
             let previousSize = list.logicalSize
-            list.resize(NSSize(width: 354, height: 164))
+            list.resize(NSSize(width: 425, height: 197))
             let count = playlist.rows.count
             press(playlist, "thumb")
             precondition(playlist.offset == 0)
@@ -643,16 +643,16 @@
                 messageUntil = .distantPast
             }
             let x = player.eqLeft
-            click(player, x + 25, 216, "eq")
+            click(player, x + 30, 259, "eq")
             precondition(!prefs.eq && audio.equalizer.bypass)
-            click(player, 199, 56, "eq")
+            click(player, 239, 67, "eq")
             precondition(prefs.eq && !audio.equalizer.bypass)
             press(player, "autoEQ")
             precondition(prefs.autoEQ)
             for i in 0...10 {
                 let cx = x + (i == 0 ? 88.5 : 140.5 + CGFloat(i - 1) * 18)
                 for gain in [12, -12, 0] {
-                    click(player, cx, gain == 12 ? 175 : 233, "band\(i)", count: gain == 0 ? 2 : 1)
+                    click(player, cx, gain == 12 ? 210 : 280, "band\(i)", count: gain == 0 ? 2 : 1)
                     let actual = i == 0 ? audio.equalizer.globalGain : audio.equalizer.bands[i - 1].gain
                     precondition(abs(actual - Float(gain)) < 0.01, "EQ band \(i): \(actual) vs \(gain)")
                     if i > 0 {
@@ -661,7 +661,7 @@
                     }
                 }
             }
-            click(player, x + 88.5, 175, "band0")
+            click(player, x + 106.0, 210, "band0")
             for gain in [12, -12, 0] {
                 press(player, "allBands:\(gain)")
                 precondition(audio.equalizer.globalGain == 12)

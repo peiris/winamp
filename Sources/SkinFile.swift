@@ -83,6 +83,7 @@ struct SkinFile {
         var scale: CGFloat = 1
         var slice: [CGFloat] = []
         var tile = false
+        var isWhole = false
         var motion = SkinMotion()
     }
     private struct Face {
@@ -293,7 +294,8 @@ struct SkinFile {
             art.append(
                 Art(
                     name: key, image: image, scale: scale, slice: slice.map { CGFloat($0) },
-                    tile: options["tile"] as? Bool ?? false, motion: try readMotion(key, options)))
+                    tile: options["tile"] as? Bool ?? false, isWhole: options["whole"] as? Bool ?? false,
+                    motion: try readMotion(key, options)))
         }
         guard Set(art.compactMap(\.image)).count <= 1000 else {
             throw SkinError("skin.json: a skin can use up to 1000 images")
@@ -303,7 +305,7 @@ struct SkinFile {
     private mutating func readMotion(_ key: String, _ options: [String: Any]) throws -> SkinMotion {
         func wrong(_ text: String) -> SkinError { SkinError("skin.json: art \"\(key)\" " + text) }
         let known = [
-            "image", "scale", "slice", "tile", "frames", "direction", "fps", "spin", "follow", "turn", "move",
+            "image", "scale", "slice", "tile", "whole", "frames", "direction", "fps", "spin", "follow", "turn", "move",
             "grow", "while", "loop", "smooth",
         ]
         for option in options.keys.sorted() where !known.contains(option) {
@@ -378,7 +380,7 @@ struct SkinFile {
             content.art[entry.name] = try reading(image) {
                 try SkinArt(
                     data: $0, svg: image.lowercased().hasSuffix(".svg"), scale: entry.scale,
-                    slice: entry.slice, tile: entry.tile, motion: entry.motion)
+                    slice: entry.slice, tile: entry.tile, isWhole: entry.isWhole, motion: entry.motion)
             }
         }
         for (name, face) in fonts {

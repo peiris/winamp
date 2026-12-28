@@ -98,7 +98,7 @@
                     "Keys • " + page.0, text: page.1, primary: "Next", secondary: "Close")
                 let timer = Timer(timeInterval: 0.08, repeats: false) { _ in
                     self.capture(dialog, "keys-\(i)")
-                    self.click(dialog, dialog.w - 105, dialog.h - 20, "secondary")
+                    self.click(dialog, dialog.w - 126, dialog.h - 24, "secondary")
                 }
                 RunLoop.main.add(timer, forMode: .modalPanel)
                 precondition(!dialog.run() && !timer.isValid)
@@ -147,7 +147,7 @@
             precondition(!prefs.showEQ && prefs.queue.shuffle != saved.queue.shuffle)
             press(main, "w", .control)
             precondition(player.shaded)
-            resizeMain(width: 640 * prefs.scale)
+            resizeMain(width: 768 * prefs.scale)
             capture(player, "shade-keys")
             precondition(player.tickerLine.shaded)
             press(main, "w", .control)

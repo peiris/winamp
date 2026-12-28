@@ -1,6 +1,6 @@
 import AppKit
 
-// Winamp Modern's menu face has nine-unit capitals and two units for descenders.
+// Winamp Modern's menu face: capitals are nine cells tall, with two more for descenders.
 // The column masks describe vertical strokes, with the low bit at the top.
 enum SkinType {
     private static let menuLetters: [Character: [Int]] = [
@@ -12,48 +12,83 @@ enum SkinType {
         "r": [504, 16, 8, 8], "s": [144, 296, 328, 144], "t": [254, 264],
         "w": [120, 384, 96, 24, 96, 384, 120], "y": [1024, 1144, 896, 128, 120],
     ]
-    static func strokes(_ columns: [Int], x: Int, into path: CGMutablePath) {
-        for (i, column) in columns.enumerated() {
-            var bits = column
-            var y = 0
-            while bits > 0 {
-                let skip = bits.trailingZeroBitCount
-                bits >>= skip
-                y += skip
-                let height = (~bits).trailingZeroBitCount
-                path.addRect(R(CGFloat(x + i), CGFloat(y), 1, CGFloat(height)))
-                bits >>= height
-                y += height
+    // Whole Retina pixels, mirrored around the middle so that symmetric letters stay symmetric.
+    private static func positions(_ count: Int) -> [CGFloat] {
+        let last = count - 1
+        // An odd number of cells needs an even length, so that the middle stroke has its own pixels.
+        let end = count == 3 ? 6 : last % 2 == 0 ? 2 * (CGFloat(last) * 1.2).rounded() : (CGFloat(last) * 2.4).rounded()
+        return (0..<count).map { i in
+            let near = (CGFloat(min(i, last - i)) * 2.4).rounded()
+            let middle = 2 * i == last
+            return (middle ? end / 2 : 2 * i < last ? near : end - near) / 2
+        }
+    }
+    // Strokes stay one point thick while the letter around them grows by a fifth.
+    @discardableResult
+    static func strokes(_ columns: [Int], x: CGFloat, tall: Int, into path: CGMutablePath) -> CGFloat {
+        guard !columns.isEmpty else { return 0 }
+        let across = positions(columns.count)
+        var down = positions(tall)
+        for i in 1...3 { down.append(down[tall - 1] + CGFloat(i) + 0.5 * CGFloat(i / 2)) }
+        func lit(_ column: Int, _ row: Int) -> Bool {
+            columns.indices.contains(column) && row >= 0 && columns[column] & (1 << row) != 0
+        }
+        for column in columns.indices {
+            for row in down.indices where lit(column, row) {
+                let left = x + across[column]
+                let top = down[row]
+                path.addRect(R(left, top, 1, 1))
+                if lit(column, row + 1) { path.addRect(R(left, top, 1, down[row + 1] - top + 1)) }
+                guard column + 1 < columns.count else { continue }
+                let right = x + across[column + 1]
+                if lit(column + 1, row) { path.addRect(R(left, top, right - left + 1, 1)) }
+                if lit(column + 1, row + 1), !lit(column, row + 1), !lit(column + 1, row) {
+                    let low = down[row + 1]
+                    path.addLines(between: [
+                        P(x: left, y: top), P(x: left + 1, y: top), P(x: right + 1, y: low),
+                        P(x: right + 1, y: low + 1), P(x: right, y: low + 1), P(x: left, y: top + 1),
+                    ])
+                    path.closeSubpath()
+                }
+                if lit(column + 1, row - 1), !lit(column, row - 1), !lit(column + 1, row) {
+                    let high = down[row - 1]
+                    path.addLines(between: [
+                        P(x: left, y: top), P(x: right, y: high), P(x: right + 1, y: high),
+                        P(x: right + 1, y: high + 1), P(x: left + 1, y: top + 1), P(x: left, y: top + 1),
+                    ])
+                    path.closeSubpath()
+                }
             }
         }
+        return across[columns.count - 1] + 1
     }
     private static let headings: [String: CGPath] = {
         var result = [String: CGPath]()
         for word in ["File", "Play", "Options", "View", "Help", "Playlist", "Sort"] {
             let path = CGMutablePath()
-            var x = 0
+            var x: CGFloat = 0
             for (index, c) in word.enumerated() {
                 let columns = menuLetters[c]!
                 if c == "y" { x -= 1 }
-                strokes(columns, x: x, into: path)
+                let width = strokes(columns, x: x, tall: 9, into: path)
                 if index == (word == "View" ? 1 : 0) {
-                    let pad = c == "i" ? 1 : 0
-                    path.addRect(R(CGFloat(x - pad), 10, CGFloat(columns.count + 2 * pad), 1))
+                    let pad: CGFloat = c == "i" ? 1 : 0
+                    path.addRect(R(x - pad, 12, width + 2 * pad, 1))
                 }
-                x += columns.count + 1
+                x += width + 1.5
             }
             result[word] = path
         }
         return result
     }()
     static func heading(_ name: String, in rect: R) {
-        if let font = SkinTheme.current.fitted(name, .menu, 11, rect.width) {
-            label(name, rect, 11, .menuInk, center: true, menuFont: font)
+        if let font = SkinTheme.current.fitted(name, .menu, 13, rect.width) {
+            label(name, rect, 13, .menuInk, center: true, menuFont: font)
             return
         }
         guard let path = headings[name], let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
-        ctx.translateBy(x: floor(rect.midX - path.boundingBoxOfPath.width / 2), y: rect.minY + 3)
+        ctx.translateBy(x: floor(rect.midX - path.boundingBoxOfPath.width / 2), y: rect.minY + 3.5)
         ctx.setFillColor(NSColor.menuInk.cgColor)
         ctx.addPath(path)
         ctx.fillPath()
@@ -62,9 +97,11 @@ enum SkinType {
 }
 
 // A title is laid out once, even when it scrolls. Each lit cell is a vector square.
-// In the main display, digits give the x coordinates for each row, two units apart.
+// In the main display, digits give the cell columns for each row, two cells apart.
 // Extra rows between the normal rows form diagonals and punctuation.
 struct TickerLine {
+    // Two cells are 2.5 points, which is a whole number of Retina pixels.
+    private static func dot(_ cell: Int) -> CGFloat { (CGFloat(cell) * 2.5).rounded(.down) / 2 }
     private static let main: [Character: CGPath] = {
         let rows: [Character: String] = [
             "A": "35 17 1357 17 17", "B": "135 15 1357 17 1357", "C": "357 1 1 1 357",
@@ -99,7 +136,7 @@ struct TickerLine {
             for (offset, lines) in [(0, pattern), (-1, between[c] ?? "")] {
                 for (row, columns) in lines.split(separator: " ").enumerated() {
                     for x in columns.compactMap(\.wholeNumberValue) {
-                        path.addRect(R(CGFloat(x), CGFloat(2 * row + offset), 1, 1))
+                        path.addRect(R(dot(x), dot(2 * row + offset), 1.5, 1.5))
                     }
                 }
             }
@@ -137,7 +174,7 @@ struct TickerLine {
         ]
         return columns.mapValues { cols in
             let path = CGMutablePath()
-            SkinType.strokes(cols, x: 0, into: path)
+            SkinType.strokes(cols, x: 0, tall: 7, into: path)
             return path
         }
     }()
@@ -158,7 +195,7 @@ struct TickerLine {
         self.title = title
         self.shaded = shaded
         if let font = font ?? role.flatMap({ SkinTheme.current.face($0) }) {
-            let size = size ?? (shaded ? 9 : 12)
+            let size = size ?? (shaded ? 11 : 14.5)
             let line = SkinLine(title, font: font, size: size, height: height ?? size)
             custom = line
             width = line.width
@@ -177,7 +214,7 @@ struct TickerLine {
             let text = NSAttributedString(
                 string: run,
                 attributes: [
-                    .font: NSFont.systemFont(ofSize: shaded ? 9 : 11), .foregroundColor: NSColor.white,
+                    .font: NSFont.systemFont(ofSize: shaded ? 11 : 13), .foregroundColor: NSColor.white,
                 ])
             fallback.append((x, text))
             x += ceil(text.size().width)
@@ -187,7 +224,7 @@ struct TickerLine {
             if let glyph = face[Self.substitutes[c] ?? c] {
                 flush()
                 path.addPath(glyph, transform: CGAffineTransform(translationX: x, y: 0))
-                x += shaded ? 6 : 9
+                x += shaded ? 7 : 11.5
             } else {
                 run.append(c)
             }
@@ -204,7 +241,7 @@ struct TickerLine {
             return
         }
         ctx.saveGState()
-        ctx.translateBy(x: x.rounded(), y: floor(midY - (shaded ? 3.5 : 4.5)))
+        ctx.translateBy(x: x.rounded(), y: floor(midY - (shaded ? 4 : 5.5)))
         // At fractional zoom, preserve each column's coverage. Rounding every
         // edge to whole pixels can make one stem twice the weight of its neighbor.
         ctx.setFillColor(ink.cgColor)
@@ -220,7 +257,7 @@ struct TickerLine {
 }
 
 extension SkinType {
-    // Five-unit legends used by the format badges and the playlist time display.
+    // Five-cell legends used by the format badges and the playlist time display.
     private static let letters: [Character: [Int]] = [
         "0": [31, 17, 31], "1": [2, 31], "2": [29, 21, 23], "3": [21, 21, 31], "4": [7, 4, 31],
         "5": [23, 21, 29],
@@ -232,7 +269,7 @@ extension SkinType {
         "R": [31, 5, 27],
         "O": [31, 17, 31], "M": [31, 2, 4, 2, 31], "N": [31, 2, 4, 31], "Q": [15, 9, 31],
         "Y": [3, 28, 3],
-        "U": [31, 16, 31], "A": [30, 5, 30], "V": [15, 16, 15], "I": [17, 31, 17], "D": [31, 17, 14],
+        "U": [31, 16, 31], "A": [30, 5, 30], "V": [7, 24, 7], "I": [17, 31, 17], "D": [31, 17, 14],
         "C": [31, 17, 17], "F": [31, 5, 1], "G": [31, 17, 29],
     ]
     static func micro(_ text: String, in r: R, ink: NSColor) {
@@ -248,16 +285,15 @@ extension SkinType {
             return
         }
         let path = CGMutablePath()
-        var x = 0
+        var x: CGFloat = 0
         for c in text {
             let glyph = letters[c] ?? [0, 0]
-            strokes(glyph, x: x, into: path)
-            x += glyph.count + 1
+            x += strokes(glyph, x: x, tall: 5, into: path) + 1
         }
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
-        let scale = min(1, r.width / CGFloat(max(1, x - 1)))
-        ctx.translateBy(x: (r.midX - CGFloat(x - 1) * scale / 2).rounded(), y: (r.midY - 2.5).rounded())
+        let scale = min(1, r.width / max(1, x - 1))
+        ctx.translateBy(x: (r.midX - (x - 1) * scale / 2).rounded(), y: (r.midY - 3).rounded())
         ctx.scaleBy(x: scale, y: 1)
         ctx.setFillColor(ink.cgColor)
         ctx.addPath(path)

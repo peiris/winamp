@@ -256,7 +256,7 @@ extension App {
                     player.eqFocused.toggle()
                 } else {
                     let menu = id == "themes" ? "Skins" : "Options"
-                    popup.open(menu, in: player, at: P(x: player.w / 2, y: 20))
+                    popup.open(menu, in: player, at: P(x: player.w / 2, y: 24))
                     popup.lists.last?.step(1)
                 }
                 break
@@ -271,11 +271,11 @@ extension App {
             resizeMain()
         case "presets", "loadPreset":
             popup.open(
-                id == "presets" ? "Presets" : "Load Preset", in: player, at: P(x: player.eqLeft + 6, y: 241))
+                id == "presets" ? "Presets" : "Load Preset", in: player, at: P(x: player.eqLeft + 7, y: 289))
             popup.lists.last?.step(1)
         case "system", "visualSettings":
             let surface = event.window?.contentView as? Surface ?? player
-            popup.open(id == "system" ? "System" : "Visualization", in: surface, at: P(x: 5, y: 18))
+            popup.open(id == "system" ? "System" : "Visualization", in: surface, at: P(x: 6, y: 21.5))
             popup.lists.last?.step(1)
         case "toggleScope":
             if video.contentView is VideoView {
@@ -300,7 +300,7 @@ extension App {
                 if surface.hits.contains(where: { $0.0 == heading }) {
                     surface.showHeading(heading)
                 } else {
-                    popup.open(String(id.dropFirst(5)), in: surface, at: P(x: 5, y: 18))
+                    popup.open(String(id.dropFirst(5)), in: surface, at: P(x: 6, y: 21.5))
                 }
                 popup.lists.last?.step(1)
             } else {
@@ -338,7 +338,7 @@ extension LibraryView {
     }
     func toggleShade() {
         guard isQueue, let window = window as? AmpWindow else { return }
-        let height = expandedHeight ?? 25
+        let height = expandedHeight ?? 30
         expandedHeight = expandedHeight == nil ? window.logicalSize.height : nil
         window.resize(NSSize(width: window.logicalSize.width, height: height))
         if expandedHeight == nil { rebuild() }
@@ -347,26 +347,26 @@ extension LibraryView {
     func paintPlaylistShade() {
         let art = SkinTheme.current.paint("windowshade", "playlist", in: content, colors: [.body])
         if art == .none {
-            let frame = rounded(content.insetBy(dx: 0.5, dy: 0.5), corner(6.8))
+            let frame = rounded(content.insetBy(dx: 0.5, dy: 0.5), corner(8.15))
             frame.metal([0xf7f9ff, 0xdce0e9, 0x969fb1, 0x5a6374, 0x788396])
-            Hardware.casing.draw(content, radius: corner(7.6))
+            Hardware.casing.draw(content, radius: corner(9.1))
             frame.edge(NSColor(0x121725), 1)
         }
         hit("drag", content)
-        windowKey("system", R(5, 6, 12, 12))
-        let lcd = R(22, 3, w - 60, 18)
+        windowKey("system", R(6, 7, 14.5, 14.5))
+        let lcd = R(26.5, 3.5, w - 72, 21.5)
         if SkinTheme.current.paint("miniDisplay", in: lcd, colors: [.display, .shadeInk]) == .none {
-            rounded(lcd, 4).metal(
+            rounded(lcd, 5).metal(
                 [0x091631, 0x2e518a, 0x101f4b], SkinTheme.current.isInstalled ? .display : .body)
         }
         let text = app.current.map { "\(app.prefs.queue.index+1). " + $0.title } ?? "PLAYLIST EDITOR"
-        NSBezierPath(rect: lcd.insetBy(dx: 4, dy: 0)).clipped {
+        NSBezierPath(rect: lcd.insetBy(dx: 5, dy: 0)).clipped {
             TickerLine(text, shaded: true, role: .title).draw(
-                x: 26, midY: lcd.midY,
+                x: 31, midY: lcd.midY,
                 ink: SkinTheme.current.isInstalled ? NSColor(0xffffff, .shadeInk) : .white)
         }
-        windowKey("shade", R(w - 31, 6, 12, 12))
-        windowKey("pl", R(w - 18, 6, 12, 12))
+        windowKey("shade", R(w - 37, 7, 14.5, 14.5))
+        windowKey("pl", R(w - 21.5, 7, 14.5, 14.5))
     }
 }
 

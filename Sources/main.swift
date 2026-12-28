@@ -15,9 +15,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let testing = false
     #endif
     var prefs = Settings()
-    let main = AmpWindow("winamp-mac", NSSize(width: 354, height: 164))
-    let lib = AmpWindow("Media Library", NSSize(width: 798, height: 349))
-    let list = AmpWindow("Playlist Editor", NSSize(width: 354, height: 265))
+    static let startWidth: CGFloat = 425
+    let main = AmpWindow("winamp-mac", NSSize(width: startWidth, height: 197))
+    let lib = AmpWindow("Media Library", NSSize(width: startWidth, height: 419))
+    let list = AmpWindow("Playlist Editor", NSSize(width: startWidth, height: 318))
     let video = AmpWindow("Video", VideoView.normalSize)
     let player = PlayerView(frame: .zero)
     let library = LibraryView(queue: false)
@@ -110,15 +111,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let factor = restoredWindows.contains(win.title) ? previous : 1
             let size = NSSize(width: win.frame.width / factor, height: win.frame.height / factor)
             if win === list {
-                win.resize(restoreList ? size : NSSize(width: 354, height: 265))
+                win.resize(restoreList ? size : NSSize(width: Self.startWidth, height: 318))
             } else {
                 win.resizeToFit(size)
             }
         }
-        let restoredWidth = restoredWindows.contains(main.title) ? main.frame.width / previous : 354
+        let restoredWidth = restoredWindows.contains(main.title) ? main.frame.width / previous : Self.startWidth
         resizeMain(width: restoredWidth * prefs.scale)
         if docked {
-            list.resize(NSSize(width: player.w, height: restoreList ? playlist.h : 265))
+            list.resize(NSSize(width: player.w, height: restoreList ? playlist.h : 318))
             list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
         }
         lib.keepOnScreen()
@@ -232,8 +233,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func position() {
         let screen = NSScreen.main?.visibleFrame ?? R(0, 0, 1440, 900)
-        let left = round(screen.midX - 399)
-        let top = min(screen.maxY, round(screen.midY + 260))
+        let left = round(screen.midX - Self.startWidth * prefs.scale / 2)
+        let top = min(screen.maxY, round(screen.midY + 312))
         main.setFrameTopLeftPoint(P(x: left, y: top))
         lib.setFrameTopLeftPoint(P(x: left, y: top - main.frame.height))
         list.setFrameTopLeftPoint(P(x: left, y: main.frame.minY))
@@ -282,7 +283,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         main.adoptSkin { size in
             let size = NSSize(width: width.map { $0 / scale } ?? size.width, height: height ?? size.height)
             let plain = player.skinPlan == nil
-            main.resize(plain ? NSSize(width: max(354, size.width), height: player.bodyHeight) : size)
+            main.resize(plain ? NSSize(width: max(Self.startWidth, size.width), height: player.bodyHeight) : size)
         }
         for win in [lib, video, list] where win.zoomFactor != scale {
             let size = win.preferredSize ?? win.logicalSize
@@ -295,7 +296,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if docked {
             if sameWidth && playlist.skinPlan == nil {
-                list.resize(NSSize(width: max(354, main.logicalSize.width), height: list.logicalSize.height))
+                list.resize(NSSize(width: max(Self.startWidth, main.logicalSize.width), height: list.logicalSize.height))
             }
             list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
         }
@@ -321,10 +322,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 list.setFrameTopLeftPoint(P(x: main.frame.minX, y: main.frame.minY))
             }
             if list.frame.minY < area.minY && playlist.expandedHeight == nil {
-                let height = max(164, (main.frame.minY - area.minY) / prefs.scale)
+                let height = max(197, (main.frame.minY - area.minY) / prefs.scale)
                 list.resize(
                     NSSize(
-                        width: playlist.skinPlan == nil ? max(354, player.w) : list.logicalSize.width,
+                        width: playlist.skinPlan == nil ? max(Self.startWidth, player.w) : list.logicalSize.width,
                         height: height))
             }
         } else {

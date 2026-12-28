@@ -7,7 +7,7 @@ struct SkinArchive {
     static let limit = 128 << 20
     private let data: Data
     private var entries = [String: (method: Int, packed: Int, size: Int, offset: Int)]()
-    var names: [String] { Array(entries.keys) }
+    private(set) var names: [String] = []
 
     init(_ url: URL) throws {
         let damaged = SkinError("The skin file is damaged or incomplete")
@@ -26,7 +26,9 @@ struct SkinArchive {
             guard at + 46 + length <= data.count else { throw damaged }
             let raw = data.subdata(in: at + 46..<at + 46 + length)
             let name = String(data: raw, encoding: .utf8) ?? String(data: raw, encoding: .isoLatin1) ?? ""
-            entries[name.replacingOccurrences(of: "\\", with: "/")] = (
+            let path = name.replacingOccurrences(of: "\\", with: "/")
+            names.append(path)
+            entries[path] = (
                 number(at + 10, 2), number(at + 20, 4), number(at + 24, 4), number(at + 42, 4)
             )
             at += 46 + length + number(at + 30, 2) + number(at + 32, 2)
@@ -95,6 +97,7 @@ final class SkinBuilder {
     private(set) var parts = [SkinWindow: Options]()
     private var written = [ObjectIdentifier: String]()
     private var images = [String: CGImage]()
+    private var labels = [SkinLettering.Label]()
 
     init(_ folder: URL, scale: Double) throws {
         self.folder = folder
@@ -157,6 +160,18 @@ final class SkinBuilder {
             "image": try write(image), "scale": 1 / scale, "smooth": SkinEnhancer.isEnabled,
         ].merging(options) { $1 }
     }
+    func label(
+        _ words: String, on names: [String], _ area: R, row: String? = nil, isTitle: Bool = false,
+        isIcon: Bool = false
+    ) {
+        let files = names.compactMap { (art[$0] as? Options)?["image"] as? String }.filter {
+            guard let image = images[$0] else { return false }
+            return R(0, 0, CGFloat(image.width), CGFloat(image.height)).contains(area)
+        }
+        guard !files.isEmpty else { return }
+        let words = words.split(separator: ",").map(String.init)
+        labels.append(.init(words: words, files: files, area: area, row: row, isTitle: isTitle, isIcon: isIcon))
+    }
     func open(_ window: SkinWindow, _ size: NSSize, _ options: Options = [:]) {
         windows[window] = ["size": [size.width, size.height], "scale": scale].merging(options) { $1 }
         parts[window] = [:]
@@ -214,6 +229,36 @@ final class SkinBuilder {
         }
     }
 
+    // Where a picture lies on a larger one, so both come out alike along its edges.
+    private func backdrops() -> [String: (file: String, x: Int, y: Int)] {
+        var result = [String: (file: String, x: Int, y: Int)]()
+        for parts in parts.values {
+            let pictures = parts.compactMap { name, value -> (file: String, frame: R)? in
+                guard let r = (value as? Options)?["frame"] as? [CGFloat], name.hasPrefix("picture."),
+                    let file = (art[name] as? Options)?["image"] as? String, let image = images[file],
+                    image.width == Int(r[2]), image.height == Int(r[3]), r[3] > 60
+                else { return nil }
+                return (file, R(r[0], r[1], r[2], r[3]))
+            }
+            for (name, value) in parts {
+                guard let r = (value as? Options)?["frame"] as? [CGFloat] else { continue }
+                let frame = R(r[0], r[1], r[2], r[3])
+                guard let under = pictures.first(where: { $0.frame.contains(frame) && $0.frame != frame }) else {
+                    continue
+                }
+                for name in [name, "groove." + name] {
+                    for state in ["", ":pressed", ":on"] {
+                        guard let file = (art[name + state] as? Options)?["image"] as? String else { continue }
+                        result[file] = (
+                            under.file, Int(frame.minX - under.frame.minX), Int(frame.minY - under.frame.minY)
+                        )
+                    }
+                }
+            }
+        }
+        return result
+    }
+
     // Frames and letters are cut apart first, so none leaks into the one beside it.
     private func enhance() throws {
         var cells = [String: NSSize]()
@@ -239,6 +284,18 @@ final class SkinBuilder {
                 width: max(1, image.width / (across ? frames : 1)),
                 height: max(1, image.height / (across ? 1 : frames)))
         }
+        let labelled = Set(labels.flatMap(\.files))
+        let (marks, isRendered) = SkinLettering.read(
+            labels, images.filter { labelled.contains($0.key) }.mapValues { SkinPixels($0) })
+        let backdrops = backdrops()
+        let border = 8
+        var pictures = [String: SkinPixels]()
+        for (file, image) in images where isRendered && (cells[file] == nil || backdrops[file] != nil) && !letters.contains(file) {
+            var pixels = SkinPixels(image)
+            for mark in marks[file] ?? [] { mark.erase(&pixels) }
+            pictures[file] = pixels
+        }
+        let bolts = SkinBolts(pictures, backdrops: backdrops, frames: cells.mapValues { Int($0.height) })
         var factors = [String: Double]()
         var rest = images.sorted { $0.value.width * $0.value.height < $1.value.width * $1.value.height }[...]
         while !rest.isEmpty {
@@ -253,16 +310,27 @@ final class SkinBuilder {
             var places = [(file: Int, x: Int, y: Int)]()
             var pieces = [SkinEnhancer.Piece]()
             for (i, (file, image)) in batch.enumerated() {
-                let pixels = SkinPixels(image)
+                var pixels = SkinPixels(image)
+                for mark in marks[file] ?? [] { mark.erase(&pixels) }
+                bolts?.erase(&pixels, file)
                 let width = cells[file].map { Int($0.width) } ?? image.width
                 let height = cells[file].map { Int($0.height) } ?? image.height
+                let under = backdrops[file].flatMap { spot in
+                    images[spot.file].map { image in
+                        var pixels = SkinPixels(image)
+                        bolts?.erase(&pixels, spot.file)
+                        return (pixels: pixels, x: spot.x, y: spot.y)
+                    }
+                }
                 for y in stride(from: 0, to: image.height, by: height) {
                     for x in stride(from: 0, to: image.width, by: width) {
                         places.append((i, x, y))
+                        var piece = pixels.cropped(
+                            x, y, min(width, image.width - x), min(height, image.height - y))
+                        if let under { piece = piece.surrounded(by: under.pixels, under.x, under.y, border) }
                         pieces.append(
                             SkinEnhancer.Piece(
-                                pixels: pixels.cropped(
-                                    x, y, min(width, image.width - x), min(height, image.height - y)),
+                                pixels: piece,
                                 wraps: tiles.contains(file), letters: letters.contains(file)))
                     }
                 }
@@ -270,6 +338,11 @@ final class SkinBuilder {
             var sheets = [SkinPixels?](repeating: nil, count: batch.count)
             for (place, part) in zip(places, SkinEnhancer.enlarge(pieces)) {
                 let image = images[files[place.file]]!
+                var part = part
+                if backdrops[files[place.file]] != nil {
+                    let edge = border * SkinEnhancer.factor
+                    part = part.cropped(edge, edge, part.width - edge * 2, part.height - edge * 2)
+                }
                 let size = (image.width * SkinEnhancer.factor, image.height * SkinEnhancer.factor)
                 if (part.width, part.height) == size {
                     sheets[place.file] = part
@@ -278,6 +351,10 @@ final class SkinBuilder {
                 if sheets[place.file] == nil { sheets[place.file] = SkinPixels(size.0, size.1) }
                 sheets[place.file]!.paste(
                     part, place.x * SkinEnhancer.factor, place.y * SkinEnhancer.factor)
+            }
+            for (i, file) in files.enumerated() {
+                for mark in marks[file] ?? [] { mark.draw(&sheets[i]!, factor: SkinEnhancer.factor) }
+                bolts?.draw(&sheets[i]!, file, factor: SkinEnhancer.factor)
             }
             var saved = [Result<Double, Error>?](repeating: nil, count: files.count)
             let lock = NSLock()
@@ -365,8 +442,8 @@ struct ClassicSkin {
         var files = [String: Data]()
         for name in archive.names {
             let file = (name as NSString).lastPathComponent.lowercased()
-            guard ["bmp", "png", "txt"].contains((file as NSString).pathExtension), files[file] == nil,
-                !name.hasPrefix("__MACOSX")
+            // Winamp unpacks everything into one folder, so the last of several files with one name wins.
+            guard ["bmp", "png", "txt"].contains((file as NSString).pathExtension), !name.hasPrefix("__MACOSX")
             else { continue }
             files[file] = try archive.read(name, limit: SkinFile.fileLimit)
         }
@@ -387,6 +464,7 @@ struct ClassicSkin {
         try shade()
         try playlist()
         try frames()
+        labels()
         try out.finish(name, author: "")
     }
 
@@ -570,7 +648,7 @@ struct ClassicSkin {
                 id, window, id, r,
                 [0, step, step * 2].map { sprite("shufrep", x, y + $0, r.width, r.height) }, on: on)
         }
-        for (id, action, x, sx) in [("eq", "drawer", 219.0, 0.0), ("pl", "playlist", 242, 23)] {
+        for (id, action, x, sx) in [("eq", "drawer", 219.0, 0.0), ("playlist", "playlist", 242, 23)] {
             try button(
                 id, window, action, R(x, 58, 23, 12),
                 [
@@ -645,16 +723,62 @@ struct ClassicSkin {
             "groove.band",
             column(28, 14, 63) { cut(13 + CGFloat($0 % 14) * 15, 164 + CGFloat($0 / 14) * 65, 14, 63) },
             ["frames": 28, "follow": "band"])
-        try out.add("thumb.band", cut(0, 164, 11, 11))
-        try out.add("thumb.band:pressed", cut(0, 176, 11, 11))
+        // Winamp draws these one pixel in from the left of the slider. The clear column keeps them there.
+        func handle(_ top: CGFloat) -> CGImage? {
+            cut(0, top, 11, 11).flatMap { image in
+                SkinBuilder.compose(NSSize(width: 12, height: 11)) { $1(image, R(0, 0, 11, 11)) }
+            }
+        }
+        try out.add("thumb.band", handle(164))
+        try out.add("thumb.band:pressed", handle(176))
         for i in 0...10 {
             let x: CGFloat = i == 0 ? 21 : 60 + CGFloat(i) * 18
-            out.place("band.\(i)", in: window, R(x, y + 38, 14, 63), ["thumb": [11, 11], "track": 14])
+            out.place("band.\(i)", in: window, R(x, y + 38, 14, 63), ["thumb": [12, 11], "track": 14])
         }
         if let graph = cut(0, 294, 113, 19) {
             try picture("eqGraph", window, graph, R(86, y + 17, 113, 19))
             let line = cut(115, 303, 1, 1).map(SkinBuilder.average) ?? "#FFFFFF"
             out.place("curve", in: window, R(86, y + 17, 113, 19), ["color": line])
+        }
+    }
+
+    // Where Winamp's own skin has its lettering. Most skins keep it there.
+    private func labels() {
+        for (id, words, area) in [
+            ("previous", "PREV,BACK,PREVIOUS,REW,RWD", R(3, 5, 15, 11)), ("play", "PLAY,START", R(3, 5, 15, 11)),
+            ("pause", "PAUSE,HOLD,WAIT,PAUS", R(3, 5, 15, 11)), ("stop", "STOP", R(3, 5, 15, 11)),
+            ("next", "NEXT,FWD,SKIP,FF", R(3, 5, 14, 11)), ("open", "OPEN,EJECT,LOAD,NEW,FILE", R(3, 4, 15, 10)),
+            ("repeat", "REPEAT,REP,LOOP,RPT", R(6, 4, 17, 10)),
+            ("shuffle", "SHUFFLE,SHUF,RANDOM,RAND", R(12, 4, 17, 10)), ("eq", "EQ", R(6, 0, 13, 6)),
+            ("playlist", "PL", R(6, 0, 13, 6)), ("eqOn", "ON,PWR,POWER,EQ", R(10, 2, 15, 8)),
+            ("eqAuto", "AUTO", R(17, 2, 15, 8)), ("eqPresets", "PRESET,PRESETS", R(11, 2, 23, 8)),
+        ] { out.label(words, on: ["", ":pressed", ":on"].map { "button.\(id)\($0)" }, area) }
+        out.label("KBPS,RATE,BITRATE,KB/S,kbps", on: ["picture.main"], R(128, 41, 20, 11))
+        out.label("KHZ,FREQUENCY,FREQ,kHz", on: ["picture.main"], R(168, 41, 36, 11))
+        out.label("NASA", on: ["picture.main"], R(243, 94, 19, 9))
+        out.label("PREAMP,PRE-AMP,PRE AMP", on: ["picture.eq"], R(15, 103, 28, 6))
+        for (y, words) in [(45.0, "20,+20,12,+12"), (70, "0"), (96, "20,-20,12,-12")] {
+            out.label(words, on: ["picture.eq"], R(51, y, 12, y == 96 ? 5 : 6))
+        }
+        for (i, name) in ["60,70", "170,180", "310,320", "600,610"].enumerated() {
+            out.label(name, on: ["picture.eq"], R(83 + CGFloat(i) * 18, 103, 19, 6))
+        }
+        for (i, name) in ["1", "3", "6", "12", "14", "16"].enumerated() {
+            out.label(
+                "\(name)K,\(name)k,\(name) k,\(name) K", on: ["picture.eq"],
+                R(155 + CGFloat(i) * 18, 103, 19, 6), row: "bands")
+        }
+        for (i, words) in ["ADD", "REM,SUB,DEL", "SEL", "MISC,OPT,OPTS"].enumerated() {
+            out.label(words, on: ["picture.playlistBottomLeft"], R([16, 45, 74, 102][i], 12, 15, 10))
+        }
+        out.label("LIST,LST,LOAD", on: ["picture.playlistBottomRight"], R(110, 13, 14, 9))
+        for (i, icon) in ["⏮", "▶", "⏸", "⏹", "⏭", "⏏,▲"].enumerated() {
+            out.label(icon, on: ["picture.playlistBottomRight"], R(6 + CGFloat(i) * 9, 27, 9, 4), isIcon: true)
+        }
+        for (id, x, width) in [("title", 60.0, 155.0), ("eqTitle", 60, 155), ("playlistName", 0, 100)] {
+            out.label(
+                "WINAMP,EQUALIZER,WINAMP EQUALIZER,WINAMP PLAYLIST,PLAYLIST,PLAYLIST EDITOR",
+                on: ["picture." + id, "picture.\(id)Off"], R(x, 0, width, 14), isTitle: true)
         }
     }
 
@@ -731,8 +855,16 @@ struct ClassicSkin {
         let held = SkinBuilder.compose(NSSize(width: 13, height: 18)) { _, draw in
             if let image = cut(61, 53, 8, 18) { draw(image, R(5, 0, 8, 18)) }
         }
-        try out.add("scrollKey.thumb", handle, ["slice": [5, 0, 5, 0]])
-        try out.add("scrollKey.thumb:pressed", held, ["slice": [5, 0, 5, 0]])
+        out.art["scrollTrack"] = "none"
+        for (state, image) in [("", handle), (":pressed", held)] {
+            try out.add("scrollKey.thumb" + state, image, ["whole": true])
+            guard sheets["genex"] == nil, let image else { continue }
+            let lying = SkinBuilder.compose(NSSize(width: 18, height: 13)) { context, _ in
+                context.rotate(by: .pi / 2)
+                context.draw(image, in: R(0, -18, 13, 18))
+            }
+            try out.add("scrollKey.thumbAcross" + state, lying, ["whole": true])
+        }
         out.place(
             "list", in: window, R(12, 20, w - 19, h - 58),
             ["anchor": "left right top bottom", "row": 13 / out.scale + 1, "scrollbar": 13, "arrows": false])
@@ -750,7 +882,7 @@ struct ClassicSkin {
             "text.total", in: window, R(w - 143, h - 28, 90, 6),
             pixel.merging(["text": "{selected}/{total}", "anchor": "right bottom"]) { $1 })
         out.place(
-            "text.time", in: window, R(w - 87, h - 15, 30, 6),
+            "text.time", in: window, R(w - 84, h - 15, 30, 6),
             pixel.merging(["text": "{elapsed}", "anchor": "right bottom", "align": "right"]) { $1 })
         try button(
             "plClose", window, "close", R(w - 11, 3, 9, 9), [nil, cut(52, 42, 9, 9)], ["anchor": "right top"])

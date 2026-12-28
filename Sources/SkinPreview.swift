@@ -83,7 +83,7 @@ enum SkinPreview {
         app.library.choose("Recently Played")
         app.library.selected = IndexSet(integer: 2)
         app.script?.fire("start")
-        let video = VideoView(frame: R(0, 0, 354, 260))
+        let video = VideoView(frame: R(0, 0, 425, 312))
         let menu = NSMenu()
         for (title, id) in [
             ("Play", "play"), ("Shuffle", "shuffle"), ("", ""), ("Skins", "skins"), ("Exit", "quit"),
@@ -137,14 +137,14 @@ enum SkinPreview {
         }
         // Each entry measures itself without a position and paints itself with one.
         let left: [(P?) -> NSSize] = [
-            { surface(app.player, NSSize(width: 354, height: 280), at: $0) },
-            { surface(app.playlist, NSSize(width: 354, height: 265), at: $0) },
-            { p in pressed { surface(app.player, NSSize(width: 354, height: 164), at: p) } },
+            { surface(app.player, NSSize(width: 425, height: 336), at: $0) },
+            { surface(app.playlist, NSSize(width: 425, height: 318), at: $0) },
+            { p in pressed { surface(app.player, NSSize(width: 425, height: 197), at: p) } },
         ]
         let right: [(P?) -> NSSize] = [
-            { surface(app.library, NSSize(width: 798, height: 349), at: $0) },
-            { p in shaded { surface(app.player, NSSize(width: 640, height: 25), at: p) } },
-            { surface(video, NSSize(width: 354, height: 260), at: $0) },
+            { surface(app.library, NSSize(width: 958, height: 419), at: $0) },
+            { p in shaded { surface(app.player, NSSize(width: 768, height: 30), at: p) } },
+            { surface(video, NSSize(width: 425, height: 312), at: $0) },
             { p in
                 if let p, let context = NSGraphicsContext.current?.cgContext {
                     context.saveGState()

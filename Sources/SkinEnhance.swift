@@ -50,6 +50,18 @@ struct SkinPixels {
         }
         return part
     }
+    func surrounded(by picture: SkinPixels, _ x: Int, _ y: Int, _ border: Int) -> SkinPixels {
+        var result = SkinPixels(width + border * 2, height + border * 2)
+        for row in 0..<result.height {
+            let fromY = min(picture.height - 1, max(0, y + row - border))
+            for column in 0..<result.width {
+                let from = (fromY * picture.width + min(picture.width - 1, max(0, x + column - border))) * 4
+                for c in 0..<4 { result.values[(row * result.width + column) * 4 + c] = picture.values[from + c] }
+            }
+        }
+        result.paste(self, border, border)
+        return result
+    }
     mutating func paste(_ part: SkinPixels, _ x: Int, _ y: Int) {
         for row in 0..<part.height {
             let to = ((y + row) * width + x) * 4
@@ -58,17 +70,12 @@ struct SkinPixels {
                 with: part.values[row * part.width * 4..<(row + 1) * part.width * 4])
         }
     }
-    var isSolid: Bool { stride(from: 3, to: values.count, by: 4).allSatisfy { values[$0] == 1 } }
-
-    var isShaded: Bool {
-        var colors = Set<Int>()
-        var count = 0
-        for i in stride(from: 0, to: values.count, by: 4) where values[i + 3] > 0 {
-            count += 1
-            colors.insert((0..<3).reduce(0) { $0 << 8 | Int(values[i + $1] * 255) })
+    var colors: [SIMD4<Float>] {
+        stride(from: 0, to: values.count, by: 4).map {
+            SIMD4(values[$0], values[$0 + 1], values[$0 + 2], values[$0 + 3])
         }
-        return colors.count > 2000 || colors.count * 5 > count * 2
     }
+    var isSolid: Bool { stride(from: 3, to: values.count, by: 4).allSatisfy { values[$0] == 1 } }
 
     // Clear pixels take the color beside them, so no dark rim grows around a cut-out shape.
     func bled() -> SkinPixels {
@@ -129,15 +136,7 @@ enum SkinEnhancer {
     }
 
     static func enlarge(_ pieces: [Piece]) -> [SkinPixels] {
-        var results = [SkinPixels?](repeating: nil, count: pieces.count)
-        let isPainted = pieces.map { !$0.letters && $0.pixels.isShaded }
-        for (network, painted) in [(SkinNetwork.painted, true), (SkinNetwork.drawn, false)] {
-            let chosen = pieces.indices.filter { isPainted[$0] == painted }
-            guard let network, !chosen.isEmpty else { continue }
-            for (index, result) in zip(chosen, network.enlarge(chosen.map { pieces[$0] })) {
-                results[index] = result
-            }
-        }
+        var results: [SkinPixels?] = SkinNetwork.shared?.enlarge(pieces) ?? pieces.map { _ in nil }
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: pieces.count) { i in
             let source = pieces[i].pixels.bled()
@@ -147,15 +146,87 @@ enum SkinEnhancer {
             lock.unlock()
             if made == nil {
                 made = redraw(source)
-            } else if isPainted[i] {
+            } else if pieces[i].letters {
+                ink(&made!, source)
+            } else {
                 settle(&made!, source, wraps: pieces[i].wraps)
-                check(&made!, source)
             }
             lock.lock()
             results[i] = made
             lock.unlock()
         }
         return results.map { $0! }
+    }
+
+    // The network washes small smoothed letters into their background. Here each pixel between the two
+    // moves to the nearer one. Other colors nearby mean that this is no lettering.
+    private static func ink(_ large: inout SkinPixels, _ source: SkinPixels) {
+        let (w, h) = (source.width, source.height)
+        let colors = source.colors
+        let smoothed = findSmoothed(colors, w, h)
+        guard smoothed.contains(true) else { return }
+        func count(_ marks: [Bool], _ x: Int, _ y: Int, _ reach: Int) -> Int {
+            var sum = 0
+            for ny in max(0, y - reach)...min(h - 1, y + reach) {
+                for nx in max(0, x - reach)...min(w - 1, x + reach) where marks[ny * w + nx] { sum += 1 }
+            }
+            return sum
+        }
+        let dense = smoothed.indices.map { count(smoothed, $0 % w, $0 / w, 2) >= 8 }
+        let lettering = dense.indices.map { count(dense, $0 % w, $0 / w, 1) > 0 ? Float(1) : 0 }
+        let (width, height) = (large.width, large.height)
+        let before = large.colors
+        let reach = 6
+        var disc: [(x: Int, y: Int)] = []
+        for y in -reach...reach {
+            for x in -reach...reach where x * x + y * y <= reach * reach + 1 { disc.append((x, y)) }
+        }
+        func ramp(_ value: Float) -> Float { min(1, max(0, value)) }
+        for y in 0..<height {
+            let (y0, y1, ty) = between(y, h)
+            for x in 0..<width {
+                let (x0, x1, tx) = between(x, w)
+                let top: Float = simd_mix(lettering[y0 * w + x0], lettering[y0 * w + x1], tx)
+                let low: Float = simd_mix(lettering[y1 * w + x0], lettering[y1 * w + x1], tx)
+                var amount: Float = simd_mix(top, low, ty)
+                guard amount > 0 else { continue }
+                let near: [Color] = disc.map { step in
+                    let row = min(height - 1, max(0, y + step.y))
+                    return before[row * width + min(width - 1, max(0, x + step.x))]
+                }
+                let lights: [Float] = near.map(light)
+                let (least, most) = (lights.min()!, lights.max()!)
+                amount *= ramp((most - least - 0.12) / 0.12)
+                guard amount > 0 else { continue }
+                var (dark, bright) = (Color.zero, Color.zero)
+                var (darks, brights) = (Float(0), Float(0))
+                for (color, value) in zip(near, lights) {
+                    let place: Float = (value - least) / (most - least)
+                    let a: Float = ramp((0.35 - place) / 0.15)
+                    let b: Float = ramp((place - 0.7) / 0.15)
+                    dark += color * a
+                    darks += a
+                    bright += color * b
+                    brights += b
+                }
+                dark /= darks
+                bright /= brights
+                let span = bright - dark
+                let length = max(0.0001, simd_dot(span, span))
+                func stray(_ color: Color) -> Float {
+                    let along: Float = ramp(simd_dot(color - dark, span) / length)
+                    return simd_abs(color - (dark + span * along)).max()
+                }
+                amount *= ramp((0.2 - near.map(stray).max()!) / 0.06)
+                let color = before[y * width + x]
+                let t: Float = simd_dot(color - dark, span) / length
+                amount *= ramp(min(t, 1 - t) / 0.08)
+                guard amount > 0 else { continue }
+                let clean: Color = dark + span * ramp(0.5 + (t - 0.5) * 6)
+                let result = color + (clean - color) * amount
+                for c in 0..<4 { large.values[(y * width + x) * 4 + c] = result[c] }
+            }
+        }
     }
 
     // The network drifts in brightness. Bring each area back to the color it had.
@@ -197,49 +268,6 @@ enum SkinEnhancer {
                         * tx
                     large.values[i + c] += top * (1 - ty) + low * ty
                 }
-            }
-        }
-    }
-
-    // Shrunk again, a good enlargement gives the original back. Where it does not, the network has
-    // redrawn something it misread, usually small words, so the redrawn pixels take over there.
-    private static func check(_ large: inout SkinPixels, _ source: SkinPixels) {
-        let small = large.halved(factor)
-        let (w, h) = (source.width, source.height)
-        var off = [Float](repeating: 0, count: w * h)
-        for i in off.indices {
-            let alpha = source.values[i * 4 + 3]
-            for c in 0..<4 {
-                let gap = (small.values[i * 4 + c] - source.values[i * 4 + c]) * (c < 3 ? alpha : 1)
-                off[i] = max(off[i], gap * gap)
-            }
-        }
-        var doubt = [Float](repeating: 0, count: w * h)
-        for y in 0..<h {
-            for x in 0..<w {
-                var sum: Float = 0
-                var count: Float = 0
-                for ny in max(0, y - 1)...min(h - 1, y + 1) {
-                    for nx in max(0, x - 1)...min(w - 1, x + 1) {
-                        sum += off[ny * w + nx]
-                        count += 1
-                    }
-                }
-                doubt[y * w + x] = min(1, max(0, ((sum / count).squareRoot() - 0.06) / 0.025))
-            }
-        }
-        guard doubt.contains(where: { $0 > 0 }) else { return }
-        let drawn = redraw(source)
-        for y in 0..<large.height {
-            let (y0, y1, ty) = between(y, h)
-            for x in 0..<large.width {
-                let (x0, x1, tx) = between(x, w)
-                let top = doubt[y0 * w + x0] * (1 - tx) + doubt[y0 * w + x1] * tx
-                let low = doubt[y1 * w + x0] * (1 - tx) + doubt[y1 * w + x1] * tx
-                let share = top * (1 - ty) + low * ty
-                guard share > 0 else { continue }
-                let i = (y * large.width + x) * 4
-                for c in 0..<4 { large.values[i + c] += (drawn.values[i + c] - large.values[i + c]) * share }
             }
         }
     }
@@ -303,11 +331,7 @@ enum SkinEnhancer {
     static func redraw(_ source: SkinPixels) -> SkinPixels {
         let (w, h) = (source.width, source.height)
         var result = SkinPixels(w * factor, h * factor)
-        let colors = (0..<w * h).map { i in
-            Color(
-                source.values[i * 4], source.values[i * 4 + 1], source.values[i * 4 + 2],
-                source.values[i * 4 + 3])
-        }
+        let colors = source.colors
         let smoothed = findSmoothed(colors, w, h)
         result.values.withUnsafeMutableBufferPointer { to in
             let output = to
@@ -467,27 +491,24 @@ enum SkinEnhancer {
     }
 }
 
-// Both files hold Real-ESRGAN's small animation model (realesr-animevideov3), see
-// Assets/Real-ESRGAN-License.txt. SkinDrawn is trained further on generated player artwork.
+// The network is Real-ESRGAN's RealESRGAN_x4plus_anime_6B, see Assets/Real-ESRGAN-License.txt, trained further on
+// generated player artwork and on the skins of the Winamp Skin Museum.
 // The weights are its layers in order as 16 bit numbers. Every run uses one tile size, since the
 // graph compiles again for each new one and gives wrong pixels for very large ones.
 final class SkinNetwork {
-    static let painted = SkinNetwork("SkinEnhancer")
-    static let drawn = SkinNetwork("SkinDrawn")
-    private static let layers = 16
+    static let shared = SkinNetwork()
     private static let side = 256
-    private static let margin = 10
+    private static let margin = 16
     private let graph = MPSGraph()
     private let input: MPSGraphTensor
     private let output: MPSGraphTensor
     private let queue: MTLCommandQueue
     private let device: MPSGraphDevice
 
-    private init?(_ name: String) {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "bin"),
+    private init?() {
+        guard let url = Bundle.main.url(forResource: "SkinEnhancer", withExtension: "bin"),
             let data = try? Data(contentsOf: url), let gpu = MTLCreateSystemDefaultDevice(),
-            let queue = gpu.makeCommandQueue(),
-            data.count == 2 * (Self.layers * 36928 + 1792 + 27696 + (Self.layers + 1) * 64)
+            let queue = gpu.makeCommandQueue(), data.count == 8_935_558
         else { return nil }
         self.queue = queue
         device = MPSGraphDevice(mtlDevice: gpu)
@@ -504,25 +525,46 @@ final class SkinNetwork {
             paddingStyle: .TF_SAME, dataLayout: .NCHW, weightsLayout: .OIHW)!
         input = graph.placeholder(
             shape: [1, 3, Self.side, Self.side] as [NSNumber], dataType: .float32, name: nil)
-        let start = graph.cast(input, to: .float16, name: "start")
-        var x = start
+        var x = graph.cast(input, to: .float16, name: "start")
         func convolve(_ from: Int, _ to: Int) {
             x = graph.convolution2D(x, weights: take([to, from, 3, 3]), descriptor: style, name: nil)
             x = graph.addition(x, take([to], as: [1, to, 1, 1]), name: nil)
         }
-        for i in 0...Self.layers {
-            convolve(i == 0 ? 3 : 64, 64)
-            x = graph.leakyReLU(with: x, alphaTensor: take([64], as: [1, 64, 1, 1]), name: nil)
+        func bend() { x = graph.leakyReLU(with: x, alpha: 0.2, name: nil) }
+        func add(_ base: MPSGraphTensor, _ share: Double) {
+            x = graph.addition(
+                base, graph.multiplication(x, graph.constant(share, dataType: .float16), name: nil), name: nil)
         }
-        convolve(64, 48)
-        let base = (0..<3).flatMap {
-            Array(
-                repeating: graph.sliceTensor(start, dimension: 1, start: $0, length: 1, name: nil), count: 16)
+        convolve(3, 64)
+        let first = x
+        for _ in 0..<6 {
+            let block = x
+            for _ in 0..<3 {
+                var seen = [x]
+                for i in 0..<5 {
+                    x = i == 0 ? seen[0] : graph.concatTensors(seen, dimension: 1, name: nil)
+                    convolve(64 + 32 * i, i < 4 ? 32 : 64)
+                    if i < 4 {
+                        bend()
+                        seen.append(x)
+                    }
+                }
+                add(seen[0], 0.2)
+            }
+            add(block, 0.2)
         }
-        x = graph.addition(x, graph.concatTensors(base, dimension: 1, name: nil), name: nil)
-        x = graph.depth(
-            toSpace2DTensor: x, widthAxis: 3, heightAxis: 2, depthAxis: 1, blockSize: SkinEnhancer.factor,
-            usePixelShuffleOrder: true, name: nil)
+        convolve(64, 64)
+        add(first, 1)
+        for scale in [2, 4] {
+            x = graph.resize(
+                x, size: [Self.side * scale, Self.side * scale] as [NSNumber], mode: .nearest,
+                centerResult: true, alignCorners: false, layout: .NCHW, name: nil)
+            convolve(64, 64)
+            bend()
+        }
+        convolve(64, 64)
+        bend()
+        convolve(64, 3)
         output = graph.cast(x, to: .float32, name: "result")
     }
 

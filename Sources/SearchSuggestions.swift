@@ -94,15 +94,15 @@ final class SearchSuggestions {
         guard !items.isEmpty else { return }
         let bar = view.searchBar
         let left = bar.submit.minX
-        let rowHeight: CGFloat = 18
+        let rowHeight: CGFloat = 21.5
         let panel = R(
-            left - 2, bar.bounds.maxY - 1, bar.bounds.maxX - left + 1,
-            CGFloat(items.count) * rowHeight + 5)
-        let rim = rounded(panel, 3)
+            left - 2.5, bar.bounds.maxY - 1, bar.bounds.maxX - left + 1,
+            CGFloat(items.count) * rowHeight + 6)
+        let rim = rounded(panel, 3.5)
         rim.metal([0xaab6ca, 0xf1f5ff, 0x939fb5])
         rim.edge(NSColor(0x11192d), 0.9)
-        let interior = panel.insetBy(dx: 2, dy: 2)
-        let well = rounded(interior, 1.3)
+        let interior = panel.insetBy(dx: 2.5, dy: 2.5)
+        let well = rounded(interior, 1.55)
         well.metal([0x132d5b, 0x1c3d7d, 0x18366b], .list)
         well.edge(NSColor(0x050f25), 0.8)
         for (i, text) in items.enumerated() {
@@ -119,7 +119,7 @@ final class SearchSuggestions {
                 ink: .rowInk(selected: highlighted))
             let x = bar.text.minX
             label(
-                text, R(x, y, row.maxX - x - 6, rowHeight), 11, .rowInk(selected: highlighted),
+                text, R(x, y, row.maxX - x - 7, rowHeight), 13, .rowInk(selected: highlighted),
                 menuFont: view.search.font)
             view.hit(id, row)
         }

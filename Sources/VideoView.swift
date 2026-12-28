@@ -2,15 +2,15 @@ import AVFoundation
 import AppKit
 
 final class VideoView: Surface {
-    static let normalSize = NSSize(width: 512, height: 315)
-    static let doubleSize = NSSize(width: 968, height: 577)
+    static let normalSize = NSSize(width: 614, height: 378)
+    static let doubleSize = NSSize(width: 1162, height: 692)
     let movie = AVPlayerLayer()
     private var preview: CGFloat?
     private var travel: ClosedRange<CGFloat> = 0...1
     override var skinWindow: SkinWindow? { .video }
     var screenRect: R {
         skinLayout.map { $0.part("screen")?.frame ?? .zero }
-            ?? R(6, 22, max(1, w - 12), max(1, h - 22 - Footer.height))
+            ?? R(7, 26.5, max(1, w - 14.5), max(1, h - 26.5 - Footer.height))
     }
     var footerRect: R { skinLayout != nil ? .zero : R(0, h - Footer.height, w, Footer.height) }
 
@@ -75,19 +75,19 @@ final class VideoView: Surface {
         CATransaction.commit()
     }
     override func paint() {
-        paintCase("video", below: 17, controls: 48)
+        paintCase("video", below: 20.5, controls: 57.5)
         titlebar("VIDEO • YOUTUBE", "video")
-        Hardware.searchBezel.draw(screenRect.insetBy(dx: -2, dy: -2), as: "socket", radius: 4)
+        Hardware.searchBezel.draw(screenRect.insetBy(dx: -2.5, dy: -2.5), as: "socket", radius: 5)
         fill(screenRect, .black)
         paintFooter()
-        grip(R(w - 18, h - 18, 17, 17))
-        hit("resize", R(w - 17, h - 17, 17, 17))
+        grip(R(w - 21.5, h - 21.5, 20.5, 20.5))
+        hit("resize", R(w - 20.5, h - 20.5, 20.5, 20.5))
     }
 
     private func paintFooter() {
         let footer = Footer(size)
         footer.draw()
-        let key = footer.leadingKey(width: 56)
+        let key = footer.leadingKey(width: 67)
         let paused = app.status == .paused
         footerSocket(paused ? "play" : "pause", paused ? "Play" : "Pause", in: key)
         let elapsed = preview.map { $0 * app.duration } ?? app.elapsed
@@ -96,10 +96,10 @@ final class VideoView: Surface {
         footerDisplay(display, text: remaining ? "-" + trackTime(app.duration - elapsed) : trackTime(elapsed))
         hit("time", display)
 
-        let actions = footer.actions.insetBy(dx: 5, dy: 4)
-        let sizes = R(actions.minX, actions.minY, 78, actions.height)
-        Hardware.linkSocket.draw(sizes, radius: 5.5)
-        let face = sizes.insetBy(dx: 1.7, dy: 1.7)
+        let actions = footer.actions.insetBy(dx: 6, dy: 5)
+        let sizes = R(actions.minX, actions.minY, 93.5, actions.height)
+        Hardware.linkSocket.draw(sizes, radius: 6.5)
+        let face = sizes.insetBy(dx: 2.05, dy: 2.05)
         let half = (face.width - 1) / 2
         footerKey(
             "normalVideo", "1×", in: R(face.minX, face.minY, half, face.height),
@@ -107,19 +107,19 @@ final class VideoView: Surface {
         footerKey(
             "doubleVideo", "2×", in: R(face.midX + 0.5, face.minY, half, face.height),
             active: (window as? AmpWindow)?.preferredSize == Self.doubleSize)
-        let external = R(actions.maxX - 107, actions.minY, 107, actions.height)
+        let external = R(actions.maxX - 128.5, actions.minY, 128.5, actions.height)
         footerSocket("external", "Open on YouTube", in: external)
 
-        let rail = R(sizes.maxX + 7, key.midY - 3, external.minX - sizes.maxX - 14, 6)
-        guard rail.width >= 28 else { return }
-        travel = (rail.minX + 9)...(rail.maxX - 9)
+        let rail = R(sizes.maxX + 8.5, key.midY - 3.5, external.minX - sizes.maxX - 17, 7)
+        guard rail.width >= 34 else { return }
+        travel = (rail.minX + 11)...(rail.maxX - 11)
         if app.duration > 0 {
             let x =
                 travel.lowerBound + (preview ?? app.player.seekFraction)
                 * (travel.upperBound - travel.lowerBound)
             groove(rail, "seek", fillTo: x)
-            thumb(R(x - 9, key.midY - 4.5, 18, 9), "seek", down: pressed == "seek")
-            hit("seek", rail.insetBy(dx: 0, dy: -7))
+            thumb(R(x - 11, key.midY - 5.5, 21.5, 11), "seek", down: pressed == "seek")
+            hit("seek", rail.insetBy(dx: 0, dy: -8.5))
         } else {
             Hardware.trim.draw(rail)
         }
@@ -136,6 +136,6 @@ final class VideoView: Surface {
         super.mouseUp(with: event)
     }
     override func resizeWindow(_ width: CGFloat, _ height: CGFloat) {
-        super.resizeWindow(max(488, width), max(307, height))
+        super.resizeWindow(max(586, width), max(369, height))
     }
 }

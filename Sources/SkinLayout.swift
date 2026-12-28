@@ -28,7 +28,7 @@ struct SkinLayout {
         var thumb: NSSize?
         var track: CGFloat?
         var row: CGFloat = 13.5
-        var bar = LibraryScrollBar.width
+        var bar: CGFloat = 14
         var arrows = true
         var style: Style?
         var vertical = false

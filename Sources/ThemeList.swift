@@ -2,7 +2,7 @@ import AppKit
 
 final class ThemeList {
     private let page = 4
-    private let rowHeight: CGFloat = 18.5
+    private let rowHeight: CGFloat = 22.0
     private var limit: Int { max(0, SkinTheme.all.count - page) }
     private var first = 0
     private var grab: CGFloat = 0
@@ -12,11 +12,11 @@ final class ThemeList {
 
     private func bar(_ view: PlayerView) -> LibraryScrollBar {
         LibraryScrollBar(
-            viewport: R(view.eqLeft + 10, 167, 192, 81), page: CGFloat(page),
+            viewport: R(view.eqLeft + 12, 200.5, 230.5, 97), page: CGFloat(page),
             maximum: CGFloat(limit), position: CGFloat(first))
     }
     func contains(_ point: P, in view: PlayerView) -> Bool {
-        R(view.eqLeft + 6, 163, 214, 89).contains(point)
+        R(view.eqLeft + 7, 195.5, 257, 107).contains(point)
     }
     func select(_ index: Int) {
         selection = min(SkinTheme.all.count - 1, max(0, index))
@@ -89,22 +89,22 @@ final class ThemeList {
         let x = view.eqLeft
         // The recessed list continues around the curved shoulder under the legend.
         let well = NSBezierPath()
-        well.move(to: P(x: edge - 6, y: 163))
+        well.move(to: P(x: edge - 7, y: 195.5))
         well.curve(
-            to: P(x: edge + 5, y: 173), controlPoint1: P(x: edge + 2, y: 163),
-            controlPoint2: P(x: edge + 5, y: 165))
-        well.line(to: P(x: edge + 5, y: 201))
+            to: P(x: edge + 6, y: 207.5), controlPoint1: P(x: edge + 2.5, y: 195.5),
+            controlPoint2: P(x: edge + 6, y: 198))
+        well.line(to: P(x: edge + 6, y: 241))
         well.curve(
-            to: P(x: edge + 32, y: 228), controlPoint1: P(x: edge + 5, y: 217),
-            controlPoint2: P(x: edge + 15, y: 228))
-        well.line(to: P(x: x + 302, y: 228))
-        well.appendArc(withCenter: P(x: x + 302, y: 240.5), radius: 12.5, startAngle: -90, endAngle: 90)
-        well.line(to: P(x: x + 12, y: 253))
+            to: P(x: edge + 38.5, y: 273.5), controlPoint1: P(x: edge + 6, y: 260.5),
+            controlPoint2: P(x: edge + 18, y: 273.5))
+        well.line(to: P(x: x + 362.5, y: 273.5))
+        well.appendArc(withCenter: P(x: x + 362.5, y: 288.5), radius: 15.0, startAngle: -90, endAngle: 90)
+        well.line(to: P(x: x + 14.5, y: 303.5))
         well.curve(
-            to: P(x: x + 5, y: 245), controlPoint1: P(x: x + 7, y: 253), controlPoint2: P(x: x + 5, y: 250))
-        well.line(to: P(x: x + 5, y: 172))
+            to: P(x: x + 6, y: 294), controlPoint1: P(x: x + 8.5, y: 303.5), controlPoint2: P(x: x + 6, y: 300))
+        well.line(to: P(x: x + 6, y: 206.5))
         well.curve(
-            to: P(x: x + 13, y: 163), controlPoint1: P(x: x + 5, y: 166), controlPoint2: P(x: x + 8, y: 163))
+            to: P(x: x + 15.5, y: 195.5), controlPoint1: P(x: x + 6, y: 199), controlPoint2: P(x: x + 9.5, y: 195.5))
         well.close()
         well.metal([0x47546d, 0x8693ad, 0x6a7890, 0x94a1b9])
         well.edge(NSColor(0x616b84), 0.8)
@@ -113,31 +113,31 @@ final class ThemeList {
         for row in 0..<page where first + row < SkinTheme.all.count {
             let index = SkinTheme.order[first + row]
             let id = "theme" + String(index)
-            let rect = R(list.minX + 2.5, list.minY + 3 + CGFloat(row) * rowHeight, list.width - 5, rowHeight)
+            let rect = R(list.minX + 3.0, list.minY + 3.5 + CGFloat(row) * rowHeight, list.width - 6, rowHeight)
             let selected = index == selection
             if selected || view.hover == id { fill(rect, highlight.withAlphaComponent(selected ? 1 : 0.32)) }
             label(
-                SkinTheme.all[index].name, rect.insetBy(dx: 2, dy: 0), 11.5,
+                SkinTheme.all[index].name, rect.insetBy(dx: 2.5, dy: 0), 14.0,
                 selected ? NSColor.white.legible(on: highlight) : .white, bold: selected)
             view.hit(id, rect)
         }
         rail.draw(in: view)
         let ink = NSColor(0x233053).legible(on: NSColor(0xe3e7f0))
-        let font = NSFont(name: "Arial-Black", size: 16) ?? .systemFont(ofSize: 16, weight: .black)
+        let font = NSFont(name: "Arial-Black", size: 19) ?? .systemFont(ofSize: 19, weight: .black)
         let title = NSAttributedString(
-            string: "COLOR", attributes: [.font: font, .kern: 1.75, .foregroundColor: ink])
-        title.draw(at: P(x: x + 308 - title.size().width, y: 177))
+            string: "COLOR", attributes: [.font: font, .kern: 2.1, .foregroundColor: ink])
+        title.draw(at: P(x: x + 369.5 - title.size().width, y: 212.5))
         let subtitle = NSAttributedString(
             string: "THEMES",
             attributes: [
-                .font: NSFont(name: "Arial-BoldMT", size: 10.5) ?? font, .kern: 1.2, .foregroundColor: ink,
+                .font: NSFont(name: "Arial-BoldMT", size: 12.5) ?? font, .kern: 1.45, .foregroundColor: ink,
             ])
-        subtitle.draw(at: P(x: x + 307 - subtitle.size().width, y: 194.5))
-        let arrows = R(x + 222, 233, 25, 15)
+        subtitle.draw(at: P(x: x + 368.5 - subtitle.size().width, y: 233.5))
+        let arrows = R(x + 266.5, 279.5, 30, 18)
         for (i, id) in ["themePrevious", "themeNext"].enumerated() {
             let half = R(
                 arrows.minX + CGFloat(i) * arrows.width / 2, arrows.minY, arrows.width / 2, arrows.height)
-            view.hit(id, half.insetBy(dx: 0, dy: -3))
+            view.hit(id, half.insetBy(dx: 0, dy: -3.5))
             if SkinTheme.current.hasArt(for: "key." + id) {
                 metalKey(half, id, down: view.pressed == id, hot: view.hover == id)
                 continue
@@ -146,10 +146,10 @@ final class ThemeList {
                 metalKey(arrows, down: view.pressed == id, hot: view.hover == id)
             }
             triangle(
-                P(x: half.midX + (i == 0 ? 1 : -1), y: half.midY), width: 3.5, height: 5.5,
+                P(x: half.midX + (i == 0 ? 1 : -1), y: half.midY), width: 4.0, height: 6.5,
                 direction: P(x: i == 0 ? -1 : 1, y: 0), ink: .keyInk)
         }
         line(arrows.midX, arrows.minY + 1, arrows.midX, arrows.maxY - 1, ink, 0.8)
-        view.button("themeSwitch", "Switch", R(x + 255, 233, 52, 15))
+        view.button("themeSwitch", "Switch", R(x + 306, 279.5, 62.5, 18))
     }
 }

@@ -199,7 +199,7 @@ class Surface: NSView {
             + (drawerOpen ? "+drawer" : "")
     }
     private struct Fit: Equatable {
-        let theme: ObjectIdentifier
+        let theme: UUID
         let size: NSSize
         let key: String
         let version: Int
@@ -208,7 +208,7 @@ class Surface: NSView {
     var skinLayout: SkinLayout? {
         guard let plan = skinPlan, let skinWindow else { return nil }
         let key = Fit(
-            theme: ObjectIdentifier(SkinTheme.current), size: size, key: skinKey,
+            theme: SkinTheme.current.id, size: size, key: skinKey,
             version: app.script?.version ?? 0)
         if let fit, fit.0 == key { return fit.1 }
         let layout = plan.fitted(
@@ -300,7 +300,7 @@ class Surface: NSView {
     func mark(_ art: String?, _ rect: R, _ colors: [SkinPart]) {
         if app.inspector.isOn { marks.append(SkinMark(art: art, rect: rect, colors: colors)) }
     }
-    var clipRadius: CGFloat { corner(7.6) }
+    var clipRadius: CGFloat { corner(9.1) }
     func paint() {}
     func paintOver() {}
     func hit(_ id: String, _ rect: R) { hits.append((id, rect)) }
@@ -368,7 +368,7 @@ class Surface: NSView {
         needsDisplay = true
     }
     func resizeWindow(_ width: CGFloat, _ height: CGFloat) {
-        (window as? AmpWindow)?.resize(NSSize(width: max(430, width), height: max(190, height)))
+        (window as? AmpWindow)?.resize(NSSize(width: max(516, width), height: max(228, height)))
     }
     override func mouseUp(with event: NSEvent) {
         let id = pressed
@@ -417,8 +417,8 @@ class Surface: NSView {
         if enabled { hit(id, r) }
         let art =
             text.isEmpty
-            ? Hardware.key.draw(r, id, radius: 1.25, down: down, hot: hover == id, material: .scroll)
-            : Hardware.panelKey.draw(r, id, radius: min(8, r.height / 2), down: down, hot: hover == id)
+            ? Hardware.key.draw(r, id, radius: 1.5, down: down, hot: hover == id, material: .scroll)
+            : Hardware.panelKey.draw(r, id, radius: min(9.5, r.height / 2), down: down, hot: hover == id)
         guard art != .own else { return }
         let ink: NSColor = enabled ? .keyInk : NSColor.keyInk.withAlphaComponent(0.52)
         let directions = [
@@ -426,12 +426,12 @@ class Surface: NSView {
         ]
         if let direction = directions[id] {
             triangle(
-                P(x: r.midX, y: r.midY + (down ? 0.8 : 0)), width: 4.3, height: 6, direction: direction,
+                P(x: r.midX, y: r.midY + (down ? 0.8 : 0)), width: 5.15, height: 7, direction: direction,
                 ink: ink)
         } else if !text.isEmpty {
             label(
-                text, r.offsetBy(dx: 0, dy: down ? 1 : 0), 10.5, ink, center: true,
-                menuFont: skinFont(.buttons, "Tahoma", 10.5))
+                text, r.offsetBy(dx: 0, dy: down ? 1 : 0), 12.5, ink, center: true,
+                menuFont: skinFont(.buttons, "Tahoma", 12.5))
         }
     }
     func titlebar(_ title: String, _ close: String, controls: Bool = false) {
@@ -439,63 +439,63 @@ class Surface: NSView {
         let name =
             ["quit": "player", "pl": "playlist", "ml": "library", "video": "video"][close] ?? "dialog"
         let art = SkinTheme.current.paint(
-            "titlebar", name, in: R(0, 0, w, 18), colors: [.title, .titleInk])
+            "titlebar", name, in: R(0, 0, w, 21.5), colors: [.title, .titleInk])
         if art == .none {
-            NSBezierPath(rect: R(0, 0, w, 18)).clipped {
-                let bar = rounded(R(0.45, 0.45, w - 0.9, 30), corner(7.6))
+            NSBezierPath(rect: R(0, 0, w, 21.5)).clipped {
+                let bar = rounded(R(0.45, 0.45, w - 0.9, 36), corner(9.1))
                 bar.clipped {
-                    rounded(R(0, 0, w, 18), 0).metal(
+                    rounded(R(0, 0, w, 21.5), 0).metal(
                         [0x737f99, 0x33446b, 0x23365c, 0x132448, 0x304366], .title)
                 }
                 bar.edge(NSColor(0x090e1d), 0.95)
-                rounded(R(1.35, 1.35, w - 2.7, 30), corner(6.7)).edge(
+                rounded(R(1.6, 1.6, w - 3.25, 36), corner(8.05)).edge(
                     NSColor(0x95a1bc).withAlphaComponent(0.64), 0.65)
-                line(0.5, 17.6, w - 0.5, 17.6, NSColor(0x0c1426), 0.8)
+                line(0.5, 21.1, w - 0.5, 21.1, NSColor(0x0c1426), 0.8)
             }
         }
-        hit("drag", R(0, 0, w, 18))
-        let length = ceil(CGFloat(title.count) * 7.5) + 9
+        hit("drag", R(0, 0, w, 21.5))
+        let length = ceil(CGFloat(title.count) * 9.0) + 11
         let x = round((w - length) / 2)
-        let right: CGFloat = controls ? 46 : close == "pl" ? 34 : 22
-        for r in [R(20, 5, x - 20, 9), R(x + length, 5, w - right - x - length, 9)]
+        let right: CGFloat = controls ? 55 : close == "pl" ? 41 : 26.5
+        for r in [R(24, 6, x - 24, 11), R(x + length, 6, w - right - x - length, 11)]
         where art == .none && r.width > 20 {
-            let slot = r.insetBy(dx: 2, dy: 1.65)
+            let slot = r.insetBy(dx: 2.5, dy: 2.0)
             Hardware.trim.draw(slot, hot: active, material: .trim)
         }
         if art != .own {
             if art == .none {
-                label(title, R(x + 0.35, 0.65, length, 18), 11, NSColor(0x060b19), center: true, bold: true)
+                label(title, R(x + 0.35, 1.2, length, 21.5), 13, NSColor(0x060b19), center: true, bold: true)
             }
             label(
-                title, R(x, -0.3, length, 18), 11,
+                title, R(x, 0.3, length, 21.5), 13,
                 NSColor(active ? 0xe1e5ed : 0x9da4b3, .titleInk).legible(on: NSColor(0x23365c, .title)),
                 center: true,
                 bold: true)
         }
-        windowKey("system", R(5.5, 3, 12, 12))
+        windowKey("system", R(6.5, 3.5, 14.5, 14.5))
         if controls {
-            windowKey("minimize", R(w - 41.8, 3, 12, 12))
-            windowKey("shade", R(w - 29.8, 3, 12, 12))
+            windowKey("minimize", R(w - 50, 3.5, 14.5, 14.5))
+            windowKey("shade", R(w - 35.5, 3.5, 14.5, 14.5))
         }
-        if close == "pl" { windowKey("shade", R(w - 29.8, 3, 12, 12)) }
-        windowKey(close, R(w - 17.8, 3, 12, 12))
+        if close == "pl" { windowKey("shade", R(w - 35.5, 3.5, 14.5, 14.5)) }
+        windowKey(close, R(w - 21, 3.5, 14.5, 14.5))
     }
     func showHeading(_ id: String) {
         guard let r = hits.first(where: { $0.0 == id })?.1 else { return }
         app.popup.open(String(id.dropFirst(5)), in: self, at: P(x: r.minX, y: r.maxY), bar: true)
     }
     func menubar(_ names: [String]) {
-        if SkinTheme.current.paint("menubar", in: R(0, 18, w, 17), colors: [.menu, .menuInk]) == .none {
-            fill(R(0, 18, w, 17), NSColor(0x191f2e))
-            gradient(R(0.9, 18, w - 1.8, 16.35), 0xdce0e8, 0xffffff, .menu)
+        if SkinTheme.current.paint("menubar", in: R(0, 21.5, w, 20.5), colors: [.menu, .menuInk]) == .none {
+            fill(R(0, 21.5, w, 20.5), NSColor(0x191f2e))
+            gradient(R(0.9, 21.5, w - 2.15, 19.6), 0xdce0e8, 0xffffff, .menu)
         }
         var left: CGFloat = 1
         for name in names {
             let text = name.components(separatedBy: ".").last!
             let width: CGFloat =
-                ["File": 31, "Play": 35, "View": 38, "Help": 37, "Options": 51, "Playlist": 48, "Sort": 34][
-                    text] ?? 42
-            let r = R(left, 18, width, 16)
+                ["File": 37, "Play": 42, "View": 45.5, "Help": 44.5, "Options": 61, "Playlist": 57.5, "Sort": 41][
+                    text] ?? 50.5
+            let r = R(left, 21.5, width, 19)
             let id = "menu:" + name
             if openHeading == id || (openHeading == nil && hover == id) {
                 let down = openHeading == id
@@ -528,10 +528,10 @@ func drawScope(_ r: R, style: Int? = nil) {
         path.stroke()
     } else {
         let gap: CGFloat = r.height > 40 ? 1.5 : 1
-        let bands = r.height == 25 ? 18 : Spectrum.bands
+        let bands = r.height == 30 ? 18 : Spectrum.bands
         let step = (r.width + gap) / CGFloat(bands)
-        let pitch = max(2, floor(r.height / 36))
-        let rows = Int(r.height / pitch) - (pitch > 2 ? 1 : 0)
+        let pitch: CGFloat = r.height == 30 ? 2.5 : max(2, floor(r.height / 36))
+        let rows = Int(r.height / pitch) - (pitch >= 3 ? 1 : 0)
         let body = CGMutablePath()
         let markers = CGMutablePath()
         for column in 0..<bands {
@@ -551,7 +551,7 @@ func drawScope(_ r: R, style: Int? = nil) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.addPath(body)
         let meter = SkinTheme.current.meter
-        if !meter.isEmpty {
+        if !meter.isEmpty, !body.isEmpty {
             // Keep the gradient fixed to the meter so each level has the same
             // color as bars rise and fall, in both the player and visualizer.
             context.saveGState()
@@ -578,15 +578,15 @@ final class ScopeView: Surface {
     }
     override func paint() {
         if SkinTheme.current.paint("window", "video", in: content, colors: [.display]) == .none {
-            let enclosure = rounded(content.insetBy(dx: 0.45, dy: 0.45), corner(7.2))
+            let enclosure = rounded(content.insetBy(dx: 0.45, dy: 0.45), corner(8.65))
             enclosure.metal([0x0d1f49, 0x163268, 0x132958], .display)
             enclosure.edge(NSColor(0x0a1326), 0.9)
-            Hardware.glass.draw(content, radius: corner(7.6))
+            Hardware.glass.draw(content, radius: corner(9.1))
         }
         titlebar("VISUALIZATION", "video")
-        drawScope(R(12, 26, w - 24, h - 40))
-        hit("visual", R(0, 18, w, h - 18))
-        grip(R(w - 17, h - 17, 17, 17))
-        hit("resize", R(w - 17, h - 17, 17, 17))
+        drawScope(R(14.5, 31, w - 29, h - 48))
+        hit("visual", R(0, 21.5, w, h - 21.5))
+        grip(R(w - 20.5, h - 20.5, 20.5, 20.5))
+        hit("resize", R(w - 20.5, h - 20.5, 20.5, 20.5))
     }
 }

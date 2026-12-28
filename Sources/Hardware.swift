@@ -1,7 +1,7 @@
 import AppKit
 import simd
 
-/// Cross sections of the machined parts, in Winamp's original logical units.
+/// Cross sections of the machined parts, in points.
 /// Each sample of the profile sweeps a rounded rectangle in 3D. A circle is the
 /// special case where the four corner arcs share a center.
 enum Hardware: Hashable {
@@ -11,7 +11,7 @@ enum Hardware: Hashable {
     private struct Model: Hashable {
         let part: Hardware
         let material: SkinPart?
-        let theme: ObjectIdentifier
+        let theme: UUID
         let width, height, radius: Double
         let down, hot: Bool
     }
@@ -59,7 +59,7 @@ enum Hardware: Hashable {
             if match != .none { return match }
         }
         let key = Model(
-            part: self, material: material, theme: ObjectIdentifier(SkinTheme.current), width: rect.width,
+            part: self, material: material, theme: SkinTheme.current.id, width: rect.width,
             height: rect.height,
             radius: min(radius, rect.width / 2, rect.height / 2), down: down, hot: hot)
         let document: CGPDFDocument
@@ -103,22 +103,22 @@ enum Hardware: Hashable {
         let half = min(m.width, m.height) / 2
         switch self {
         case .panelKey:
-            let z: Double = m.down ? -0.4 : 0.94
+            let z: Double = m.down ? -0.48 : 1.13
             let face = m.down ? 0xb7c0d2 : m.hot ? 0xd7e7ff : 0xe4e7ee
             return [
-                Ring(0, 0, -12, 0x414b60, 0), Ring(0.43, -0.55, -35, 0x000316, 0),
-                Ring(0.91, -0.8, -10, 0x0a0d19, 0), Ring(1.04, z - 0.66, 76, 0x8a94a4, 0.32),
-                Ring(1.46, z - 0.18, 48, 0xd1d6df, 0.45), Ring(1.94, z, 27, 0xf2f4f9, 0.4),
-                Ring(2.5, z + 0.15, 16, face, 0.45), Ring(half * 0.65, z + 0.52, 8, face, 0.2),
-                Ring(half, z + 0.69, 0, m.down ? 0xabb5c8 : 0xeef0f5, 0.12),
+                Ring(0, 0, -12, 0x414b60, 0), Ring(0.52, -0.66, -35, 0x000316, 0),
+                Ring(1.09, -0.96, -10, 0x0a0d19, 0), Ring(1.25, z - 0.79, 76, 0x8a94a4, 0.32),
+                Ring(1.75, z - 0.22, 48, 0xd1d6df, 0.45), Ring(2.33, z, 27, 0xf2f4f9, 0.4),
+                Ring(3, z + 0.18, 16, face, 0.45), Ring(half * 0.65, z + 0.62, 8, face, 0.2),
+                Ring(half, z + 0.83, 0, m.down ? 0xabb5c8 : 0xeef0f5, 0.12),
             ]
         case .searchBezel:
             // A shallow version of the player's recessed LCD for the library menu strip.
             return [
-                Ring(0, 0, -8, 0xd9dfea), Ring(0.55, -0.25, -45, 0xbfc8d9),
-                Ring(1.05, -0.82, -55, 0x818b9f), Ring(1.34, -1.3, -38, 0x121729, 0),
-                Ring(1.98, -1.54, 0, 0x030b20, 0), Ring(2.45, -0.87, 43, 0x243860, 0.4),
-                Ring(half, -0.65, 0, 0x243860, 0),
+                Ring(0, 0, -8, 0xd9dfea), Ring(0.66, -0.3, -45, 0xbfc8d9),
+                Ring(1.26, -0.98, -55, 0x818b9f), Ring(1.61, -1.56, -38, 0x121729, 0),
+                Ring(2.38, -1.85, 0, 0x030b20, 0), Ring(2.94, -1.04, 43, 0x243860, 0.4),
+                Ring(half, -0.78, 0, 0x243860, 0),
             ]
         case .linkTray:
             // A narrow highlight on the rolled lip gives way to the shadow
@@ -126,135 +126,135 @@ enum Hardware: Hashable {
             let k = half / 12.5
             return [
                 Ring(0, 0, 29, 0x8992a5, 0.15),
-                Ring(1.4 * k, 0.25, 34, 0x8c95ab, 0.05),
-                Ring(2.0 * k, 0.42, 39, 0xc4ccdb, 0.29),
-                Ring(2.55 * k, 0.5, 53, 0xe3e8f1, 0.45),
-                Ring(2.85 * k, 0.47, 22, 0xe0e5ed, 0.22),
-                Ring(3.2 * k, 0.2, -18, 0xc7cdda, 0.22),
-                Ring(4.1 * k, -0.5, -35, 0xc3cbda, 0.19),
-                Ring(5 * k, -1, -31, 0xc9d0db, 0.12),
-                Ring(6.4 * k, -1.3, -26, 0xcbd2df, 0.26),
-                Ring(8 * k, -1.5, -28, 0xcbd2df, 0.18),
-                Ring(10 * k, -1.75, -19, 0xcbd2df, 0.05),
-                Ring(half, -1.9, 0, 0xcdd3df, 0),
+                Ring(1.4 * k, 0.3, 34, 0x8c95ab, 0.05),
+                Ring(2.0 * k, 0.5, 39, 0xc4ccdb, 0.29),
+                Ring(2.55 * k, 0.6, 53, 0xe3e8f1, 0.45),
+                Ring(2.85 * k, 0.56, 22, 0xe0e5ed, 0.22),
+                Ring(3.2 * k, 0.24, -18, 0xc7cdda, 0.22),
+                Ring(4.1 * k, -0.6, -35, 0xc3cbda, 0.19),
+                Ring(5 * k, -1.2, -31, 0xc9d0db, 0.12),
+                Ring(6.4 * k, -1.56, -26, 0xcbd2df, 0.26),
+                Ring(8 * k, -1.8, -28, 0xcbd2df, 0.18),
+                Ring(10 * k, -2.1, -19, 0xcbd2df, 0.05),
+                Ring(half, -2.28, 0, 0xcdd3df, 0),
             ]
         case .linkSocket:
-            let k = min(half / 8.5, 1)
+            let k = min(half / 8.5, 1.2)
             return [
                 Ring(0, 0, -21, 0xbec8db, 0.15),
-                Ring(0.6 * k, -0.15, -36, 0xa5b0c4, 0.13),
-                Ring(0.94 * k, -0.24, -39, 0x7f8aa0, 0.1),
-                Ring(1.12 * k, -0.47, -35, 0x0b1022, 0),
-                Ring(1.69 * k, -0.9, -19, 0x020513, 0),
-                Ring(half, -0.95, 0, 0x0a0c17, 0),
+                Ring(0.6 * k, -0.18, -36, 0xa5b0c4, 0.13),
+                Ring(0.94 * k, -0.29, -39, 0x7f8aa0, 0.1),
+                Ring(1.12 * k, -0.56, -35, 0x0b1022, 0),
+                Ring(1.69 * k, -1.08, -19, 0x020513, 0),
+                Ring(half, -1.14, 0, 0x0a0c17, 0),
             ]
         case .linkCap:
-            let k = min(half / 6.5, 1)
-            let z: Double = m.down ? -0.7 : 0.45
+            let k = min(half / 6.5, 1.2)
+            let z: Double = m.down ? -0.84 : 0.54
             let rim = m.down ? 0xa7b2c6 : m.hot ? 0xe1f2ff : 0xf3f6fc
             let face = m.down ? 0xb7c3da : m.hot ? 0xdbeaff : 0xe9edf5
             return [
                 Ring(0, 0, -9, 0x808ba2, 0),
-                Ring(0.42 * k, z - 0.28, -19, 0xc0c9d9, 0.18),
+                Ring(0.42 * k, z - 0.34, -19, 0xc0c9d9, 0.18),
                 Ring(0.82 * k, z, 18, 0xebeef7, 0.3),
-                Ring(1.3 * k, z + 0.14, 8, rim, 0.32),
-                Ring(1.85 * k, z + 0.22, -3, rim, 0.13),
-                Ring(2.85 * k, z + 0.31, 6, face, 0.25),
-                Ring(4.3 * k, z + 0.52, 12, face, 0.18),
-                Ring(half, z + 0.65, 0, face, 0.14),
+                Ring(1.3 * k, z + 0.17, 8, rim, 0.32),
+                Ring(1.85 * k, z + 0.26, -3, rim, 0.13),
+                Ring(2.85 * k, z + 0.37, 6, face, 0.25),
+                Ring(4.3 * k, z + 0.62, 12, face, 0.18),
+                Ring(half, z + 0.78, 0, face, 0.14),
             ]
         case .windowKey:
             // Shallow square caps keep the small black legends clear of the bevel.
-            let z: Double = m.down ? -0.32 : 0.72
+            let z: Double = m.down ? -0.38 : 0.86
             let face = m.down ? 0xb5becc : m.hot ? 0xe3efff : 0xe0e5ef
             return [
-                Ring(0, 0, -30, 0x1f2736, 0), Ring(0.82, -0.5, -20, 0x080e1e, 0),
-                Ring(1.04, z - 0.4, 58, 0x8891a2, 0.15), Ring(1.4, z, 36, 0xe5eaf2, 0.14),
-                Ring(1.8, z + 0.08, 11, face, 0.12), Ring(half, z + 0.25, 0, face, 0),
+                Ring(0, 0, -30, 0x1f2736, 0), Ring(0.98, -0.6, -20, 0x080e1e, 0),
+                Ring(1.25, z - 0.48, 58, 0x8891a2, 0.15), Ring(1.68, z, 36, 0xe5eaf2, 0.14),
+                Ring(2.16, z + 0.1, 11, face, 0.12), Ring(half, z + 0.3, 0, face, 0),
             ]
         case .glass:
             return [
-                Ring(0, 0, 50, 0x040c21, 0), Ring(0.85, 0.9, 35, 0x0c1832, 0.15),
-                Ring(1.6, 1.3, 25, 0x263f6a, 0.22), Ring(3.1, 1.75, 13, 0x203866, 0.15),
-                Ring(6, 2.1, 0, 0x102651, 0),
+                Ring(0, 0, 50, 0x040c21, 0), Ring(1.02, 1.08, 35, 0x0c1832, 0.15),
+                Ring(1.92, 1.56, 25, 0x263f6a, 0.22), Ring(3.72, 2.1, 13, 0x203866, 0.15),
+                Ring(7.2, 2.52, 0, 0x102651, 0),
             ]
         case .casing:
             return [
-                Ring(0, 0, 65, 0x252938, 0), Ring(0.85, 0.65, 38, 0x828798, 0),
-                Ring(1.6, 1.1, 16, 0xe2e4ea, 0), Ring(3.5, 1.35, 0, 0xffffff, 0),
+                Ring(0, 0, 65, 0x252938, 0), Ring(1.02, 0.78, 38, 0x828798, 0),
+                Ring(1.92, 1.32, 16, 0xe2e4ea, 0), Ring(4.2, 1.62, 0, 0xffffff, 0),
             ]
         case .dimple:
             return [
-                Ring(0, 0, -8, 0xedf0f6), Ring(half * 0.25, -0.38, -40, 0xd8deea),
-                Ring(half * 0.62, -0.78, -22, 0xe2e6ef), Ring(half, -0.92, 0, 0xe9ebf1),
+                Ring(0, 0, -8, 0xedf0f6), Ring(half * 0.25, -0.46, -40, 0xd8deea),
+                Ring(half * 0.62, -0.94, -22, 0xe2e6ef), Ring(half, -1.1, 0, 0xe9ebf1),
             ]
         case .trim:
             return [
-                Ring(0, 0, -25, 0x526486), Ring(0.7, -0.5, -52, 0x0c1629), Ring(1, -0.4, 74, 0x66758d),
-                Ring(1.5, 0.32, 39, 0xa4afc3), Ring(2.05, 0.55, 18, m.hot ? 0xdee3ed : 0x9ba8bf, 0.85),
-                Ring(half, 0.65, 0, m.hot ? 0xb6c0d1 : 0x6f819e),
+                Ring(0, 0, -25, 0x526486), Ring(0.84, -0.6, -52, 0x0c1629), Ring(1.2, -0.48, 74, 0x66758d),
+                Ring(1.8, 0.38, 39, 0xa4afc3), Ring(2.46, 0.66, 18, m.hot ? 0xdee3ed : 0x9ba8bf, 0.85),
+                Ring(half, 0.78, 0, m.hot ? 0xb6c0d1 : 0x6f819e),
             ]
         case .bezel:
             return [
-                Ring(0, 0, -15, 0xdce2ed), Ring(0.6, -0.35, -52, 0xcad1df), Ring(1.35, -1.1, -47, 0x9099ac),
-                Ring(1.7, -1.5, -55, 0x171e30), Ring(2.35, -2, -45, 0x06102b),
-                Ring(2.6, -1.7, 62, 0x101b42), Ring(3.5, -0.8, 39, 0x263d68, 0.6),
-                Ring(4.7, -0.23, 22, 0x39558c, 0.95), Ring(6.3, 0, 10, 0x314e82, 0.6),
-                Ring(7.8, 0.2, 0, 0x314e84, 0),
+                Ring(0, 0, -15, 0xdce2ed), Ring(0.72, -0.42, -52, 0xcad1df), Ring(1.62, -1.32, -47, 0x9099ac),
+                Ring(2.04, -1.8, -55, 0x171e30), Ring(2.82, -2.4, -45, 0x06102b),
+                Ring(3.12, -2.04, 62, 0x101b42), Ring(4.2, -0.96, 39, 0x263d68, 0.6),
+                Ring(5.64, -0.28, 22, 0x39558c, 0.95), Ring(7.56, 0, 10, 0x314e82, 0.6),
+                Ring(9.36, 0.24, 0, 0x314e84, 0),
             ]
         case .socket, .channel:
-            let depth = min(half, self == .channel ? 4.5 : 3.2)
+            let depth = min(half, self == .channel ? 5.4 : 3.85)
             return [
-                Ring(0, 0, -8, 0xd7deea), Ring(depth * 0.2, -0.35, -45, 0xe0e5f0),
-                Ring(depth * 0.52, -1.4, -53, 0xadb5c6), Ring(depth * 0.8, -2.2, -29, 0xa8b1c2),
-                Ring(depth, -2.4, -5, 0xb5becf), Ring(half, -2.45, 0, 0xc0c8d6),
+                Ring(0, 0, -8, 0xd7deea), Ring(depth * 0.2, -0.42, -45, 0xe0e5f0),
+                Ring(depth * 0.52, -1.68, -53, 0xadb5c6), Ring(depth * 0.8, -2.64, -29, 0xa8b1c2),
+                Ring(depth, -2.88, -5, 0xb5becf), Ring(half, -2.94, 0, 0xc0c8d6),
             ]
         case .led(let on):
             return [
-                Ring(0, 0, -42, 0xd1d9e7), Ring(0.8, -0.6, -35, 0x646f85),
-                Ring(1, -0.5, 70, on ? 0x103481 : 0x38404d),
-                Ring(1.55, 0.32, 43, on ? 0x1261ed : 0x58606b, 0.8),
-                Ring(2.35, 0.82, 24, on ? 0x409fff : 0x78808d, 1.7),
-                Ring(half, 1.1, 0, on ? 0x97deff : 0x9aa4b2),
+                Ring(0, 0, -42, 0xd1d9e7), Ring(0.96, -0.72, -35, 0x646f85),
+                Ring(1.2, -0.6, 70, on ? 0x103481 : 0x38404d),
+                Ring(1.86, 0.38, 43, on ? 0x1261ed : 0x58606b, 0.8),
+                Ring(2.82, 0.98, 24, on ? 0x409fff : 0x78808d, 1.7),
+                Ring(half, 1.32, 0, on ? 0x97deff : 0x9aa4b2),
             ]
         case .transport:
-            let z: Double = m.down ? -0.4 : 1.3
+            let z: Double = m.down ? -0.48 : 1.56
             let metal = m.down ? 0x93a0b6 : m.hot ? 0xc3dafa : 0xc6ceda
             let crown = m.down ? 0xa7b3c7 : m.hot ? 0xd4e6ff : 0xd9dee7
             return [
                 Ring(0, 0, -6, 0xb7c0cf, 0),
-                Ring(0.6, -0.5, -43, 0xa4adbf, 0.32),
-                Ring(1.2, -1, -44, 0x788399, 0.38),
-                Ring(2, -1.5, -32, 0x48516a, 0.12),
-                Ring(2.58, -1.65, -15, 0x121626, 0),
-                Ring(2.83, -1.5, 0, 0x131727, 0),
-                Ring(3, z - 1.6, 74, 0x576073, 0.18),
-                Ring(3.3, z - 0.87, 52, 0x929bad, 0.34),
-                Ring(3.7, z - 0.26, 30, 0xc5cbd8, 0.55),
-                Ring(4.1, z, 8, m.down ? 0xb9c4d7 : 0xeef1f7, 0.45),
-                Ring(4.9, z + 0.18, 17, metal, 0.47),
-                Ring(half * 0.46, z + 0.45, 24, metal, 0.52),
-                Ring(half * 0.61, z + 0.92, 19, metal, 0.49),
-                Ring(half * 0.82, z + 1.27, 11, crown, 0.4),
-                Ring(half, z + 1.4, 0, crown, 0.18),
+                Ring(0.72, -0.6, -43, 0xa4adbf, 0.32),
+                Ring(1.44, -1.2, -44, 0x788399, 0.38),
+                Ring(2.4, -1.8, -32, 0x48516a, 0.12),
+                Ring(3.1, -1.98, -15, 0x121626, 0),
+                Ring(3.4, -1.8, 0, 0x131727, 0),
+                Ring(3.6, z - 1.92, 74, 0x576073, 0.18),
+                Ring(3.96, z - 1.04, 52, 0x929bad, 0.34),
+                Ring(4.44, z - 0.31, 30, 0xc5cbd8, 0.55),
+                Ring(4.92, z, 8, m.down ? 0xb9c4d7 : 0xeef1f7, 0.45),
+                Ring(5.88, z + 0.22, 17, metal, 0.47),
+                Ring(half * 0.46, z + 0.54, 24, metal, 0.52),
+                Ring(half * 0.61, z + 1.1, 19, metal, 0.49),
+                Ring(half * 0.82, z + 1.52, 11, crown, 0.4),
+                Ring(half, z + 1.68, 0, crown, 0.18),
             ]
         case .key, .slider:
             let slider = self == .slider
-            let rim = min(half * 0.36, slider ? 0.96 : 1.52)
-            let edge = min(half * 0.31, slider ? 1.0 : 1.4)
-            let travel = m.down ? -0.25 : 1.45
+            let rim = min(half * 0.36, slider ? 1.15 : 1.82)
+            let edge = min(half * 0.31, slider ? 1.2 : 1.68)
+            let travel = m.down ? -0.3 : 1.74
             let face = m.down ? 0x8a9bb6 : m.hot ? 0xd6e7ff : 0xd7dbe4
             let top = m.down ? 0xc2cbdc : m.hot ? 0xecf6ff : 0xedeff4
             var rows = [
                 Ring(0, 0, -15, slider ? 0x535968 : 0xc0c8d7),
-                Ring(rim * 0.32, -0.48, -46, slider ? 0x252839 : 0xa8b0bf),
-                Ring(rim * 0.61, -1, -40, 0x444d60), Ring(rim * 0.79, -1.25, -28, 0x090e1c, 0),
-                Ring(rim, -1.25, 0, 0x060918, 0),
-                Ring(rim + edge * 0.07, travel - 1.05, 84, 0x4a5163, 0.6),
-                Ring(rim + edge * 0.19, travel - 0.58, 70, 0x939baa, 0.7),
-                Ring(rim + edge * 0.43, travel - 0.15, 45, 0xb6bece, 0.65),
+                Ring(rim * 0.32, -0.58, -46, slider ? 0x252839 : 0xa8b0bf),
+                Ring(rim * 0.61, -1.2, -40, 0x444d60), Ring(rim * 0.79, -1.5, -28, 0x090e1c, 0),
+                Ring(rim, -1.5, 0, 0x060918, 0),
+                Ring(rim + edge * 0.07, travel - 1.26, 84, 0x4a5163, 0.6),
+                Ring(rim + edge * 0.19, travel - 0.7, 70, 0x939baa, 0.7),
+                Ring(rim + edge * 0.43, travel - 0.18, 45, 0xb6bece, 0.65),
                 Ring(rim + edge * 0.62, travel, 27, m.down ? 0x69778e : 0xe7ecf6, 0.9),
-                Ring(rim + edge * 0.82, travel + 0.08, 9, m.down ? 0x8b9ab3 : 0xf5f7fd, 0.55),
+                Ring(rim + edge * 0.82, travel + 0.1, 9, m.down ? 0x8b9ab3 : 0xf5f7fd, 0.55),
                 Ring(rim + edge, travel, 19, face, 0.5),
             ]
             let crown = half - rim - edge
@@ -283,12 +283,12 @@ enum Hardware: Hashable {
         switch self {
         case .casing, .led(false): return nil
         case .glass: return .display
-        case .bezel: return ring.inset < 2.4 ? .body : .display
-        case .searchBezel: return ring.inset < 2 ? .body : .display
+        case .bezel: return ring.inset < 2.88 ? .body : .display
+        case .searchBezel: return ring.inset < 2.4 ? .body : .display
         case .dimple: return .shelf
         case .led(true): return .led
         case .windowKey: return .trim
-        case .transport where ring.inset < 2.8: return .body
+        case .transport where ring.inset < 3.36: return .body
         case .key, .slider, .panelKey, .linkCap, .transport: return model.hot ? .hover : .key
         default: return .body
         }

@@ -2,7 +2,7 @@ import AppKit
 
 // The system menu bar and the skin use the same commands, enabled states and check marks.
 final class MenuList: NSView {
-    static var face: NSFont { skinFont(.menu, "Tahoma", 11) }
+    static var face: NSFont { skinFont(.menu, "Tahoma", 13) }
     let items: [NSMenuItem]
     let rows: [R]
     private let columns: [(String, String)]
@@ -43,15 +43,15 @@ final class MenuList: NSView {
         columns = items.map(Self.columns)
         let longest = columns.map { width($0.0) }.max() ?? 0
         let keyWidth = columns.map { width($0.1) }.max() ?? 0
-        let w = min(limit.width, max(122, min(340, longest) + 55 + keyWidth))
-        titleWidth = w - 47 - keyWidth
-        var y: CGFloat = 3
+        let w = min(limit.width, max(146.5, min(408, longest) + 66 + keyWidth))
+        titleWidth = w - 56.5 - keyWidth
+        var y: CGFloat = 3.5
         rows = items.map { item in
-            let height: CGFloat = item.isSeparatorItem ? 7 : 18
+            let height: CGFloat = item.isSeparatorItem ? 8.5 : 21.5
             defer { y += height }
-            return R(3, y, w - 6, height)
+            return R(3.5, y, w - 7, height)
         }
-        contentHeight = y + 3
+        contentHeight = y + 3.5
         super.init(frame: R(0, 0, w, min(limit.height, contentHeight)))
         setAccessibilityElement(true)
         setAccessibilityRole(.menu)
@@ -69,8 +69,8 @@ final class MenuList: NSView {
         selected = index
         guard let index else { return }
         let row = visibleRow(index)
-        if row.minY < 3 { offset = rows[index].minY - 3 }
-        if row.maxY > bounds.maxY - 3 { offset = rows[index].maxY - bounds.maxY + 3 }
+        if row.minY < 3.5 { offset = rows[index].minY - 3.5 }
+        if row.maxY > bounds.maxY - 3.5 { offset = rows[index].maxY - bounds.maxY + 3.5 }
     }
     func step(_ delta: Int) {
         guard !items.isEmpty else { return }
@@ -94,14 +94,14 @@ final class MenuList: NSView {
             fill(R(1, 1, 1, inner.height), .shine(.menu))
         }
         NSGraphicsContext.saveGraphicsState()
-        bounds.insetBy(dx: 3, dy: 3).clip()
+        bounds.insetBy(dx: 3.5, dy: 3.5).clip()
         for (i, item) in items.enumerated() {
             let r = visibleRow(i)
             if !r.intersects(bounds) { continue }
             if item.isSeparatorItem {
-                if theme.paint("menuLine", in: R(5, r.minY + 2, r.width - 4, 3)) != .none { continue }
-                fill(R(5, r.minY + 3, r.width - 4, 1), NSColor(0x9095a1))
-                fill(R(5, r.minY + 4, r.width - 4, 1), .shine(.menu))
+                if theme.paint("menuLine", in: R(6, r.minY + 2.5, r.width - 5, 3.5)) != .none { continue }
+                fill(R(6, r.minY + 3.5, r.width - 5, 1), NSColor(0x9095a1))
+                fill(R(6, r.minY + 5, r.width - 5, 1), .shine(.menu))
                 continue
             }
             let active = selected == i
@@ -111,22 +111,22 @@ final class MenuList: NSView {
             if active, theme.paint("menuItem", in: r, hot: true) == .none { fill(r, .selectedFace) }
             let (title, key) = columns[i]
             label(
-                title, R(22, r.minY, key.isEmpty ? r.width - 35 : titleWidth, 18), 11, ink,
+                title, R(26.5, r.minY, key.isEmpty ? r.width - 42 : titleWidth, 21.5), 13, ink,
                 menuFont: Self.face)
             if !key.isEmpty {
                 let font = Self.face
                 let width = ceil((key as NSString).size(withAttributes: [.font: font]).width)
-                label(key, R(r.maxX - width - 14, r.minY, width + 2, 18), 11, ink, menuFont: Self.face)
+                label(key, R(r.maxX - width - 17, r.minY, width + 2.5, 21.5), 13, ink, menuFont: Self.face)
             }
             if item.submenu != nil,
-                theme.paint("menuArrow", in: R(r.maxX - 13, r.midY - 5, 10, 10), hot: active) == .none
+                theme.paint("menuArrow", in: R(r.maxX - 15.5, r.midY - 6, 12, 12), hot: active) == .none
             {
-                triangle(P(x: r.maxX - 8, y: r.midY), width: 4, height: 7, direction: P(x: 1, y: 0), ink: ink)
+                triangle(P(x: r.maxX - 9.5, y: r.midY), width: 5, height: 8.5, direction: P(x: 1, y: 0), ink: ink)
             }
             if item.state == .on,
-                theme.paint("menuCheck", in: R(6, r.midY - 5, 10, 10), hot: active) == .none
+                theme.paint("menuCheck", in: R(7, r.midY - 6, 12, 12), hot: active) == .none
             {
-                checkMark(R(6, r.midY - 5, 10, 10), ink: ink)
+                checkMark(R(7, r.midY - 6, 12, 12), ink: ink)
             }
         }
         NSGraphicsContext.restoreGraphicsState()
@@ -276,7 +276,7 @@ final class PlayerMenu {
             let local = list.convert(panels[depth].convertPoint(fromScreen: p), from: nil)
             if event.type == .scrollWheel {
                 remove(from: depth + 1)
-                let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 18)
+                let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 21.5)
                 list.offset = max(0, min(list.contentHeight - list.bounds.height, round(list.offset - delta)))
                 list.selected = nil
                 return true

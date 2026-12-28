@@ -2,7 +2,7 @@ import AppKit
 
 // Positions are in the caller's units (rows for lists, points for text).
 struct LibraryScrollBar {
-    static let width: CGFloat = 14
+    static let width: CGFloat = 17
     let viewport: R
     let page: CGFloat
     let maximum: CGFloat
@@ -15,7 +15,9 @@ struct LibraryScrollBar {
         R(viewport.maxX, viewport.minY + cap, width, viewport.height - 2 * cap)
     }
     var thumb: R {
-        let length = max(max(8, width), track.height * page / max(1, page + maximum))
+        let length =
+            SkinTheme.current.art["scrollKey.thumb"]?.handleLength(width: width)
+            ?? max(max(8, width), track.height * page / max(1, page + maximum))
         let y = track.minY + (track.height - length) * position / max(1, maximum)
         return R(track.minX, y, width, length)
     }
@@ -31,11 +33,11 @@ struct LibraryScrollBar {
         }
         if maximum > 0 { view.hit("scroll", track) }
         view.button("thumb", "", thumb, enabled: maximum > 0)
-        if maximum > 0 && thumb.height >= 18 && !SkinTheme.current.hasArt(for: "scrollKey.thumb") {
-            for delta: CGFloat in [-2.5, 0, 2.5] {
+        if maximum > 0 && thumb.height >= 22 && !SkinTheme.current.hasArt(for: "scrollKey.thumb") {
+            for delta: CGFloat in [-3.0, 0, 3.0] {
                 let y = thumb.midY + delta
-                line(thumb.minX + 4, y, thumb.maxX - 4, y, NSColor(0x7e879b), 0.75)
-                line(thumb.minX + 4, y + 0.8, thumb.maxX - 4, y + 0.8, NSColor(0xf7f8fb), 0.75)
+                line(thumb.minX + 5, y, thumb.maxX - 5, y, NSColor(0x7e879b), 0.75)
+                line(thumb.minX + 5, y + 0.8, thumb.maxX - 5, y + 0.8, NSColor(0xf7f8fb), 0.75)
             }
         }
     }

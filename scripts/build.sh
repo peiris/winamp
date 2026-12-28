@@ -9,7 +9,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp Info.plist "$app/Contents/"
 cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Assets/ColorThemes.json Assets/ytms-License.txt \
-  Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin Assets/SkinDrawn.bin SKINS.md "$res/"
+  Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin \
+  SKINS.md "$res/"
 iconInfo="$app/Contents/IconInfo.plist"
 xcrun actool Assets/AppIcon.icon --compile "$res" --platform macosx --target-device mac \
   --minimum-deployment-target 14.0 --app-icon AppIcon --output-partial-info-plist "$iconInfo" \
