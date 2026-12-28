@@ -9,12 +9,18 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     var sidebar: CGFloat { min(wantedSidebar, max(139, w - 456)) }
     var split: CGFloat = 0.48
-    var offset = 0
+    var offset = 0 { didSet { loadMore() } }
     var horizontal: CGFloat = 0
     private var queueWidth: CGFloat = 0
-    private var grab: CGFloat = 0
+    var grab: CGFloat = 0
     private var horizontalThumb = R.zero
-    private var queueIndexes = [Int]()
+    var queueIndexes = [Int]()
+    var treeOffset: CGFloat = 0
+    var navTarget = ""
+    var groups: [[String]] = [[], []]
+    var chosen: [String?] = [nil, nil]
+    var paneOffset = [0, 0]
+    var podcastResults: [Track]?
     var selected = IndexSet() {
         didSet {
             if showingResults && selected != oldValue {
@@ -27,10 +33,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     var ascending = true
     var stations: [Track] = []
     var loading = ""
-    private var lookup: Task<Void, Never>?
+    var lookup: Task<Void, Never>?
+    private var nextPage: String?
     private var musicFilter: YouTubeMusic.Filter = .songs
     private var results: [Track]?
-    private var resultMessage = ""
+    var resultMessage = ""
     private var enqueueResults = false
     private var pendingResult = false
     var showingResults: Bool { section == "YouTube" && results != nil }
@@ -40,33 +47,37 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     let search = PlayerField(frame: .zero)
     let suggestions = SearchSuggestions()
     var searchBar: LibrarySearch {
-        if let part = skinLayout?.part("search") {
-            return LibrarySearch(part.frame, showsModes: section == "YouTube")
-        }
-        return LibrarySearch(left: left, width: w, showsModes: section == "YouTube")
+        var bar =
+            skinLayout?.part("search").map { LibrarySearch($0.frame, showsModes: section == "YouTube") }
+            ?? LibrarySearch(left: left, width: w, showsModes: section == "YouTube")
+        if section == "Podcasts" { bar.prompt = "Search podcasts" }
+        return bar
     }
     var rows: [Track] = []
     override var skinWindow: SkinWindow? {
         isQueue ? (expandedHeight == nil ? .playlist : nil) : .library
     }
     private var part: SkinLayout.Part? { skinLayout?.part("list") }
-    private var barWidth: CGFloat { part?.bar ?? LibraryScrollBar.width }
+    var barWidth: CGFloat { part?.bar ?? LibraryScrollBar.width }
     var left: CGFloat { part?.frame.minX ?? (isQueue ? 9.5 : sidebar + 13) }
-    var top: CGFloat { part.map { $0.frame.minY + (isQueue ? 0 : 26.5) } ?? (isQueue ? 48 : 73) }
+    var listTop: CGFloat { part.map { $0.frame.minY + (isQueue ? 0 : 26.5) } ?? (isQueue ? 48 : 73) }
+    var top: CGFloat { listTop + paneHeight }
+    var listBottom: CGFloat { (part?.frame.maxY ?? h - Footer.height) - (isQueue ? 0 : 15.5) }
     var rowHeight: CGFloat { (isQueue ? part?.row : nil) ?? (isQueue ? 16.0 : 19) }
-    private var tableRect: R {
-        R(left, top, tableWidth, (part?.frame.maxY ?? h - Footer.height) - top - (isQueue ? 0 : 15.5))
-    }
+    var tableRect: R { R(left, top, tableWidth, listBottom - detailHeight - top) }
     var visibleCount: Int { max(1, Int((tableRect.height - 1) / rowHeight)) }
     var maxOffset: Int { max(0, rows.count - visibleCount) }
     var tableWidth: CGFloat { max(1, (part?.frame.maxX ?? w - 9.5) - barWidth - left) }
-    private var resultsWidth: CGFloat { tableWidth + barWidth }
+    var resultsWidth: CGFloat { tableWidth + barWidth }
     private var verticalBar: LibraryScrollBar {
         LibraryScrollBar(
             viewport: tableRect, page: CGFloat(visibleCount), maximum: CGFloat(maxOffset),
             position: CGFloat(offset), width: barWidth, arrows: part?.arrows ?? true)
     }
-    var columns: CGFloat { showingResults ? tableWidth : max(tableWidth, isQueue ? queueWidth : 1002) }
+    var columns: CGFloat {
+        if isCatalog { return max(tableWidth, shownColumns.reduce(0) { $0 + CGFloat($1.width) }) }
+        return showingResults ? tableWidth : max(tableWidth, isQueue ? queueWidth : 1002)
+    }
     var titleWidth: CGFloat {
         showingResults ? tableWidth - 84 : min(floor(columns * split), max(min(252, tableWidth), tableWidth - 144))
     }
@@ -93,7 +104,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     func controlTextDidChange(_ notification: Notification) {
         setNeedsDisplay(searchBar.bounds)
-        suggestions.update(in: self)
+        if section != "Podcasts" { suggestions.update(in: self) }
     }
     func controlTextDidEndEditing(_ notification: Notification) {
         setNeedsDisplay(searchBar.bounds)
@@ -129,6 +140,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     private func clearSearch() {
         suggestions.dismiss(in: self)
         search.stringValue = ""
+        if section == "Podcasts" { findPodcasts("") }
         if showingResults {
             resetMusic()
             offset = 0
@@ -141,6 +153,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     @objc func submit() {
         suggestions.dismiss(in: self)
         let text = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if section == "Podcasts" {
+            window?.makeFirstResponder(text.isEmpty ? search : self)
+            findPodcasts(text)
+            return
+        }
         guard !text.isEmpty else {
             if showingResults { clearSearch() } else { window?.makeFirstResponder(search) }
             return
@@ -152,6 +169,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         lookup?.cancel()
         lookup = nil
         results = nil
+        nextPage = nil
         pendingResult = false
         enqueueResults = false
         selected = []
@@ -159,6 +177,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     func findMusic(_ text: String, enqueue: Bool) {
         lookup?.cancel()
         results = []
+        nextPage = nil
         enqueueResults = enqueue
         resultMessage = "Searching YouTube…"
         search.stringValue = text
@@ -168,14 +187,32 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         lookup = Task { @MainActor [weak self] in
             do {
                 try Task.checkCancellation()
-                let items = try await app.music.search(text, filter: filter)
+                let page = try await app.music.search(text, filter: filter)
                 guard let self, !Task.isCancelled else { return }
-                self.showResults(items)
+                self.lookup = nil
+                self.nextPage = page.next
+                self.showResults(page.items)
             } catch {
                 guard let self, !Task.isCancelled else { return }
                 self.resultMessage = error.localizedDescription
                 self.rebuild()
             }
+        }
+    }
+    private func loadMore() {
+        guard showingResults, filter.isEmpty, lookup == nil, let token = nextPage,
+            offset + 2 * visibleCount > rows.count
+        else { return }
+        lookup = Task { @MainActor [weak self] in
+            let page = try? await app.music.moreResults(token)
+            guard let self, !Task.isCancelled else { return }
+            self.lookup = nil
+            guard let page else { return }
+            var seen = Set((self.results ?? []).map(\.url))
+            let fresh = page.items.filter { seen.insert($0.url).inserted }
+            self.nextPage = fresh.isEmpty ? nil : page.next
+            self.results?.append(contentsOf: fresh)
+            self.rebuild()
         }
     }
     func showResults(_ items: [Track]) {
@@ -199,6 +236,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         app.prefs.queue.select(single ? index : 0)
         pendingResult = false
         return true
+    }
+    func select(_ track: Track) {
+        if let i = rows.firstIndex(where: { $0.url == track.url }) { reveal(i) }
     }
     func followPlayback(_ track: Track) {
         if showingResults, let i = rows.firstIndex(where: { $0.url == track.url }) { reveal(i) }
@@ -231,17 +271,25 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     p.counts[$0.location, default: 0] > p.counts[$1.location, default: 0]
                 }
             case "YouTube": rows = results ?? p.recent.filter { $0.youtube != nil }
-            default: rows = p.library
+            case "Offline": rows = p.library.filter { !$0.url.isFileURL }.reversed()
+            case "Audio", "Local Library": rows = p.library
+            default: rows = catalogRows()
             }
+            if paneHeight > 0 { browse() }
             // Sorting or filtering must preserve the identity of duplicate queue entries.
             var indexes = Array(rows.indices)
             if !filter.isEmpty {
                 indexes.removeAll {
                     !rows[$0].title.localizedCaseInsensitiveContains(filter)
                         && !rows[$0].location.localizedCaseInsensitiveContains(filter)
+                        && !(isCatalog && app.catalog.tags(rows[$0]).values.values.contains {
+                            $0.localizedCaseInsensitiveContains(filter)
+                        })
                 }
             }
-            if !sortColumn.isEmpty {
+            if isCatalog, let column = Column(rawValue: sortColumn) {
+                indexes = sorted(indexes, by: column)
+            } else if !sortColumn.isEmpty {
                 indexes.sort { a, b in
                     if showingResults && sortColumn == "location" {
                         let first = rows[a].duration ?? 0
@@ -254,7 +302,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                         == (ascending ? .orderedAscending : .orderedDescending)
                 }
             }
-            queueIndexes = section == "Playlists" ? indexes : []
+            queueIndexes = section == "Playlists" || savedPlaylist != nil ? indexes : []
             rows = indexes.map { rows[$0] }
             if selectedTracks.map(\.url) != chosen {
                 var remaining = chosen.reduce(into: [URL: Int]()) { $0[$1, default: 0] += 1 }
@@ -291,7 +339,13 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         anchor = 0
         filter = ""
         sortColumn = ""
+        if section != name {
+            chosen = [nil, nil]
+            paneOffset = [0, 0]
+            podcastResults = nil
+        }
         section = name
+        revealSection()
         if name != "YouTube" {
             resetMusic()
             musicFilter = .songs
@@ -369,7 +423,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         let table = tableRect
         paintLayoutList(R(table.minX, table.minY, table.width, table.height))
         outline(table.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
-        if !isQueue {
+        if isCatalog {
+            paintCatalogHeader()
+        } else if !isQueue {
             NSGraphicsContext.saveGraphicsState()
             let header = R(left - 1, top - 26.5, resultsWidth + 1, 26.5)
             header.clip()
@@ -414,11 +470,15 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                         : section == "YouTube"
                             ? (showingResults
                                 ? resultMessage : "Search YouTube")
-                            : "No items in \(section)")
+                            : section == "Podcasts"
+                                ? (podcastResults == nil ? "Search for a podcast above" : resultMessage)
+                                : "No items in \(sectionName)")
             label(prompt, table.insetBy(dx: 9.5, dy: 0), 14.5, .rowInk(selected: false), center: true)
         }
         if isQueue {
             paintQueueRows(table)
+        } else if isCatalog {
+            paintCatalogRows(table)
         } else if offset < rows.count {
             for i in offset..<min(rows.count, offset + visibleCount) {
                 let row = rows[i]
@@ -435,6 +495,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         NSGraphicsContext.restoreGraphicsState()
         verticalBar.draw(in: self)
         if skinLayout != nil && !isQueue { paintHorizontalScrollBar(table) }
+        if paneHeight > 0 { paintPanes() }
+        if detailHeight > 0 { paintDetails() }
     }
     func paintSidebar() {
         // Follow the lower edge of the results horizontal scrollbar.
@@ -443,38 +505,45 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         paintLayoutList(r)
         outline(r.insetBy(dx: -1, dy: -1), NSColor(0x151925))
         if own == nil { hit("sidebar", R(sidebar, r.minY, 12, r.height)) }
-        let sidebar = r.maxX
+        let tree = tree
+        let height = treeHeight(tree) + 7
+        let overflow = height > r.height
+        let barWidth: CGFloat = overflow ? 12 : 0
+        treeOffset = max(0, min(treeOffset, height - r.height))
+        let sidebar = r.maxX - barWidth
         let x0 = r.minX - 7
-        var y = r.minY + 3.5
-        for (group, items) in [
-            ("Online Media", ["YouTube", "Radio Browser"]),
-            ("Local Library", ["Audio", "Most Played", "Recently Added", "Recently Played", "Never Played"]),
-            ("Playlists", []), ("Bookmarks", []),
-        ] {
-            let visible = collapsed.contains(group) ? [] : items
-            for name in [group] + visible where y + 19 < r.maxY {
-                let row = R(x0 + 8.5, y, r.width - 2.5, 19)
-                if section == name { fill(row, NSColor(0x577ab4, .selection)) }
-                let child = name != group
+        var y = r.minY + 3.5 - treeOffset
+        NSGraphicsContext.saveGraphicsState()
+        r.clip()
+        for group in tree {
+            let visible = collapsed.contains(group.id) ? [] : group.items
+            for (id, name) in [(group.id, group.name)] + visible {
+                defer { y += 20 }
+                guard y + 19 > r.minY, y < r.maxY else { continue }
+                let row = R(x0 + 8.5, y, r.width - 2.5 - barWidth, 19)
+                let dropping = pressed.hasPrefix("row") && hover == "nav:" + id
+                if section == id || dropping { fill(row, NSColor(0x577ab4, .selection)) }
+                let child = id != group.id
                 if child {
-                    for k in stride(from: 0, to: name == items.last ? 9.5 : 19, by: 2.5) {
+                    for k in stride(from: 0, to: id == group.items.last?.id ? 9.5 : 19, by: 2.5) {
                         fill(R(x0 + 19, y + CGFloat(k), 1, 1), NSColor(0xbbcbea))
                     }
                     fill(R(x0 + 19, y + 9.5, 9.5, 1), NSColor(0x9baecb))
                 }
-                let x: CGFloat = x0 + (child ? 32.5 : items.isEmpty ? 12 : 29)
-                let ink = NSColor.rowInk(selected: section == name)
+                let x: CGFloat = x0 + (child ? 32.5 : group.items.isEmpty ? 12 : 29)
+                let ink = NSColor.rowInk(selected: section == id || dropping)
                 label(name, R(x, y, sidebar - x, 19), 13, ink, role: .list)
-                hit("nav:" + name, row)
-                if !child && !items.isEmpty {
+                hit("nav:" + id, row.intersection(r))
+                if !child && !group.items.isEmpty {
                     outline(R(x0 + 14.5, y + 5, 9.0, 9.0), NSColor(0xdce7fc))
                     line(x0 + 16.3, y + 9.5, x0 + 21.5, y + 9.5, ink, 0.9)
-                    if collapsed.contains(group) { line(x0 + 19, y + 7, x0 + 19, y + 12, ink, 0.9) }
-                    hit("fold:" + group, R(x0 + 8.5, y, 19, 19))
+                    if collapsed.contains(id) { line(x0 + 19, y + 7, x0 + 19, y + 12, ink, 0.9) }
+                    hit("fold:" + id, R(x0 + 8.5, y, 19, 19).intersection(r))
                 }
-                y += 20
             }
         }
+        NSGraphicsContext.restoreGraphicsState()
+        if overflow { paintBar(treeBar(r), "tree") }
     }
     private func paintHorizontalScrollBar(_ r: R) {
         let x = r.maxX
@@ -503,6 +572,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     override func scrollWheel(with event: NSEvent) {
         suggestions.dismiss(in: self)
+        if !isQueue && scrollPart(event) { return }
         let steps = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 8 : event.scrollingDeltaY
         if steps != 0 { offset = min(maxOffset, max(0, offset - Int(steps.rounded(.awayFromZero)))) }
         scrollColumns(-event.scrollingDeltaX)
@@ -534,6 +604,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         super.mouseDown(with: event)
     }
     override func started(_ p: P, _ event: NSEvent) {
+        if startPart(p, event) { return }
         if pressed.hasPrefix("row"), let i = Int(pressed.dropFirst(3)), rows.indices.contains(i) {
             if event.modifierFlags.contains(.shift) {
                 anchor = min(anchor, rows.count - 1)
@@ -562,6 +633,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         }
     }
     override func dragged(_ p: P, _ event: NSEvent) {
+        if dragPart(at: p) { return }
         switch pressed {
         case "thumb":
             offset = Int(verticalBar.dragTarget(at: p.y, grab: grab).rounded())
@@ -575,8 +647,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         case "divider" where !showingResults:
             split = min(0.86, max(0.18, (p.x - left + horizontal) / columns))
         default:
-            if pressed.hasPrefix("row") && isQueue {
-                dragIndex = min(rows.count - 1, max(0, offset + Int((p.y - top) / rowHeight)))
+            if pressed.hasPrefix("row") && !isQueue {
+                let id = target(p)
+                hover = id.hasPrefix("nav:playlist:") ? id : ""
+            }
+            if pressed.hasPrefix("row") && canReorder {
+                dragIndex = !tableRect.contains(p) && !isQueue ? nil : min(rows.count - 1, max(0, offset + Int((p.y - top) / rowHeight)))
             }
         }
     }
@@ -593,10 +669,19 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             pressed = ""
             return
         }
+        if !isQueue && pressed.hasPrefix("row"), case let id = target(point(event)),
+            id.hasPrefix("nav:playlist:")
+        {
+            app.catalog.add(selectedTracks, to: String(id.dropFirst(13)))
+            pressed = ""
+            hover = ""
+            dragIndex = nil
+            return
+        }
         if let dest = dragIndex, let source = Int(pressed.dropFirst(3)), dest != source,
             rows.indices.contains(source), rows.indices.contains(dest)
         {
-            app.reorder(source, dest)
+            if isQueue { app.reorder(source, dest) } else { reorderSaved(source, dest) }
             reveal(dest)
         }
         dragIndex = nil
@@ -626,6 +711,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             if collapsed.contains(group) { collapsed.remove(group) } else { collapsed.insert(group) }
             return
         }
+        if clickPart(id, event) { return }
         if id.hasPrefix("row") {
             if event.clickCount == 2 {
                 if showingResults {
@@ -668,6 +754,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if id.hasPrefix("row"), let i = Int(id.dropFirst(3)) {
             if !selected.contains(i) { reveal(i) }
             app.popup.open("Rows", in: self, at: point(event))
+        } else if id.hasPrefix("nav:") {
+            navTarget = String(id.dropFirst(4))
+            app.popup.open("Nav", in: self, at: point(event))
+        } else if isCatalog && (id.hasPrefix("sort:") || id.hasPrefix("col:")) {
+            app.popup.open("Columns", in: self, at: point(event))
         } else {
             super.rightMouseDown(with: event)
         }
@@ -676,7 +767,14 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         let tracks = selectedTracks
         switch command {
         case "playSelection":
-            if cueResults(explicit: true) {
+            if section == "Podcasts" {
+                if let feed = tracks.first?.url { app.catalog.subscribe(feed) }
+            } else if tracks.count == 1, plays(all: section), let i = selected.first {
+                let list = rows
+                app.stop()
+                app.prefs.queue.tracks = list
+                app.playAt(i)
+            } else if cueResults(explicit: true) {
                 app.playAt(app.prefs.queue.index, keepOrder: true)
             } else if isQueue || section == "Playlists" {
                 if let i = selected.first, rows.indices.contains(i) {
@@ -687,7 +785,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             }
         case "enqueue":
             pendingResult = false
-            if !tracks.isEmpty { app.add(tracks, replace: false) }
+            if !tracks.isEmpty && section != "Podcasts" { app.add(tracks, replace: false) }
         case "bookmark": for track in tracks { app.bookmark(track) }
         case "remove":
             if isQueue {
@@ -698,19 +796,22 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 app.removeQueue(IndexSet(selected.map { queueIndexes[$0] }))
             } else if section == "Radio Browser" {
                 return
+            } else if removeFromCatalog(tracks) {
+                break
             } else if section == "Bookmarks" {
                 app.prefs.bookmarks.removeAll { tracks.contains($0) }
             } else if ["Most Played", "Recently Played", "YouTube"].contains(section) {
                 app.prefs.recent.removeAll { tracks.contains($0) }
             } else {
                 app.prefs.library.removeAll { tracks.contains($0) }
+                tracks.forEach(app.offline.remove)
             }
             selected = []
             app.refresh()
         case "edit": if let t = tracks.first { app.edit(t) }
         case "filter":
             if filter.isEmpty {
-                filter = app.prompt("Filter \(section)", placeholder: "Title or URL") ?? ""
+                filter = app.prompt("Filter \(sectionName)", placeholder: "Title or URL") ?? ""
             } else {
                 filter = ""
             }

@@ -23,11 +23,7 @@ final class SkinControl: NSAccessibilityElement {
             if id == "accept" { return dialog.primary }
             if id == "secondary" { return dialog.secondary }
             if id == "cancel" { return "Close" }
-            if let files = dialog as? FileDialog, id.hasPrefix("entry:"), let i = Int(id.dropFirst(6)),
-                files.items.indices.contains(i)
-            {
-                return files.items[i].lastPathComponent
-            }
+            if id.hasPrefix("entry:"), let i = Int(id.dropFirst(6)), let name = dialog.rowName(i) { return name }
         }
         if id.hasPrefix("button."), let label = surface?.skinLayout?.part(id)?.label { return label }
         if let hint = app.hint(id) { return hint }
@@ -39,6 +35,14 @@ final class SkinControl: NSAccessibilityElement {
         {
             return table.rows[i].title
         }
+        if id.hasPrefix("nav:"), let table = surface as? LibraryView { return table.name(of: String(id.dropFirst(4))) }
+        if id.hasPrefix("pane"), let table = surface as? LibraryView, let i = Int(id.dropFirst(4).prefix(1)),
+            let row = id.split(separator: ":").last.flatMap({ Int($0) }), table.groups[i].count >= row
+        {
+            return row == 0 ? "All" : table.groups[i][row - 1]
+        }
+        if id.hasPrefix("sort:"), let column = Column(rawValue: String(id.dropFirst(5))) { return column.name }
+        if id.hasPrefix("rate:"), let stars = id.split(separator: ":").last { return stars == "1" ? "1 star" : "\(stars) stars" }
         if id.hasPrefix("queue:"), let i = Int(id.dropFirst(6)), app.prefs.queue.tracks.indices.contains(i) {
             return app.prefs.queue.tracks[i].title
         }

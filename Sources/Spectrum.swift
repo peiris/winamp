@@ -9,8 +9,8 @@ final class Spectrum {
     private var signal = [Float](repeating: 0, count: SampleWindow.length)
     private var real = [Float](repeating: 0, count: SampleWindow.length / 2)
     private var imag = [Float](repeating: 0, count: SampleWindow.length / 2)
-    private var left = [Float](repeating: 0, count: SampleWindow.length)
-    private var right = [Float](repeating: 0, count: SampleWindow.length)
+    private(set) var left = [Float](repeating: 0, count: SampleWindow.length)
+    private(set) var right = [Float](repeating: 0, count: SampleWindow.length)
     // Hold the band boundaries in Hz across formats, including 48 kHz video.
     private let frequencies = [
         20.0, 65, 108, 151, 215, 301, 409, 560, 754, 1012, 1357, 1809, 2412,

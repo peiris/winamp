@@ -2,13 +2,19 @@ import AppKit
 
 final class FileDialog: DialogSurface {
     enum Mode {
-        case audio, playlists, folders, save
+        case audio, playlists, folders, save, equalizer, saveEqualizer, saveWebPage
 
+        var saves: Bool { [.save, .saveEqualizer, .saveWebPage].contains(self) }
+        var suggestion: String {
+            self == .saveWebPage ? "Playlist.html" : self == .saveEqualizer ? "Equalizer.eqf" : "Playlist.m3u8"
+        }
         func accepts(_ url: URL) -> Bool {
             let ext = url.pathExtension.lowercased()
             switch self {
             case .folders: return false
             case .save: return ["m3u", "m3u8"].contains(ext)
+            case .equalizer, .saveEqualizer: return ["eqf", "q1"].contains(ext)
+            case .saveWebPage: return ["html", "htm"].contains(ext)
             case .playlists: return ["m3u", "m3u8", "pls"].contains(ext)
             case .audio: return Playlist.audio.contains(ext) || Mode.playlists.accepts(url)
             }
@@ -30,7 +36,7 @@ final class FileDialog: DialogSurface {
     private let viewport: R
     let location: PlayerField
     let filename: PlayerField
-    override var initialFocus: NSView { mode == .save ? filename : self }
+    override var initialFocus: NSView { mode.saves ? filename : self }
 
     init(_ mode: Mode, append: Bool = false, directory: URL? = nil) {
         self.mode = mode
@@ -40,11 +46,14 @@ final class FileDialog: DialogSurface {
         case .playlists: title = "Open Playlist"
         case .folders: title = append ? "Add Folder" : "Open Folder"
         case .save: title = "Save Playlist"
+        case .equalizer: title = "Load Equalizer File"
+        case .saveEqualizer: title = "Save Equalizer File"
+        case .saveWebPage: title = "Save as Web Page"
         }
         let available =
             (app.main.screen ?? NSScreen.main)?.visibleFrame.size ?? NSSize(width: 1024, height: 768)
         let width = max(425, min(590.5, floor(available.width / app.prefs.scale) - 12))
-        let extra: CGFloat = mode == .save ? 32.5 : 0
+        let extra: CGFloat = mode.saves ? 32.5 : 0
         page = min(14, max(4, Int((available.height / app.prefs.scale - 137 - extra) / 19)))
         viewport = R(9.5, 83, width - 19 - LibraryScrollBar.width, CGFloat(page * 19))
         self.directory = directory ?? Self.lastFolder
@@ -52,15 +61,15 @@ final class FileDialog: DialogSurface {
         filename = PlayerField(frame: R(77, viewport.maxY + 11, width - 93.5, 15.5))
         super.init(
             title, size: NSSize(width: width, height: viewport.maxY + extra + 42),
-            primary: mode == .save ? "Save" : append ? "Add" : "Open", secondary: "Cancel")
+            primary: mode.saves ? "Save" : append ? "Add" : "Open", secondary: "Cancel")
         location.setAccessibilityLabel("Folder path")
         location.lineBreakMode = .byTruncatingHead
         location.target = self
         location.action = #selector(goToPath)
         addSubview(location)
-        if mode == .save {
+        if mode.saves {
             filename.setAccessibilityLabel("File name")
-            filename.stringValue = "Playlist.m3u8"
+            filename.stringValue = mode.suggestion
             filename.target = self
             filename.action = #selector(accept)
             NotificationCenter.default.addObserver(
@@ -122,16 +131,16 @@ final class FileDialog: DialogSurface {
     private func choose(_ i: Int, flags: NSEvent.ModifierFlags) {
         guard items.indices.contains(i) else { return }
         cursor = i
-        if mode != .save && flags.contains(.shift) {
+        if !mode.saves && flags.contains(.shift) {
             selection = IndexSet(integersIn: min(i, anchor)...max(i, anchor))
-        } else if mode != .save && flags.contains(.command) {
+        } else if !mode.saves && flags.contains(.command) {
             if selection.contains(i) { selection.remove(i) } else { selection.insert(i) }
             anchor = i
         } else {
             selection = IndexSet(integer: i)
             anchor = i
         }
-        if mode == .save && !items[i].hasDirectoryPath { filename.stringValue = items[i].lastPathComponent }
+        if mode.saves && !items[i].hasDirectoryPath { filename.stringValue = items[i].lastPathComponent }
         offset = min(i, max(offset, i - page + 1))
         errorText = ""
         needsDisplay = true
@@ -151,20 +160,22 @@ final class FileDialog: DialogSurface {
             visit(folder)
             return
         }
-        if mode == .save {
+        if mode.saves {
             var name = filename.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else {
                 errorText = "Enter a file name."
                 needsDisplay = true
                 return
             }
-            if !mode.accepts(directory.appendingPathComponent(name, isDirectory: false)) { name += ".m3u8" }
+            if !mode.accepts(directory.appendingPathComponent(name, isDirectory: false)) {
+                name += "." + (mode.suggestion as NSString).pathExtension
+            }
             let url = directory.appendingPathComponent(name, isDirectory: false)
             replacing = FileManager.default.fileExists(atPath: url.path)
             if replacing {
                 guard
                     PlayerDialog(
-                        "Replace Playlist",
+                        "Replace File",
                         text: "Replace “" + name + "”? The existing file will be overwritten.",
                         primary: "Replace", secondary: "Cancel"
                     ).run()
@@ -231,7 +242,7 @@ final class FileDialog: DialogSurface {
             case 125 where items.indices.contains(cursor) && items[cursor].hasDirectoryPath:
                 visit(items[cursor])
                 return
-            case 0 where mode != .save:
+            case 0 where !mode.saves:
                 selection = IndexSet(
                     items.indices.filter { items[$0].hasDirectoryPath == (mode == .folders) })
                 needsDisplay = true
@@ -265,6 +276,7 @@ final class FileDialog: DialogSurface {
         choose(max(0, min(next, items.count - 1)), flags: flags)
     }
 
+    override func rowName(_ i: Int) -> String? { items.indices.contains(i) ? items[i].lastPathComponent : nil }
     override func paintContent() {
         LibrarySearch.drawGlass(location.frame.insetBy(dx: -7, dy: -5.5))
         footerBank(
@@ -280,7 +292,8 @@ final class FileDialog: DialogSurface {
         outline(viewport.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
         if items.isEmpty {
             let empty =
-                mode == .folders ? "No subfolders" : mode == .audio ? "No audio or playlists" : "No playlists"
+                mode == .folders ? "No subfolders" : mode == .audio ? "No audio or playlists"
+                    : mode == .playlists || mode == .save ? "No playlists" : "No files of this type"
             label(empty, viewport, 13, .rowInk(selected: false), center: true)
         }
         for i in offset..<min(items.count, offset + page) {
@@ -307,7 +320,7 @@ final class FileDialog: DialogSurface {
             label(kind, R(divider + 7, row.minY, 74.5, 19), 13, .rowInk(selected: selection.contains(i)))
             hit(id, row)
         }
-        if mode == .save {
+        if mode.saves {
             label("Name", R(14.5, filename.frame.midY - 8.5, 50.5, 17), 12.5, .caseInk, bold: true)
             LibrarySearch.drawGlass(filename.frame.insetBy(dx: -7, dy: -5.5))
         }
@@ -318,12 +331,12 @@ final class FileDialog: DialogSurface {
             return
         }
         let count = selection.isEmpty ? items.count : selection.count
-        let lcd = R(space.minX, space.minY, min(116.5, space.width - (mode == .save ? 98.5 : 0)), space.height)
+        let lcd = R(space.minX, space.minY, min(116.5, space.width - (mode.saves ? 98.5 : 0)), space.height)
         let suffix = selection.isEmpty ? (count == 1 ? " ITEM" : " ITEMS") : " SELECTED"
         footerDisplay(lcd, text: String(count) + suffix)
-        if mode == .save {
+        if mode.saves {
             footerSocket("newFolder", "New Folder", in: R(space.maxX - 93.5, space.minY, 93.5, space.height))
         }
-        footerTrim(from: lcd.maxX, to: space.maxX - (mode == .save ? 93.5 : 0), midY: space.midY)
+        footerTrim(from: lcd.maxX, to: space.maxX - (mode.saves ? 93.5 : 0), midY: space.midY)
     }
 }

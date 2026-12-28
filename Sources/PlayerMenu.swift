@@ -25,7 +25,7 @@ final class MenuList: NSView {
             "selectAll": "Ctrl+A",
             "invert": "Ctrl+I", "sortTitle": "Ctrl+Shift+1", "sortFile": "Ctrl+Shift+2",
             "sortPath": "Ctrl+Shift+3",
-            "reverse": "Ctrl+R", "random": "Ctrl+Shift+R", "load": "Ctrl+O",
+            "fullscreen": "Alt+Enter", "saveWeb": "Ctrl+Alt+G", "reverse": "Ctrl+R", "random": "Ctrl+Shift+R", "load": "Ctrl+O",
         ]
         let id = item.representedObject as? String ?? ""
         let title = item.title.replacingOccurrences(of: "…", with: "...")

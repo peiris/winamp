@@ -1,3 +1,4 @@
+import AudioToolbox
 import Foundation
 import UniformTypeIdentifiers
 
@@ -42,6 +43,8 @@ struct Track: Codable, Equatable {
     var url: URL
     var title: String
     var duration: Double?
+    var album: String?
+    var video: Bool?
     var youtube: YouTube? { YouTube(url) }
     var location: String { url.isFileURL ? url.path : url.absoluteString }
     init(_ url: URL, title: String? = nil) {
@@ -111,6 +114,7 @@ struct Settings: Codable {
     var bookmarks: [Track] = []
     var library: [Track] = []
     var recent: [Track] = []
+    var resume: Double?
     var counts: [String: Int] = [:]
     var volume = 55
     var muted = false
@@ -142,6 +146,12 @@ struct Settings: Codable {
     var theme = 0
     var skinSizes: [String: String]?
     var skinSounds: Bool?
+    var evenVolume: Bool?
+    var manualAdvance: Bool?
+    var quietSongs: Bool?
+    var milkdrop: Bool?
+    var closedVideo: Bool?
+    var scene: Int?
     var skin: String?
     var eq = false
     var autoEQ = false
@@ -159,7 +169,17 @@ struct Settings: Codable {
 }
 
 enum Playlist {
-    static let audio = ["mp3", "wav", "m4a", "mp4", "aac", "flac", "aif", "aiff", "caf", "alac"]
+    static let audio = ["mp3", "wav", "m4a", "mp4", "aac", "flac", "aif", "aiff", "caf", "alac"] + ogg
+    // Older versions of macOS can't decode these.
+    private static let ogg: [String] = {
+        var size: UInt32 = 0
+        var list: Unmanaged<CFArray>?
+        guard AudioFileGetGlobalInfoSize(kAudioFileGlobalInfo_AllExtensions, 0, nil, &size) == noErr,
+            AudioFileGetGlobalInfo(kAudioFileGlobalInfo_AllExtensions, 0, nil, &size, &list) == noErr,
+            let known = list?.takeRetainedValue() as? [String]
+        else { return [] }
+        return ["ogg", "oga", "opus"].filter(known.contains)
+    }()
     static func parse(_ content: String, relativeTo file: URL) -> [Track] {
         var title: String?
         var length: Double?

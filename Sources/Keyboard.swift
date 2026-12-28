@@ -42,6 +42,7 @@ enum Shortcuts {
             Alt+S    Color themes       Alt+G    Equalizer
             Alt+K or Ctrl+K    Visualization settings
             Ctrl+Shift+K    Show or hide the visualization window
+            Alt+Return    Fullscreen video or visuals, Escape to leave
             Ctrl+Alt+N    Start a separate temporary player
             F1    Keyboard help       Ctrl+F1    About
             Ctrl+F4    Close window       Command+Q    Quit
@@ -65,6 +66,7 @@ enum Shortcuts {
             Ctrl+Shift+Delete    Clear all entries
             Ctrl+Shift+1 / 2 / 3    Sort by title, filename or path
             Ctrl+R    Reverse       Ctrl+Shift+R    Randomize
+            Ctrl+Alt+G    Save as a web page
             """
         ),
         (
@@ -105,7 +107,7 @@ enum Shortcuts {
         "Alt+I": "menu:View", "Alt+O": "menu:Options", "Alt+P": "menu:Play", "Alt+H": "menu:Help",
         "Ctrl+O": "load", "Ctrl+S": "save", "Ctrl+F": "search", "Ctrl+0": "url", "Shift+Z": "back",
         "Shift+B": "forward",
-        "M": "mute", "T": "time", "Space": "space", "Return": "play",
+        "Alt+Return": "fullscreen", "M": "mute", "T": "time", "Space": "space", "Return": "play",
     ]
     static let table = [
         "Ctrl+A": "selectAll", "Return": "playSelection", "Delete": "delete", "Up": "rowUp",
@@ -119,7 +121,7 @@ enum Shortcuts {
         "Ctrl+N": "clear", "Ctrl+O": "load", "Ctrl+S": "save", "Ctrl+E": "editLocation",
         "Pad 0": "addFiles", "Ctrl+Pad 0": "addURL", "Insert": "addFolder", "Ctrl+I": "invert",
         "Ctrl+Delete": "crop", "Ctrl+Shift+Delete": "clear", "Alt+Down": "moveDown", "Alt+Up": "moveUp",
-        "Alt+Delete": "missing", "Ctrl+Shift+1": "sortTitle", "Ctrl+Shift+2": "sortFile",
+        "Alt+Delete": "missing", "Ctrl+Alt+G": "saveWeb", "Ctrl+Shift+1": "sortTitle", "Ctrl+Shift+2": "sortFile",
         "Ctrl+Shift+3": "sortPath", "Ctrl+R": "reverse", "Ctrl+Shift+R": "random", "Alt+P": "menu:Playlist",
     ]
     static let eq = [
@@ -185,6 +187,16 @@ extension App {
         let eq =
             event.window === main && player.eqFocused && !player.shaded
             && (player.skinPlan != nil || (prefs.showEQ && player.configTab == 0))
+        if let list = table?.savedPlaylist, let i = table?.selected.first, table?.canReorder == true,
+            table?.selected.count == 1, ["Alt+Up", "Alt+Down"].contains(Shortcuts.chord(event))
+        {
+            let to = i + (Shortcuts.chord(event) == "Alt+Up" ? -1 : 1)
+            if catalog.store.playlists[list].tracks.indices.contains(to) {
+                table?.reorderSaved(i, to)
+                table?.reveal(to)
+            }
+            return true
+        }
         guard let id = Shortcuts.command(Shortcuts.chord(event), table: table, equalizer: eq) else {
             return false
         }
@@ -221,6 +233,7 @@ extension App {
         case "main":
             if main.isVisible {
                 if windows.contains(where: { $0 !== main && $0.isVisible }) {
+                    unlinkWindows()
                     main.orderOut(nil)
                     windows.first(where: { $0.isVisible })?.makeKey()
                 } else {

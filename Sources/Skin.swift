@@ -51,6 +51,8 @@ func label(
 final class AmpWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+    // AppKit pushes a window out from under the menu bar, which splits a group crossing between displays.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     init(_ title: String, _ size: NSSize) {
         super.init(
             contentRect: R(origin: .zero, size: size), styleMask: [.borderless, .miniaturizable],
@@ -164,7 +166,8 @@ class Surface: NSView {
         var children = super.accessibilityChildren() ?? []
         for (id, rect) in hits
         where !["drag", "resize", "divider", "sidebar", "scroll", "thumb", "hthumb", "hscroll"].contains(id)
-            && visible[id] == nil
+            && visible[id] == nil && !["col:", "tree:"].contains(where: id.hasPrefix)
+            && (!id.hasPrefix("pane") || id.contains(":row:"))
         {
             let control = controls[id] ?? SkinControl(id, view: self)
             control.bounds = rect
@@ -568,6 +571,37 @@ func drawScope(_ r: R, style: Int? = nil) {
     }
 }
 final class ScopeView: Surface {
+    private(set) var milkdrop: MilkdropView?
+    private func placeMilkdrop(_ area: R) {
+        guard app.prefs.milkdrop == true, MilkdropView.isAvailable else {
+            milkdrop?.removeFromSuperview()
+            milkdrop = nil
+            return
+        }
+        let view = milkdrop ?? MilkdropView(frame: area)
+        if milkdrop == nil {
+            milkdrop = view
+            addSubview(view)
+        }
+        if view.frame != area { view.frame = area }
+    }
+    override func paintOver() {
+        placeMilkdrop(hits.last { $0.0 == "visual" }?.1 ?? .zero)
+    }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, target(point(event)) == "visual" {
+            app.toggleFullscreen()
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+    override func clicked(_ id: String, _ event: NSEvent) {
+        if id == "visual", app.prefs.milkdrop == true {
+            app.action("nextScene")
+        } else {
+            super.clicked(id, event)
+        }
+    }
     override var skinWindow: SkinWindow? { .visualizer }
     override func rightMouseDown(with event: NSEvent) {
         if target(point(event)) == "visual" {
@@ -584,7 +618,9 @@ final class ScopeView: Surface {
             Hardware.glass.draw(content, radius: corner(9.1))
         }
         titlebar("VISUALIZATION", "video")
-        drawScope(R(14.5, 31, w - 29, h - 48))
+        let area = R(9, 27, w - 18, h - 43)
+        placeMilkdrop(area)
+        if milkdrop == nil { drawScope(R(14.5, 31, w - 29, h - 48)) }
         hit("visual", R(0, 21.5, w, h - 21.5))
         grip(R(w - 20.5, h - 20.5, 20.5, 20.5))
         hit("resize", R(w - 20.5, h - 20.5, 20.5, 20.5))

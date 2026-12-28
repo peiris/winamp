@@ -515,8 +515,8 @@
             precondition(library.collapsed.contains("Local Library"))
             press(library, "fold:Local Library")
             for name in [
-                "Audio", "Most Played", "Recently Added", "Recently Played", "Never Played", "Playlists",
-                "YouTube", "Bookmarks",
+                "Audio", "Offline", "Most Played", "Recently Added", "Recently Played", "Never Played",
+                "Playlists", "YouTube", "Bookmarks",
             ] {
                 press(library, "nav:" + name)
                 precondition(library.section == name)

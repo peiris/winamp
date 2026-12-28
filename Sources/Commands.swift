@@ -26,7 +26,7 @@ extension App: NSMenuDelegate {
             "themeNext": "Next theme",
             "searchSubmit": "Search YouTube", "searchClear": "Clear search",
             "libraryMenu": "Library menu", "playSelection": "Play selection",
-            "external": "Open on YouTube", "normalVideo": "Video size 1×", "doubleVideo": "Video size 2×",
+            "external": "Open on YouTube", "fullscreen": "Fullscreen", "normalVideo": "Video size 1×", "doubleVideo": "Video size 2×",
             "enqueue": "Enqueue selection", "bookmark": "Bookmark selection",
             "edit": "Edit bookmark", "reload": "Reload stations", "remove": "Remove selection",
             "filter": library.filter.isEmpty ? "Filter library" : "Clear filter",
@@ -133,6 +133,10 @@ extension App: NSMenuDelegate {
             i.submenu = menu(id ?? title)
         }
         func line() { m.addItem(.separator()) }
+        if name.hasPrefix("Smart:"), let dialog = popup.owner as? SmartListDialog {
+            for option in dialog.options(name) { item(option.title, option.id, on: option.on) }
+            return m
+        }
         switch name {
         case "winamp-mac":
             item("About winamp-mac", "about")
@@ -157,10 +161,19 @@ extension App: NSMenuDelegate {
             sub("Play Bookmark")
             line()
             item("Add Files to Library…", "addFiles")
+            sub("Watch Folders")
+            item("Add Podcast…", "newPodcast")
             item("Open Playlist…", "load")
             item("Save Playlist…", "save", "s")
             line()
             item("Close Window", "close", "w")
+        case "Watch Folders":
+            item("Add Folder to Watch…", "watchFolder")
+            item("Check for New Songs", "rescan", enabled: !catalog.store.folders.isEmpty)
+            if !catalog.store.folders.isEmpty { line() }
+            for path in catalog.store.folders {
+                item("Stop Watching " + (path as NSString).lastPathComponent, "unwatch:" + path)
+            }
         case "Play Bookmark":
             item("Add current as bookmark", "bookmarkCurrent", enabled: current != nil)
             item("Manage Bookmarks", "bookmarks")
@@ -175,6 +188,7 @@ extension App: NSMenuDelegate {
             item("Jump to Time…", "jumpTime")
             item("Jump to File…", "jump")
             item("Stop After Current", "after", on: stopAfter)
+            item("Stop After Every Song", "manual", on: prefs.manualAdvance == true)
             line()
             item("Shuffle", "shuffle", on: prefs.queue.shuffle)
             item("Repeat Playlist", "all", on: prefs.queue.loop == 1)
@@ -188,15 +202,53 @@ extension App: NSMenuDelegate {
                 "Configuration Drawer", "config", on: prefs.showEQ && player.canOpenDrawer,
                 enabled: player.canOpenDrawer)
             item("Windowshade", "shade", on: player.shaded)
+            item("Fullscreen", "fullscreen", on: fullscreen != nil)
             item("Bookmarks", "bookmarks")
+            line()
+            item("Artists and Albums", "browsing", on: catalog.store.browsing)
+            item("Song Details", "details", on: catalog.store.details)
+            sub("Library Columns", "Columns")
             line()
             item("File Info…", "info", enabled: current != nil || !activeTable.selectedTracks.isEmpty)
             item("Arrange Windows", "arrange")
+        case "Columns":
+            for column in Column.allCases {
+                item(
+                    column.name, "column:" + column.rawValue,
+                    on: catalog.store.columns.contains { $0.column == column }, enabled: column != .title)
+            }
+        case "Nav":
+            let target = library.navTarget
+            if target.hasPrefix("playlist:") {
+                item("Play", "navPlay")
+                item("Enqueue", "navEnqueue")
+                line()
+                item("Rename…", "navRename")
+                item("Delete Playlist", "navDelete")
+                line()
+            } else if target.hasPrefix("smart:") {
+                item("Play", "navPlay")
+                item("Enqueue", "navEnqueue")
+                line()
+                item("Edit…", "navRename")
+                item("Delete Smart List", "navDelete")
+                line()
+            } else if target.hasPrefix("podcast:") {
+                item("Unsubscribe", "navDelete")
+                line()
+            }
+            item("New Playlist…", "newPlaylist")
+            item("New Smart List…", "newSmart")
+            item("Add Podcast…", "newPodcast")
+            item("Update Podcasts", "updatePodcasts", enabled: !catalog.store.podcasts.isEmpty)
+            sub("Watch Folders")
         case "Options":
             item("Always on Top", "top", on: prefs.onTop)
             item("Global Volume Keys", "hotkeys", on: prefs.globalKeys)
             item("Autoscroll Title", "ticker", on: prefs.scrollTitle)
             item("Time Remaining", "time", on: prefs.remaining)
+            item("Even Volume", "evenVolume", on: prefs.evenVolume == true)
+            item("Song Notifications", "notifications", on: prefs.quietSongs != true)
             sub("Skins")
             sub("Scaling")
             sub("Visualization")
@@ -221,9 +273,22 @@ extension App: NSMenuDelegate {
             for (i, n) in visualizationNames.enumerated() {
                 item(n, "vis\(i)", on: prefs.visual == i)
             }
+            if MilkdropView.isAvailable {
+                line()
+                item("Milkdrop", "milkdrop", on: prefs.milkdrop == true)
+                item("Next Scene", "nextScene", enabled: prefs.milkdrop == true || fullscreen != nil)
+                sub("Scenes")
+            }
+            item("Fullscreen", "fullscreen", on: fullscreen != nil)
+        case "Scenes":
+            for (i, scene) in MilkdropScene.all.enumerated() {
+                item(scene.name, "scene:\(i)", on: (prefs.scene ?? 0) == i)
+            }
         case "Presets", "Load Preset":
             if name == "Presets" {
                 item("Save Preset…", "saveEQ")
+                item("Load from EQF File…", "loadEQF")
+                item("Save as EQF File…", "saveEQF")
                 line()
             }
             for name in presets.keys.sorted() {
@@ -238,7 +303,17 @@ extension App: NSMenuDelegate {
             sub("Remove", "Rem")
             sub("Select", "Sel")
             sub("Manage")
-        case "Add", "libraryMenu":
+        case "libraryMenu":
+            item("New Playlist…", "newPlaylist")
+            item("New Smart List…", "newSmart")
+            item("Add Podcast…", "newPodcast")
+            sub("Watch Folders")
+            line()
+            item("Add Files…", "addFiles")
+            item("Add Folder…", "addFolder")
+            item("Add URL…", "addURL")
+            item("Open Playlist…", "load")
+        case "Add":
             item("Add Files…", "addFiles")
             item("Add Folder…", "addFolder")
             item("Add URL…", "addURL")
@@ -266,11 +341,36 @@ extension App: NSMenuDelegate {
             item("New Playlist", "clear")
             item("Open Playlist…", "load")
             item("Save Playlist…", "save")
+            item("Save as Web Page…", "saveWeb", enabled: !prefs.queue.tracks.isEmpty)
+            line()
+            item("Save to Library…", "saveToLibrary", enabled: !prefs.queue.tracks.isEmpty)
+            if !catalog.store.playlists.isEmpty { sub("Open from Library") }
+        case "Open from Library":
+            for list in catalog.store.playlists { item(list.name, "openList:" + list.id) }
+        case "Add to Playlist":
+            item("New Playlist…", "listFromSelection")
+            if !catalog.store.playlists.isEmpty { line() }
+            for list in catalog.store.playlists { item(list.name, "addTo:" + list.id) }
+        case "Rate":
+            for stars in (0...5).reversed() {
+                item(
+                    stars == 0 ? "No Rating" : String(repeating: "★", count: stars), "stars:\(stars)",
+                    on: activeTable.selectedTracks.first.map { catalog.rating($0) == stars } ?? false)
+            }
+        case "Rows" where activeTable === library && library.section == "Podcasts":
+            item(library.podcastResults == nil ? "Open" : "Subscribe", "playSelection")
+            if library.podcastResults == nil { item("Unsubscribe", "delete") }
         case "Rows":
             item("Play", "playSelection")
             item("Enqueue", "enqueue")
             item("Bookmark", "bookmark")
             if activeTable === library && library.section == "Bookmarks" { item("Edit…", "edit") }
+            sub("Add to Playlist")
+            line()
+            sub("Rate")
+            item("Song Details…", "info")
+            item(
+                "Show in Finder", "reveal", enabled: activeTable.selectedTracks.contains { offline.file(for: $0) != nil })
             item("Copy Location", "copyURL")
             item("Remove", "delete", enabled: activeTable === playlist || library.section != "Radio Browser")
         default: break
@@ -279,8 +379,75 @@ extension App: NSMenuDelegate {
     }
     @objc func invoke(_ sender: NSMenuItem) { if let id = sender.representedObject as? String { action(id) } }
     func action(_ id: String, from owner: Surface? = nil) {
+        if let dialog = owner as? SmartListDialog {
+            dialog.pick(id)
+            return
+        }
         let table = (owner as? LibraryView) ?? activeTable
+        let chosen = table.selectedTracks
         switch id {
+        case "fullscreen": toggleFullscreen()
+        case "manual":
+            prefs.manualAdvance = prefs.manualAdvance != true
+            flash(prefs.manualAdvance == true ? "Stop after every song" : "Continuous playback")
+        case "evenVolume":
+            prefs.evenVolume = prefs.evenVolume != true
+            updateEQ()
+            catalog.measureAll()
+            flash(prefs.evenVolume == true ? "Even volume on" : "Even volume off")
+        case "notifications": prefs.quietSongs = prefs.quietSongs != true
+        case "browsing":
+            catalog.store.browsing.toggle()
+            library.chosen = [nil, nil]
+        case "details": catalog.store.details.toggle()
+        case "milkdrop":
+            prefs.milkdrop = prefs.milkdrop != true
+            if prefs.milkdrop == true && !video.isVisible { showVideo() }
+            scope.needsDisplay = true
+        case "nextScene": chooseScene((prefs.scene ?? 0) + 1)
+        case "loadEQF": loadEqualizerFile()
+        case "saveEQF": saveEqualizerFile()
+        case "saveWeb": saveWebPage()
+        case "reveal": reveal(chosen)
+        case "newSmart": editSmartList(nil)
+        case "newPodcast":
+            if !lib.isVisible { action("ml") }
+            lib.makeKeyAndOrderFront(nil)
+            library.choose("Podcasts")
+            library.findPodcasts("")
+            lib.makeFirstResponder(library.search)
+        case "updatePodcasts": catalog.refreshPodcasts()
+        case "watchFolder":
+            let dialog = FileDialog(.folders, append: true)
+            if dialog.run() { dialog.urls.forEach(catalog.addFolder) }
+        case "rescan": catalog.rescan()
+        case "newPlaylist", "saveToLibrary", "listFromSelection":
+            if let name = prompt("New Playlist", placeholder: "Name") {
+                let songs = id == "saveToLibrary" ? prefs.queue.tracks : id == "newPlaylist" ? [] : chosen
+                let list = catalog.create(name, songs)
+                if id == "newPlaylist" { library.choose("playlist:" + list.id) }
+                if id != "newPlaylist" { flash("Saved " + name) }
+            }
+        case "navPlay", "navEnqueue":
+            library.choose(library.navTarget)
+            add(library.rows, replace: id == "navPlay")
+        case "navRename":
+            let target = library.navTarget
+            if target.hasPrefix("smart:") {
+                editSmartList(String(target.dropFirst(6)))
+            } else if let i = catalog.store.playlists.firstIndex(where: { "playlist:" + $0.id == target }),
+                let name = prompt("Rename Playlist", placeholder: "Name", value: catalog.store.playlists[i].name)
+            {
+                catalog.store.playlists[i].name = name
+            }
+        case "navDelete":
+            let target = library.navTarget
+            guard confirm("Delete", "Delete “" + library.name(of: target) + "” from the library? Your songs stay.", "Delete")
+            else { break }
+            catalog.store.playlists.removeAll { "playlist:" + $0.id == target }
+            catalog.store.smart.removeAll { "smart:" + $0.id == target }
+            catalog.store.podcasts.removeAll { "podcast:" + $0.feed.absoluteString == target }
+            if library.section == target { library.choose("Audio") }
         case "quit": NSApp.terminate(nil)
         case "hide": NSApp.hide(nil)
         case "minimize": main.miniaturize(nil)
@@ -411,9 +578,12 @@ extension App: NSMenuDelegate {
         case "arrange": position()
         case "video":
             if video.isVisible {
+                if video.contentView is VideoView { prefs.closedVideo = true }
+                visualsBehindVideo = false
                 hideVideo()
             } else {
-                showVideo(movie: source?.hls != nil)
+                prefs.closedVideo = nil
+                openVideo()
             }
         case "normalVideo", "doubleVideo":
             video.resizeToFit(id == "normalVideo" ? VideoView.normalSize : VideoView.doubleSize)
@@ -468,26 +638,13 @@ extension App: NSMenuDelegate {
                 if !parts.isEmpty && seconds.isFinite { seek(seconds) } else { flash("Invalid time") }
             }
         case "jump":
-            if let s = prompt("Jump to File", placeholder: "Title or track number") {
-                if let i = Int(s), i > 0 {
-                    playAt(i - 1)
-                } else if let i = prefs.queue.tracks.firstIndex(where: {
-                    $0.title.localizedCaseInsensitiveContains(s)
-                }) {
-                    playAt(i)
-                } else {
-                    flash("No matching track")
-                }
-            }
+            let dialog = JumpDialog()
+            if dialog.run(), let i = dialog.chosen { playAt(i) }
         case "info":
             let focused = owner as? LibraryView ?? NSApp.keyWindow?.contentView as? LibraryView
-            if let t = focused?.selectedTracks.first ?? current ?? table.selectedTracks.first {
-                PlayerDialog(
-                    "File Info", text: t.title + "\n" + t.location + "\n" + (t.duration.map(clockText) ?? "")
-                ).run()
-            } else {
-                flash("No track selected")
-            }
+            let picked = focused?.selectedTracks ?? []
+            let songs = picked.isEmpty ? current.map { [$0] } ?? chosen : picked
+            if songs.isEmpty { flash("No track selected") } else { showInfo(songs) }
         case "playSelection", "bookmark", "enqueue", "edit": table.perform(id)
         case "copyURL":
             if let t = table.selectedTracks.first {
@@ -536,6 +693,22 @@ extension App: NSMenuDelegate {
                 updateEQ(saveGains: true)
                 reportEQ("All bands  " + String(Int(gain)) + " dB")
             }
+            if id.hasPrefix("column:"), let column = Column(rawValue: String(id.dropFirst(7))) {
+                if catalog.store.columns.contains(where: { $0.column == column }) {
+                    catalog.store.columns.removeAll { $0.column == column }
+                } else {
+                    catalog.store.columns.append(ColumnWidth(column: column, width: column.width))
+                }
+            }
+            if id.hasPrefix("scene:"), let i = Int(id.dropFirst(6)) { chooseScene(i) }
+            if id.hasPrefix("unwatch:") { catalog.removeFolder(String(id.dropFirst(8))) }
+            if id.hasPrefix("stars:"), let stars = Int(id.dropFirst(6)) { catalog.rate(chosen, stars) }
+            if id.hasPrefix("addTo:") { catalog.add(chosen, to: String(id.dropFirst(6))) }
+            if id.hasPrefix("openList:"),
+                let list = catalog.store.playlists.first(where: { $0.id == id.dropFirst(9) })
+            {
+                add(list.tracks, replace: true)
+            }
             if id.hasPrefix("bm:"), let i = Int(id.dropFirst(3)), prefs.bookmarks.indices.contains(i) {
                 add([prefs.bookmarks[i]], replace: true)
             }
@@ -548,7 +721,7 @@ extension App: NSMenuDelegate {
             if id.hasPrefix("skin:") {
                 let folder = String(id.dropFirst(5))
                 selectSkin(folder.isEmpty ? nil : folder)
-            } else if let i = Int(id.suffix(1)) {
+            } else if !id.contains(":"), let i = Int(id.suffix(1)) {
                 if id.hasPrefix("scale") {
                     let logical = main.logicalSize.width
                     prefs.scale = Settings.scales[i]

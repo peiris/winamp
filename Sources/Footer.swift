@@ -90,7 +90,8 @@ extension Surface {
         let size = min(11.5, face.height * 0.7)
         let font = skinFont(.buttons, "ArialMT", size)
         let width = ceil((title as NSString).size(withAttributes: [.font: font]).width)
-        let hasIcon = face.width >= width + (menu ? 30 : 19)
+        let plain = id == "any" || id == "find" || id.hasPrefix("Smart:")
+        let hasIcon = !plain && face.width >= width + (menu ? 30 : 19)
         let extra: CGFloat = (hasIcon ? title.isEmpty ? 9.5 : 14.5 : 0) + (menu ? 11 : 0)
         let y = face.midY + (down || active ? 0.6 : 0)
         let start = face.midX - (width + extra) / 2
@@ -141,6 +142,12 @@ extension Surface {
                 fill(R(x - 3.35, y - 0.6, 4.3, 2.9), ink)
             } else {
                 fill(rect.insetBy(dx: 1.75, dy: 1.75), ink)
+            }
+        case "fullscreen":
+            for (dx, dy) in [(-1.0, -1.0), (1, -1), (1, 1), (-1, 1)] {
+                let corner = P(x: x + dx * 4.6, y: y + dy * 3.8)
+                line(corner.x, corner.y, corner.x - dx * 3, corner.y, ink, 1.2)
+                line(corner.x, corner.y, corner.x, corner.y - dy * 3, ink, 1.2)
             }
         case "external",
             _ where id.hasPrefix("link:"):

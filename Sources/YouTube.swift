@@ -23,6 +23,8 @@ actor YouTubeMusic {
         let duration: Double
         let kbps: Int?
         let sampleRate: Int?
+        let loudness: Double?
+        let isVideo: Bool
     }
     private struct JSON {
         let value: Any?
@@ -119,14 +121,21 @@ actor YouTubeMusic {
         }
     }
 
-    func search(_ query: String, filter: Filter) async throws -> [Track] {
+    func search(_ query: String, filter: Filter) async throws -> (items: [Track], next: String?) {
         let result = try await request("search", ["query": query, "params": filter.params])
         let tabs = result["contents"]["tabbedSearchResultsRenderer"]["tabs"].items
         guard let content = tabs.first?["tabRenderer"]["content"] else {
             throw Failure("YouTube returned an unreadable search response.")
         }
         var seen = Set<URL>()
-        return Self.tracks(in: content).filter { seen.insert($0.url).inserted }
+        return (
+            Self.tracks(in: content).filter { seen.insert($0.url).inserted },
+            Self.page(result, in: content).next
+        )
+    }
+
+    func moreResults(_ token: String) async throws -> (items: [Track], next: String?) {
+        Self.page(try await request("search", ["continuation": token]))
     }
 
     func playlist(_ list: String) async throws -> [Track] {
@@ -135,7 +144,8 @@ actor YouTubeMusic {
         var visited = Set<String>()
         while true {
             let page = try await request("browse", body)
-            let result = Self.playlistPage(page)
+            let result = Self.page(
+                page, in: page["contents"]["twoColumnBrowseResultsRenderer"]["secondaryContents"])
             songs.append(contentsOf: result.items)
             guard let token = result.next, !token.isEmpty, visited.insert(token).inserted else { break }
             body = ["continuation": token]
@@ -145,8 +155,7 @@ actor YouTubeMusic {
     }
 
     // Keep duplicates, but never pull suggestions from the other shelves into the queue.
-    private static func playlistPage(_ page: JSON) -> (items: [Track], next: String?) {
-        let main = page["contents"]["twoColumnBrowseResultsRenderer"]["secondaryContents"]
+    private static func page(_ page: JSON, in main: JSON = JSON(nil)) -> (items: [Track], next: String?) {
         let sections = main["sectionListRenderer"]["contents"].items
         let continuation = page["continuationContents"]
         let shelves =
@@ -183,6 +192,15 @@ actor YouTubeMusic {
             $0["musicResponsiveListItemFlexColumnRenderer"]["text"].runs
         }
         let title = columns.first ?? row["title"].runs
+        let play = row["overlay"]["musicItemThumbnailOverlayRenderer"]["content"]["musicPlayButtonRenderer"]
+        let kinds = [
+            play["playNavigationEndpoint"], row["onTap"], row["navigationEndpoint"],
+            row["flexColumns"].items.first?["musicResponsiveListItemFlexColumnRenderer"]["text"]["runs"].items.first?[
+                "navigationEndpoint"] ?? JSON(nil),
+        ].compactMap {
+            $0["watchEndpoint"]["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"]
+                .string
+        }
         let id =
             row["playlistItemData"]["videoId"].string ?? row["onTap"]["watchEndpoint"]["videoId"].string
             ?? row["navigationEndpoint"]["watchEndpoint"]["videoId"].string
@@ -194,6 +212,10 @@ actor YouTubeMusic {
         if let kind = fields.first, ["Song", "Video", "Episode"].contains(kind) { fields.removeFirst() }
         let artist = fields.first ?? ""
         var track = Track(url, title: artist.isEmpty ? title : artist + " - " + title)
+        track.video = kinds.first.map { $0 != "MUSIC_VIDEO_TYPE_ATV" }
+        if track.video != true, fields.count > 2 || (fields.count == 2 && row["fixedColumns"].value != nil) {
+            track.album = fields[1]
+        }
         let fixed = row["fixedColumns"].items.first?["musicResponsiveListItemFixedColumnRenderer"]["text"]
             .runs
         if let time = fixed ?? fields.last,
@@ -242,6 +264,8 @@ actor YouTubeMusic {
         return PlaybackSource(
             audio: audio, hls: hls, title: details["title"].string ?? "",
             duration: live ? 0 : (length ?? Double(details["lengthSeconds"].string ?? "0") ?? 0),
-            kbps: bitrate.map { $0 / 1000 }, sampleRate: Int(preferred?["audioSampleRate"].string ?? ""))
+            kbps: bitrate.map { $0 / 1000 }, sampleRate: Int(preferred?["audioSampleRate"].string ?? ""),
+            loudness: result["playerConfig"]["audioConfig"]["loudnessDb"].value as? Double,
+            isVideo: details["author"].string?.hasSuffix(" - Topic") == false)
     }
 }

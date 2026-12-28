@@ -26,7 +26,9 @@ extension LibraryView {
             section == "Bookmarks" ? ("edit", "Edit", 92.5) : ("bookmark", "Bookmark", 92.5),
             section == "Radio Browser" ? ("reload", "Reload", 79) : ("remove", "Remove", 79),
         ]
-        footerBank(bank, keys: keys, symbolsOnly: bank.width < 288) { $0 == "reload" || !selected.isEmpty }
+        footerBank(bank, keys: keys, symbolsOnly: bank.width < 288) {
+            $0 == "reload" || !selected.isEmpty
+        }
         footerTrim(from: bank.maxX, to: filterSocket.minX, midY: bank.midY)
         footerSocket(
             "filter", filter.isEmpty ? "Filter…" : "Clear filter", in: filterSocket, active: !filter.isEmpty)

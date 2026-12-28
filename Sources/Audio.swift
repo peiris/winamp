@@ -57,10 +57,12 @@ final class Deck {
         engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
         try engine.start()
     }
-    func configure(_ prefs: Settings) {
-        equalizer.bypass = !prefs.eq
-        equalizer.globalGain = Float(prefs.gains[0])
-        for (i, band) in equalizer.bands.enumerated() { band.gain = Float(prefs.gains[i + 1]) }
+    func configure(_ prefs: Settings, level: Double = 0) {
+        equalizer.globalGain = Float((prefs.eq ? prefs.gains[0] : 0) + level)
+        for (i, band) in equalizer.bands.enumerated() {
+            band.bypass = !prefs.eq
+            band.gain = Float(prefs.gains[i + 1])
+        }
         engine.mainMixerNode.pan = Float(prefs.balance)
     }
     func seek(_ position: Double, playing: Bool) {

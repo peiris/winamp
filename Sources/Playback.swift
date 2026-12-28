@@ -6,6 +6,11 @@ enum Playback { case stopped, loading, playing, paused }
 extension App {
     var current: Track? { prefs.queue.current }
     var gain: Float { prefs.muted ? 0 : Float(prefs.volume) / 100 }
+    private var streamGain: Float {
+        guard prefs.evenVolume == true, let loudness = source?.loudness, loudness > 0 else { return gain }
+        return gain * pow(10, Float(-loudness) / 20)
+    }
+    var visualsRunning: Bool { fullscreen != nil || (scope.milkdrop.map { !$0.isHidden } ?? false && video.isVisible) }
     func changeVolume(_ value: Int) {
         prefs.volume = min(100, max(0, value))
         prefs.muted = false
@@ -15,7 +20,7 @@ extension App {
     func applyVolume() {
         let progress = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
         deck?.node.volume = gain * progress
-        stream?.volume = gain
+        stream?.volume = streamGain
         outgoing?.node.volume = gain * (1 - progress)
     }
     func flash(_ text: String, seconds: Double = 1.4) {
@@ -35,6 +40,8 @@ extension App {
         prefs.queue.tracks += tracks
         var known = Set(prefs.library.map(\.url))
         for t in tracks where t.url.isFileURL && known.insert(t.url).inserted { prefs.library.append(t) }
+        catalog.noteAdditions()
+        catalog.scan()
         prefs.queue.resetShuffle()
         if replace {
             playAt(0)
@@ -58,10 +65,18 @@ extension App {
             prefs.recent.removeAll { $0.url == t.url }
             prefs.recent.insert(t, at: 0)
             prefs.recent = Array(prefs.recent.prefix(200))
+            if !usingHLS, let item = stream?.currentItem, item.duration.isNumeric {
+                offline.save(t, from: source?.audio ?? t.url)
+            }
             prefs.counts[t.location, default: 0] += 1
+            catalog.update(t) { $0.played = Date().timeIntervalSince1970 }
+            playingTrack = t
+            notifier.announce(t)
+            if visualsBehindVideo, !video.isVisible { showVideo() }
             refresh()
         }
         status = .playing
+        advancing = nil
     }
     func prepareTransport() {
         if status == .stopped && lib.isVisible { library.cueResults() }
@@ -78,7 +93,19 @@ extension App {
         }
         playAt(prefs.queue.index)
     }
-    func playAt(_ index: Int, keepOrder: Bool = false, crossfade: Bool = false) {
+    func restorePlayback() {
+        guard let track = current else { return }
+        playlist.reveal(prefs.queue.index)
+        library.select(track)
+        guard let position = prefs.resume, let length = track.duration, position < length else { return }
+        elapsed = position
+        duration = length
+        restored = true
+        status = .paused
+    }
+    func playAt(_ index: Int, keepOrder: Bool = false, crossfade: Bool = false, from position: Double? = nil,
+        advancing step: (delta: Int, automatic: Bool)? = nil, savedOnly: Bool = false
+    ) {
         guard prefs.queue.tracks.indices.contains(index) else { return }
         if crossfade {
             outgoing?.stop()
@@ -86,19 +113,31 @@ extension App {
             outgoing?.finished = nil
             deck = nil
         }
+        let previous = playingTrack
         stop(keepTail: crossfade)
+        advancing = step
         if !keepOrder { prefs.queue.select(index) }
         guard let track = current else { return }
+        var position = position
+        if position == nil, previous?.url != track.url, catalog.podcast(owning: track) != nil {
+            position = catalog.song(track).position
+        }
         playlist.reveal(index)
         library.followPlayback(track)
         refresh()
         status = .loading
         messageUntil = .distantPast
-        if let yt = track.youtube {
-            resolve(yt)
+        if let position {
+            elapsed = position
+            duration = track.duration ?? 0
+        }
+        let saved = offline.file(for: track)
+        let watching = track.video == true && prefs.closedVideo != true && !savedOnly && !testing
+        if saved == nil || watching, let yt = track.youtube {
+            resolve(yt, from: position, saved: saved != nil)
             return
         }
-        if !track.url.isFileURL {
+        guard let saved else {
             if ["pls", "m3u"].contains(track.url.pathExtension.lowercased()) {
                 let ticket = generation
                 URLSession.shared.dataTask(with: track.url) { data, _, _ in
@@ -122,18 +161,18 @@ extension App {
                 }.resume()
                 return
             }
-            startStream(track.url)
+            startStream(track.url, start: position ?? 0)
             return
         }
         do {
-            let audio = try Deck(track.url)
+            let audio = try Deck(saved)
             deck = audio
             duration = audio.duration
-            if prefs.autoEQ, let saved = prefs.byTrack[track.location] {
-                prefs.gains = saved
+            if prefs.autoEQ, let gains = prefs.byTrack[track.location] {
+                prefs.gains = gains
                 prefs.eq = true
             }
-            audio.configure(prefs)
+            audio.configure(prefs, level: catalog.levelling(track))
             audio.node.volume = crossfade ? 0 : gain
             audio.finished = { [weak self] in self?.next(1, automatic: true) }
             audio.interrupted = { [weak self, weak audio] in
@@ -143,12 +182,16 @@ extension App {
                     self.seek(self.elapsed)
                 } catch { self.failed(error.localizedDescription) }
             }
-            audio.seek(0, playing: true)
-            metadata(track.title)
+            audio.seek(
+                min(position ?? Double(track.youtube?.start ?? 0), max(0, duration - 0.1)), playing: true)
+            let known = prefs.recent.first {
+                $0.youtube?.video != nil && $0.youtube?.video == track.youtube?.video
+            }
+            metadata(track.title.hasPrefix("YouTube • ") ? known?.title ?? track.title : track.title)
             playing()
         } catch { failed(error.localizedDescription) }
     }
-    private func resolve(_ link: YouTube) {
+    private func resolve(_ link: YouTube, from position: Double?, saved: Bool) {
         let ticket = generation
         resolution = Task { @MainActor in
             do {
@@ -170,16 +213,55 @@ extension App {
                 if let title = current?.title {
                     metadata(title.hasPrefix("YouTube • ") && !result.title.isEmpty ? result.title : title)
                 }
-                let offset = min(Double(link.start), max(0, duration - 0.1))
-                if let url = result.audio {
-                    startStream(url, start: offset)
-                } else if let url = result.hls {
-                    startStream(url, start: offset, hls: true)
+                startSource(result, at: min(position ?? Double(link.start), max(0, duration - 0.1)))
+                let isVideo = current?.video ?? result.isVideo
+                if result.hls != nil, !testing, videoWanted || (isVideo && prefs.closedVideo != true) {
+                    showVideo(movie: true)
                 }
             } catch {
                 guard generation == ticket, !Task.isCancelled else { return }
-                failed(error.localizedDescription)
+                if saved {
+                    playAt(prefs.queue.index, keepOrder: true, from: position, advancing: advancing, savedOnly: true)
+                    return
+                }
+                unreachable(error)
             }
+        }
+    }
+
+    private func startSource(_ result: YouTubeMusic.PlaybackSource, at offset: Double) {
+        if let url = result.audio {
+            startStream(url, start: offset)
+        } else if let url = result.hls {
+            startStream(url, start: offset, hls: true)
+        }
+    }
+
+    // A saved copy has sound only, so watching its video returns to the online stream.
+    func openVideo() {
+        if status == .loading, source == nil, current?.youtube != nil {
+            videoWanted = true
+            return
+        }
+        guard deck != nil, let id = current?.youtube?.video else {
+            showVideo(movie: source?.hls != nil)
+            return
+        }
+        let ticket = generation
+        resolution?.cancel()
+        resolution = Task { @MainActor in
+            let result = try? await music.source(id)
+            guard generation == ticket, !Task.isCancelled, !video.isVisible else { return }
+            if let result, result.hls != nil {
+                let position = elapsed
+                outgoing?.stop()
+                outgoing = nil
+                deck?.stop()
+                deck = nil
+                source = result
+                startSource(result, at: position)
+            }
+            showVideo(movie: source?.hls != nil)
         }
     }
 
@@ -233,7 +315,7 @@ extension App {
         streamSamples = samples
         let p = AVPlayer(playerItem: item)
         stream = p
-        p.volume = gain
+        p.volume = streamGain
         if usingHLS, let container = video.contentView as? VideoView {
             container.detach()
             container.movie.player = p
@@ -251,6 +333,27 @@ extension App {
         }
         if status != .paused { p.play() }
     }
+    private func unreachable(_ error: Error?) {
+        guard let step = advancing, Self.isConnectionFailure(error) else {
+            failed(error?.localizedDescription ?? "The stream is unavailable.")
+            return
+        }
+        var queue = prefs.queue
+        for _ in queue.tracks.indices {
+            guard queue.advance(step.delta, automatic: step.automatic), let track = queue.current else { break }
+            if offline.file(for: track) != nil {
+                prefs.queue = queue
+                playAt(queue.index, keepOrder: true)
+                return
+            }
+        }
+        failed("There is no internet connection, and no other song here is saved offline.")
+    }
+    private static func isConnectionFailure(_ error: Error?) -> Bool {
+        guard let error = error as NSError? else { return false }
+        return [NSURLErrorDomain, NSPOSIXErrorDomain].contains(error.domain)
+            || isConnectionFailure(error.userInfo[NSUnderlyingErrorKey] as? Error)
+    }
     func failed(_ error: String) {
         stop()
         flash(error, seconds: 8)
@@ -264,6 +367,8 @@ extension App {
     }
     func pause() {
         switch status {
+        case .paused where restored:
+            playAt(prefs.queue.index, keepOrder: true, from: elapsed)
         case .paused:
             deck?.node.play()
             outgoing?.node.play()
@@ -300,7 +405,15 @@ extension App {
             }
         }
     }
+    // Podcasts continue from where they were left, even after other songs.
+    func rememberPosition() {
+        guard let track = playingTrack, duration > 0, catalog.podcast(owning: track) != nil else { return }
+        let position = elapsed > 15 && elapsed < duration - 30 ? elapsed : nil
+        catalog.update(track) { $0.position = position }
+    }
     func stop(keepTail: Bool = false) {
+        rememberPosition()
+        playingTrack = nil
         mediaKeys.cancelScan()
         fadeTimer?.invalidate()
         fadeTimer = nil
@@ -314,6 +427,7 @@ extension App {
         resolution?.cancel()
         resolution = nil
         source = nil
+        videoWanted = false
         usingHLS = false
         detachStream()
         if video.contentView is VideoView { hideVideo() }
@@ -324,6 +438,8 @@ extension App {
         duration = 0
         counted = false
         stopAfter = false
+        restored = false
+        advancing = nil
         lastIdleTitle = nil
         player.needsDisplay = true
     }
@@ -333,8 +449,16 @@ extension App {
             stop()
             return
         }
+        if automatic && prefs.manualAdvance == true && prefs.queue.loop != 2 {
+            let more = prefs.queue.advance(1, automatic: true)
+            stop()
+            if more { playlist.reveal(prefs.queue.index) }
+            refresh()
+            return
+        }
         if prefs.queue.advance(delta, automatic: automatic) {
-            playAt(prefs.queue.index, keepOrder: true, crossfade: crossfade)
+            playAt(
+                prefs.queue.index, keepOrder: true, crossfade: crossfade, advancing: (delta, automatic))
         } else {
             stop()
         }
@@ -356,6 +480,7 @@ extension App {
         mediaKeys.update(afterSeek: true)
     }
     func tick() {
+        linkWindows()
         refreshSkin()
         if let d = deck, status == .playing {
             elapsed = d.elapsed
@@ -367,12 +492,14 @@ extension App {
                     other.stop()
                     outgoing = nil
                 }
-            } else if fadeTimer == nil && prefs.crossfade && !stopAfter
+            } else if fadeTimer == nil && prefs.crossfade && !stopAfter && prefs.manualAdvance != true
                 && duration > Double(prefs.fadeSeconds)
                 && duration - elapsed <= Double(prefs.fadeSeconds)
             {
                 var nextQueue = prefs.queue
-                if nextQueue.advance(1, automatic: true), nextQueue.current?.url.isFileURL == true {
+                if nextQueue.advance(1, automatic: true), let track = nextQueue.current,
+                    offline.file(for: track) != nil
+                {
                     prefs.queue = nextQueue
                     playAt(nextQueue.index, keepOrder: true, crossfade: true)
                 }
@@ -383,7 +510,7 @@ extension App {
                 if !usingHLS, let hls = source?.hls {
                     startStream(hls, start: elapsed, hls: true)
                 } else {
-                    failed(p.currentItem?.error?.localizedDescription ?? "The stream is unavailable.")
+                    unreachable(p.currentItem?.error)
                 }
                 return
             }
@@ -405,7 +532,7 @@ extension App {
             return
         }
         let moving = status == .playing && (prefs.visual != 2 || deck != nil)
-        if prefs.visual != 2 {
+        if prefs.visual != 2 || visualsRunning {
             let active = status == .playing && (stream == nil || stream?.timeControlStatus == .playing)
             if active {
                 let mix = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
@@ -450,8 +577,9 @@ extension App {
             prefs.byTrack[t.location] = prefs.gains
         }
         streamSamples?.equalizer.configure(prefs)
-        deck?.configure(prefs)
+        deck?.configure(prefs, level: current.map(catalog.levelling) ?? 0)
         outgoing?.configure(prefs)
+        stream?.volume = streamGain
         player.needsDisplay = true
     }
     func reportEQ(_ message: String) {

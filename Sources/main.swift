@@ -25,6 +25,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let playlist = LibraryView(queue: true)
     let scope = ScopeView(frame: .zero)
     let music = YouTubeMusic()
+    let offline = OfflineLibrary()
+    let catalog = Catalog()
+    let notifier = Notifier()
+    var fullscreen: FullscreenWindow?
+    var videoWanted = false
+    var visualsBehindVideo = false
+    var playingTrack: Track?
     var resolution: Task<Void, Never>?
     var preparing: Task<Void, Never>?
     var source: YouTubeMusic.PlaybackSource?
@@ -44,7 +51,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     var elapsed = 0.0, duration = 0.0
     var generation = 0
-    var counted = false, stopAfter = false
+    var counted = false, stopAfter = false, restored = false
+    var advancing: (delta: Int, automatic: Bool)?
     var message = "", messageUntil = Date.distantPast
     var grouped: [(AmpWindow, R)] = []
     var windows: [AmpWindow] { [main, lib, list, video] }
@@ -84,6 +92,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         {
             prefs.bookmarks = (try? JSONDecoder().decode([Track].self, from: data)) ?? []
         }
+        offline.restore()
+        catalog.load()
         if !testing { skins.watch() }
         let problem = skins.reload()
         main.contentView = player
@@ -135,6 +145,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return self.popup.mouse(event) || self.inspector.handle(event) ? nil : event
             }
             if NSApp.modalWindow == nil, self.mediaKeys.functionKey(event) { return nil }
+            if event.window === self.fullscreen { return event }
             if self.popup.key(event) || self.inspector.handle(event) { return nil }
             guard NSApp.modalWindow == nil, let win = event.window,
                 self.windows.contains(where: { $0 === win }), !(win.firstResponder is NSTextView)
@@ -142,6 +153,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return self.key(event) ? nil : event
         }
         refresh()
+        restorePlayback()
         if prefs.showLibrary { lib.orderFront(nil) }
         if prefs.showPlaylist {
             fitPlaylist()
@@ -176,6 +188,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func windowWillMiniaturize(_ notification: Notification) {
         guard notification.object as? NSWindow === main else { return }
+        unlinkWindows()
         hiddenWindows = windows.filter { $0 !== main && $0.isVisible }
         for window in hiddenWindows { window.orderOut(nil) }
         isMinimized = true
@@ -198,6 +211,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func save() {
         guard ready && !testing && !secondary else { return }
         prefs.windowScale = prefs.scale
+        prefs.resume = status != .stopped && duration > 0 ? elapsed : nil
         for win in windows {
             let size = win.standardSize ?? win.logicalSize
             let frame = R(
@@ -215,6 +229,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             prefs.frames[lib.title] = NSStringFromRect(
                 R(lib.frame.minX, main.frame.minY - lib.frame.height, lib.frame.width, lib.frame.height))
         }
+        rememberPosition()
         do {
             try FileManager.default.createDirectory(
                 at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -224,6 +239,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if (try? Data(contentsOf: settingsURL)) != data {
                 try data.write(to: settingsURL, options: .atomic)
             }
+            try catalog.save()
         } catch { flash("Save failed: " + error.localizedDescription) }
     }
     func refresh() {
@@ -232,6 +248,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         player.needsDisplay = true
     }
     func position() {
+        unlinkWindows()
         let screen = NSScreen.main?.visibleFrame ?? R(0, 0, 1440, 900)
         let left = round(screen.midX - Self.startWidth * prefs.scale / 2)
         let top = min(screen.maxY, round(screen.midY + 312))
@@ -256,7 +273,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         video.contentView?.needsDisplay = true
         library.styleSearchEditor()
         resizeMain()
+        let group = attached
+        let corner = main.frame.origin
         main.keepOnScreen()
+        shift(group, x: main.frame.minX - corner.x, y: main.frame.minY - corner.y)
         for window in [lib, list, video] {
             let old = window.frame
             window.adoptSkin { window.resize($0) }
@@ -276,6 +296,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     func resizeMain(width: CGFloat? = nil, height: CGFloat? = nil) {
+        unlinkWindows()
         let old = main.frame
         let scale = prefs.scale
         let docked = isDockedBelow(list, old)
@@ -315,6 +336,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         abs(child.frame.maxY - parent.minY) < 5 && abs(child.frame.minX - parent.minX) < 5
     }
     func fitPlaylist() {
+        unlinkWindows()
         if isDockedBelow(list, main.frame), let area = main.screen?.visibleFrame {
             let lift = min(max(0, area.minY - list.frame.minY), max(0, area.maxY - main.frame.maxY))
             if lift > 0 {
@@ -337,17 +359,55 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     func beginDrag(_ win: NSWindow) {
-        grouped = []
-        if win === main {
-            var cluster = [main]
-            while let next = windows.first(where: { w in
-                w.isVisible && !cluster.contains(w)
-                    && cluster.contains(where: { w.frame.intersects($0.frame.insetBy(dx: -6, dy: -6)) })
-            }) {
-                grouped.append((next, next.frame))
-                cluster.append(next)
-            }
+        unlinkWindows()
+        grouped = win === main ? attached.map { ($0, $0.frame) } : []
+    }
+    private var attached: [AmpWindow] {
+        var cluster = [main]
+        while let next = windows.first(where: { w in
+            w.isVisible && !cluster.contains(w)
+                && cluster.contains(where: { w.frame.intersects($0.frame.insetBy(dx: -6, dy: -6)) })
+        }) {
+            cluster.append(next)
         }
+        return Array(cluster.dropFirst())
+    }
+    private func shift(_ group: [AmpWindow], x: CGFloat, y: CGFloat) {
+        guard x != 0 || y != 0 else { return }
+        for window in group { window.setFrameOrigin(P(x: window.frame.minX + x, y: window.frame.minY + y)) }
+    }
+    // With separate Spaces per display, macOS shows only part of a window that crosses two displays.
+    private func gather(_ group: [AmpWindow]) {
+        guard let screen = main.screen,
+            NSScreen.screens.contains(where: { other in
+                other != screen
+                    && group.contains {
+                        let overlap = $0.frame.intersection(other.frame)
+                        return overlap.width > 1 && overlap.height > 1
+                    }
+            })
+        else { return }
+        let area = screen.visibleFrame
+        let whole = group.reduce(main.frame) { $0.union($1.frame) }
+        guard whole.width <= area.width, whole.height <= area.height else { return }
+        unlinkWindows()
+        shift(
+            group, x: min(max(whole.minX, area.minX), area.maxX - whole.width) - whole.minX,
+            y: min(max(whole.minY, area.minY), area.maxY - whole.height) - whole.minY)
+    }
+    // Mission Control and Spaces keep a window together with its child windows.
+    // A child on a different display from its parent is not shown at all.
+    func linkWindows() {
+        guard NSEvent.pressedMouseButtons == 0, main.isVisible, !isMinimized else { return }
+        gather([main] + attached)
+        let wanted = attached.filter { $0.screen == main.screen }
+        let linked = windows.filter { $0.parent === main }
+        for window in linked where !wanted.contains(window) { main.removeChildWindow(window) }
+        for window in wanted where !linked.contains(window) { main.addChildWindow(window, ordered: .above) }
+    }
+    // AppKit moves child windows with their parent, which would double the app's own moves.
+    func unlinkWindows() {
+        for window in windows where window.parent === main { main.removeChildWindow(window) }
     }
     func drag(_ win: NSWindow, to point: P) {
         var r = R(origin: point, size: win.frame.size)
@@ -363,6 +423,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if abs(r.minY - o.maxY) < 9 { r.origin.y = o.maxY }
             }
         }
+        let displays = NSScreen.screens.filter { $0.frame.intersects(r) }
+        let docking = win !== main && windows.contains {
+            $0 !== win && $0.isVisible && $0.frame.intersects(r.insetBy(dx: -6, dy: -6))
+        }
+        if displays.count == 1 && !docking {
+            r.origin.y = min(r.minY, displays[0].visibleFrame.maxY - r.height)
+        }
         win.setFrameOrigin(r.origin)
         if let start = (win.contentView as? Surface)?.initial {
             for (other, old) in grouped {
@@ -371,6 +438,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
     func hideVideo() {
+        unlinkWindows()
         video.orderOut(nil)
         if let container = video.contentView as? VideoView {
             container.detach()
@@ -383,7 +451,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         displacedLibrary = nil
     }
     func showVideo(movie: Bool = false) {
+        unlinkWindows()
         if movie, let hls = source?.hls {
+            if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
             let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
             video.contentView = container
             if usingHLS {
@@ -392,6 +462,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 container.followAudio(from: hls, at: elapsed)
             }
         } else {
+            visualsBehindVideo = false
             video.contentView = scope
         }
         video.adoptSkin { video.resize($0) }

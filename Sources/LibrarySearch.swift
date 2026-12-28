@@ -4,6 +4,7 @@ import AppKit
 /// as the native field editor, its buttons and their accessibility frames.
 struct LibrarySearch {
     static let prompt = "Search YouTube"
+    var prompt = Self.prompt
     private static let padding: CGFloat = 8.5
     private static let editorInset: CGFloat = 2.5
     private static let modeInset: CGFloat = 5
@@ -103,7 +104,7 @@ struct LibrarySearch {
             // The field editor and NSTextField cell round glyph positions differently.
             // Keep the prompt on the LCD, behind the transparent editing surface.
             label(
-                text.width < 108 ? "Search" : Self.prompt, text, 13,
+                text.width < 108 ? "Search" : prompt, text, 13,
                 NSColor.lcdInk.withAlphaComponent(0.9), menuFont: view.search.font)
         } else {
             let stroke = ink("searchClear")

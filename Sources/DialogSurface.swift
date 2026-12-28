@@ -79,6 +79,10 @@ class DialogSurface: Surface {
         scroll(to: bar.position - delta.rounded(.awayFromZero) * lineHeight)
     }
     func paintContent() {}
+    func linkTabs(_ fields: [NSView]) {
+        for (field, next) in zip(fields, fields.dropFirst() + fields.prefix(1)) { field.nextKeyView = next }
+    }
+    func rowName(_ i: Int) -> String? { nil }
     override func paint() {
         paintCase("dialog", below: 20.5, controls: 57.5)
         titlebar(caption.uppercased(), "cancel")

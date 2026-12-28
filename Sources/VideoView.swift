@@ -97,16 +97,17 @@ final class VideoView: Surface {
         hit("time", display)
 
         let actions = footer.actions.insetBy(dx: 6, dy: 5)
-        let sizes = R(actions.minX, actions.minY, 93.5, actions.height)
+        let sizes = R(actions.minX, actions.minY, 140, actions.height)
         Hardware.linkSocket.draw(sizes, radius: 6.5)
         let face = sizes.insetBy(dx: 2.05, dy: 2.05)
-        let half = (face.width - 1) / 2
+        let half = (face.width - 2) / 3
         footerKey(
             "normalVideo", "1×", in: R(face.minX, face.minY, half, face.height),
             active: (window as? AmpWindow)?.preferredSize == Self.normalSize)
         footerKey(
-            "doubleVideo", "2×", in: R(face.midX + 0.5, face.minY, half, face.height),
+            "doubleVideo", "2×", in: R(face.minX + half + 1, face.minY, half, face.height),
             active: (window as? AmpWindow)?.preferredSize == Self.doubleSize)
+        footerKey("fullscreen", "Full", in: R(face.maxX - half, face.minY, half, face.height))
         let external = R(actions.maxX - 128.5, actions.minY, 128.5, actions.height)
         footerSocket("external", "Open on YouTube", in: external)
 
@@ -122,6 +123,13 @@ final class VideoView: Surface {
             hit("seek", rail.insetBy(dx: 0, dy: -8.5))
         } else {
             Hardware.trim.draw(rail)
+        }
+    }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, screenRect.contains(point(event)) {
+            app.toggleFullscreen()
+        } else {
+            super.mouseDown(with: event)
         }
     }
     override func dragged(_ p: P, _ event: NSEvent) {
