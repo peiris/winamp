@@ -68,7 +68,7 @@
                 }
                 settings.gains[0] = -6
                 precondition(abs(10 * log10(power(1000, 1) / unity) + 6) < 0.02)
-                precondition(abs((analyzerLevel() - originalLevel) * 68 + 6) < 0.02)
+                precondition(abs((analyzerLevel() - originalLevel) * 60 + 6) < 0.02)
                 settings.eq = false
                 settings.balance = -1
                 precondition(power(1000, 1) == 0 && power(1000, 0) == unity)
@@ -644,13 +644,13 @@
             }
             let x = player.eqLeft
             click(player, x + 30, 259, "eq")
-            precondition(!prefs.eq && audio.equalizer.bypass)
+            precondition(!prefs.eq && audio.equalizer.bands.allSatisfy(\.bypass))
             click(player, 239, 67, "eq")
-            precondition(prefs.eq && !audio.equalizer.bypass)
+            precondition(prefs.eq && !audio.equalizer.bands.contains(where: \.bypass))
             press(player, "autoEQ")
             precondition(prefs.autoEQ)
             for i in 0...10 {
-                let cx = x + (i == 0 ? 88.5 : 140.5 + CGFloat(i - 1) * 18)
+                let cx = x + (i == 0 ? 106 : 168.5 + CGFloat(i - 1) * 21.5)
                 for gain in [12, -12, 0] {
                     click(player, cx, gain == 12 ? 210 : 280, "band\(i)", count: gain == 0 ? 2 : 1)
                     let actual = i == 0 ? audio.equalizer.globalGain : audio.equalizer.bands[i - 1].gain
@@ -676,7 +676,7 @@
             precondition(prefs.gains == presets["Dance"])
             for position in [-1.0, 1.0, 0.0] {
                 click(
-                    player, player.balanceCenter + (position == 0 ? 11 : 27 * position), 178, "balance",
+                    player, player.balanceCenter + (position == 0 ? 11 : 33 * position), 214, "balance",
                     count: position == 0 ? 2 : 1)
                 precondition(
                     abs(audio.engine.mainMixerNode.pan - Float(position)) < 0.01,

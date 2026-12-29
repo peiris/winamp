@@ -1,7 +1,8 @@
 {
   "redirects": [
-    { "source": "/WinAmp-mac-1.0.zip", "destination": "/winamp-mac-1.0.dmg", "permanent": true },
-    { "source": "/winamp-mac-1.0.zip", "destination": "/winamp-mac-1.0.dmg", "permanent": true }
+    { "source": "/WinAmp-mac-1.0.zip", "destination": "/winamp-1.0.dmg", "permanent": true },
+    { "source": "/winamp-mac-1.0.zip", "destination": "/winamp-1.0.dmg", "permanent": true },
+    { "source": "/winamp-mac-1.0.dmg", "destination": "/winamp-1.0.dmg", "permanent": true }
   ],
   "headers": [
     {
@@ -13,9 +14,9 @@
       ]
     },
     {
-      "source": "/winamp-mac-1.0.dmg",
+      "source": "/winamp-1.0.dmg",
       "headers": [
-        { "key": "Content-Disposition", "value": "attachment; filename=\"winamp-mac-1.0.dmg\"" }
+        { "key": "Content-Disposition", "value": "attachment; filename=\"winamp-1.0.dmg\"" }
       ]
     }
   ]

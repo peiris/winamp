@@ -12,7 +12,7 @@ extension App: NSMenuDelegate {
     }
     func hint(_ id: String) -> String? {
         let hints = [
-            "open": "Open file(s) • Right-click for URL", "quit": "Close winamp-mac", "ml": "Media Library",
+            "open": "Open file(s) • Right-click for URL", "quit": "Close winamp", "ml": "Media Library",
             "pl": "Playlist Editor", "video": "Video / Visualization", "config": "Configuration drawer",
             "time": "Elapsed / remaining time", "shade": "Windowshade mode", "mute": "Toggle mute",
             "seek": "Seek", "info": "Click for lyrics, double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
@@ -20,7 +20,7 @@ extension App: NSMenuDelegate {
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
             "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
-            "about": "About winamp-mac",
+            "about": "About winamp",
             "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
@@ -91,7 +91,7 @@ extension App: NSMenuDelegate {
     }
     func installMenus() {
         let bar = NSMenu()
-        for name in ["winamp-mac", "File", "Edit", "Play", "Options", "View", "Help"] {
+        for name in ["winamp", "File", "Edit", "Play", "Options", "View", "Help"] {
             let item = NSMenuItem()
             let sub = menu(name)
             sub.delegate = self
@@ -139,11 +139,11 @@ extension App: NSMenuDelegate {
             return m
         }
         switch name {
-        case "winamp-mac":
-            item("About winamp-mac", "about")
+        case "winamp":
+            item("About winamp", "about")
             line()
-            item("Hide winamp-mac", "hide", "h")
-            item("Quit winamp-mac", "quit", "q")
+            item("Hide winamp", "hide", "h")
+            item("Quit winamp", "quit", "q")
         case "Edit":
             m.autoenablesItems = true
             for (text, key, sel) in [
@@ -274,16 +274,21 @@ extension App: NSMenuDelegate {
             for (i, n) in visualizationNames.enumerated() {
                 item(n, "vis\(i)", on: prefs.visual == i)
             }
+            let own = MilkdropView.isAvailable ? SkinTheme.current.visualizers : []
+            if !own.isEmpty { line() }
+            for (i, visual) in own.enumerated() { item(visual.name, "skinScene:\(i)", on: skinScene == i) }
             if MilkdropView.isAvailable {
                 line()
-                item("Milkdrop", "milkdrop", on: prefs.milkdrop == true)
-                item("Next Scene", "nextScene", enabled: prefs.milkdrop == true || fullscreen != nil)
+                item("Milkdrop", "milkdrop", on: prefs.milkdrop == true && skinVisual == nil)
+                item(
+                    "Next Scene", "nextScene",
+                    enabled: prefs.milkdrop == true || skinVisual != nil || fullscreen != nil)
                 sub("Scenes")
             }
             item("Fullscreen", "fullscreen", on: fullscreen != nil)
         case "Scenes":
             for (i, scene) in MilkdropScene.all.enumerated() {
-                item(scene.name, "scene:\(i)", on: (prefs.scene ?? 0) == i)
+                item(scene.name, "scene:\(i)", on: skinVisual == nil && (prefs.scene ?? 0) == i)
             }
         case "Presets", "Load Preset":
             if name == "Presets" {
@@ -298,7 +303,7 @@ extension App: NSMenuDelegate {
         case "Help":
             item("Keyboard Shortcuts", "help")
             item("WinAmp Basics", "guide")
-            item("About winamp-mac", "about")
+            item("About winamp", "about")
         case "Playlist":
             sub("Add")
             sub("Remove", "Rem")
@@ -402,10 +407,16 @@ extension App: NSMenuDelegate {
             library.chosen = [nil, nil]
         case "details": catalog.store.details.toggle()
         case "milkdrop":
-            prefs.milkdrop = prefs.milkdrop != true
+            prefs.milkdrop = prefs.milkdrop != true || skinVisual != nil
+            skinScene = nil
             if prefs.milkdrop == true && !video.isVisible { showVideo() }
             scope.needsDisplay = true
-        case "nextScene": chooseScene((prefs.scene ?? 0) + 1)
+        case "nextScene":
+            if let skinScene, skinVisual != nil {
+                chooseVisual((skinScene + 1) % SkinTheme.current.visualizers.count)
+            } else {
+                chooseScene((prefs.scene ?? 0) + 1)
+            }
         case "loadEQF": loadEqualizerFile()
         case "saveEQF": saveEqualizerFile()
         case "saveWeb": saveWebPage()
@@ -466,10 +477,10 @@ extension App: NSMenuDelegate {
             }
         case "about":
             PlayerDialog(
-                "About winamp-mac",
+                "About winamp",
                 text:
                     """
-                    winamp-mac
+                    winamp
                     Made by Kasun Peiris / @khpeiris
 
                     A tribute to the original Winamp, created in 1997 by
@@ -701,7 +712,16 @@ extension App: NSMenuDelegate {
                     catalog.store.columns.append(ColumnWidth(column: column, width: column.width))
                 }
             }
-            if id.hasPrefix("scene:"), let i = Int(id.dropFirst(6)) { chooseScene(i) }
+            if id.hasPrefix("skinScene:"), let i = Int(id.dropFirst(10)) {
+                chooseVisual(i)
+                if !video.isVisible { showVideo() }
+            }
+            if id.hasPrefix("scene:"), let i = Int(id.dropFirst(6)) {
+                if skinVisual != nil { prefs.milkdrop = true }
+                skinScene = nil
+                chooseScene(i)
+                scope.needsDisplay = true
+            }
             if id.hasPrefix("unwatch:") { catalog.removeFolder(String(id.dropFirst(8))) }
             if id.hasPrefix("stars:"), let stars = Int(id.dropFirst(6)) { catalog.rate(chosen, stars) }
             if id.hasPrefix("addTo:") { catalog.add(chosen, to: String(id.dropFirst(6))) }
@@ -731,6 +751,8 @@ extension App: NSMenuDelegate {
                 }
                 if id.hasPrefix("vis") {
                     prefs.visual = i
+                    skinScene = nil
+                    scope.needsDisplay = true
                     if i == 2 { spectrum.reset() }
                 }
             }

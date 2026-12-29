@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="${OUTPUT_DIR:-dist}/winamp-mac.app"
+app="${OUTPUT_DIR:-dist}/winamp.app"
 res="$app/Contents/Resources"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$res" .build
@@ -23,6 +23,6 @@ for arch in arm64 x86_64; do
   pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
-lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/winamp-mac"
+lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/winamp"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

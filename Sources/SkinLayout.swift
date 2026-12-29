@@ -1,7 +1,7 @@
 import AppKit
 
 enum SkinWindow: String, CaseIterable {
-    case player, windowshade, playlist, library, video, visualizer, dialog
+    case player, windowshade, playlist, library, video, visualizer, dialog, notification
 }
 
 // What a skin's script changed about one part.
@@ -55,6 +55,9 @@ struct SkinLayout {
     private(set) var most = NSSize(width: 4000, height: 4000)
     private(set) var parts: [Part] = []
     private(set) var names = Set<String>()
+    private(set) var seconds = 4.0
+    private(set) var corner = ["bottom", "right"]
+    private(set) var slides = false
 
     static let controls = [
         "transport.previous": "previous", "transport.play": "play", "transport.pause": "pause",
@@ -83,6 +86,7 @@ struct SkinLayout {
     ]
     static let displays = [
         "seek", "volume", "balance", "preamp", "equalizer", "curve", "spectrum", "title", "clock", "resize",
+        "cover", "stars",
     ]
     static let special: [SkinWindow: [String]] = [
         .player: ["list"], .playlist: ["list"], .library: ["list", "sidebar", "search"], .video: ["screen"],
@@ -98,7 +102,7 @@ struct SkinLayout {
         "onTop": "top", "eq": "eq", "autoEQ": "autoEQ", "presets": "presets", "stopAfter": "after",
         "jump": "jump", "jumpTime": "jumpTime", "bookmark": "bookmarkCurrent", "info": "info",
         "about": "about", "search": "search", "visualization": "visual", "skins": "skins", "none": "none",
-        "menuFile": "open:File", "menuPlay": "open:Play", "menuOptions": "open:Options",
+        "nextScene": "nextScene", "menuFile": "open:File", "menuPlay": "open:Play", "menuOptions": "open:Options",
         "menuView": "open:View", "menuHelp": "open:Help", "menuPlaylist": "open:Playlist",
         "menuSort": "open:Sort", "playlistAdd": "open:Add", "playlistRemove": "open:Rem",
         "playlistSelect": "open:Sel", "playlistMisc": "open:Misc", "playlistManage": "open:Manage",
@@ -113,7 +117,9 @@ struct SkinLayout {
         "opacity",
     ]
 
-    static func recognizes(_ name: String, in window: SkinWindow) -> Bool {
+    static func recognizes(_ name: String, in window: SkinWindow, row: Bool = false) -> Bool {
+        if row && SkinRow.parts.contains(name) { return true }
+        if row { return custom.contains(String(name.prefix { $0 != "." })) && recognizes(name, in: window) }
         if controls[name] != nil || displays.contains(name) { return true }
         if footers[window]?[name] != nil || special[window]?.contains(name) == true { return true }
         guard let dot = name.firstIndex(of: ".") else { return false }
@@ -122,15 +128,17 @@ struct SkinLayout {
         return custom.contains(String(name[..<dot])) && SkinArt.isID(own)
     }
 
-    init(_ value: Any, for window: SkinWindow, warnings: inout [String]) throws {
-        let place = window == .player ? "layout" : "windows." + window.rawValue
+    init(_ value: Any, for window: SkinWindow, row: SkinRow.Kind? = nil, warnings: inout [String]) throws {
+        let place = row.map { "rows." + $0.rawValue } ?? (window == .player ? "layout" : "windows." + window.rawValue)
         func wrong(_ text: String) -> SkinError { SkinError("skin.json: \(place) " + text) }
         guard let root = value as? [String: Any], let base = root["size"] as? [Double], base.count == 2,
             let zoom = root["scale"] == nil ? 1 : root["scale"] as? Double, (0.1...10).contains(zoom),
             (60...1600).contains(base[0] * zoom), (14...1200).contains(base[1] * zoom)
         else { throw wrong("needs a size from [60, 14] to [1600, 1200]") }
         for key in root.keys.sorted()
-        where !["size", "scale", "parts", "drawer", "resize", "min", "max"].contains(key) {
+        where !["size", "scale", "parts", "drawer", "resize", "min", "max"].contains(key)
+            && !(window == .notification && ["seconds", "corner", "enter"].contains(key))
+        {
             warnings.append("\(place) has an unknown setting \"\(key)\"")
         }
         func pair(_ value: Any?) -> NSSize? {
@@ -146,6 +154,22 @@ struct SkinLayout {
             }
             drawer = height * zoom
         }
+        if let value = root["seconds"] {
+            guard let time = value as? Double, (1...30).contains(time) else { throw wrong("needs seconds from 1 to 30") }
+            seconds = time
+        }
+        if let value = root["corner"] {
+            let words = (value as? String ?? "").split(separator: " ").map(String.init)
+            guard words.count == 2, ["top", "bottom"].contains(words[0]), ["left", "center", "right"].contains(words[1])
+            else { throw wrong("needs a corner such as \"top right\"") }
+            corner = words
+        }
+        if let value = root["enter"] {
+            guard let way = value as? String, ["fade", "slide"].contains(way) else {
+                throw wrong("needs enter to be \"fade\" or \"slide\"")
+            }
+            slides = way == "slide"
+        }
         if let value = root["resize"] {
             guard let way = value as? String, ["both", "width", "height"].contains(way) else {
                 throw wrong("needs resize to be \"both\", \"width\" or \"height\"")
@@ -159,20 +183,23 @@ struct SkinLayout {
         guard let entries = root["parts"] as? [String: Any] else { throw wrong("needs parts") }
         guard entries.count <= 800 else { throw wrong("can have up to 800 parts") }
         for (name, value) in entries {
-            guard Self.recognizes(name, in: window) else {
+            guard Self.recognizes(name, in: window, row: row != nil) else {
                 warnings.append("\(place) part \"\(name)\" is not a known name")
                 continue
             }
             names.insert(name)
             parts.append(
-                try Self.part(name, value, zoom: zoom, bounds: bounds, place: place, warnings: &warnings))
+                try Self.part(
+                    name, value, zoom: zoom, bounds: bounds, place: place, row: row != nil, warnings: &warnings))
         }
         parts.sort { ($0.layer, $0.name) < ($1.layer, $1.name) }
     }
 
     private static func part(
-        _ name: String, _ value: Any, zoom: Double, bounds: R, place: String, warnings: inout [String]
+        _ name: String, _ value: Any, zoom: Double, bounds: R, place: String, row: Bool,
+        warnings: inout [String]
     ) throws -> Part {
+        let conditions = row ? Self.conditions.union(SkinRow.conditions) : Self.conditions
         func wrong(_ text: String) -> SkinError { SkinError("skin.json: \(place) part \"\(name)\" " + text) }
         let options = value as? [String: Any] ?? ["frame": value]
         guard let box = (options["frame"] as? [Double])?.map({ $0 * zoom }), box.count == 4,
@@ -236,7 +263,9 @@ struct SkinLayout {
         part.when = try list("when", conditions)
         part.on = try list("on", conditions)
         if let value = options["action"] {
-            guard let action = value as? String, actions[action] != nil else {
+            guard let action = value as? String,
+                actions[action] != nil || row && SkinRow.actions.contains(action)
+            else {
                 throw wrong("has an unknown action \"\(value)\"")
             }
             part.action = action
@@ -257,6 +286,9 @@ struct SkinLayout {
         return part
     }
 
+    mutating func setRow(_ height: CGFloat) {
+        for i in parts.indices where parts[i].name == "list" { parts[i].row = height }
+    }
     func part(_ name: String) -> Part? {
         names.contains(name) ? parts.first { $0.name == name } : nil
     }

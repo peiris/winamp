@@ -161,8 +161,8 @@
             let full = list.frame
             press(list, "w", .control)
             precondition(
-                abs(playlist.h - 25) < 0.01 && !player.shaded
-                    && abs(list.frame.height - 25 * prefs.scale) <= 0.51,
+                abs(playlist.h - 30) < 0.01 && !player.shaded
+                    && abs(list.frame.height - 30 * prefs.scale) <= 0.51,
                 "Playlist shade \(playlist.h) frame \(list.frame), main shaded \(player.shaded)")
             capture(playlist, "playlist-shade")
             press(list, "w", .control)

@@ -32,12 +32,14 @@ struct LibraryScrollBar {
                 "down", "", R(track.minX, track.maxY, width, width), enabled: position < maximum)
         }
         if maximum > 0 { view.hit("scroll", track) }
-        view.button("thumb", "", thumb, enabled: maximum > 0)
-        if maximum > 0 && thumb.height >= 22 && !SkinTheme.current.hasArt(for: "scrollKey.thumb") {
-            for delta: CGFloat in [-3.0, 0, 3.0] {
-                let y = thumb.midY + delta
-                line(thumb.minX + 5, y, thumb.maxX - 5, y, NSColor(0x7e879b), 0.75)
-                line(thumb.minX + 5, y + 0.8, thumb.maxX - 5, y + 0.8, NSColor(0xf7f8fb), 0.75)
+        let art = view.button("thumb", "", thumb, enabled: maximum > 0)
+        if art != .own && maximum > 0 && thumb.height >= 22 && !SkinTheme.current.hasArt(for: "scrollKey.thumb") {
+            icon("thumb", P(x: thumb.midX, y: thumb.midY), 10) {
+                for delta: CGFloat in [-3.0, 0, 3.0] {
+                    let y = thumb.midY + delta
+                    line(thumb.minX + 5, y, thumb.maxX - 5, y, NSColor(0x7e879b), 0.75)
+                    line(thumb.minX + 5, y + 0.8, thumb.maxX - 5, y + 0.8, NSColor(0xf7f8fb), 0.75)
+                }
             }
         }
     }

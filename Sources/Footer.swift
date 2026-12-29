@@ -45,8 +45,10 @@ extension Surface {
         if end - x > 29 { Hardware.trim.draw(R(x + 7, midY - 3.0, end - x - 14.5, 6)) }
     }
 
-    func footerDisplay(_ lcd: R, text: String) {
-        let art = Hardware.searchBezel.draw(lcd, radius: 6)
+    func footerDisplay(_ lcd: R, text: String, as id: String = "footer") {
+        guard lcd.width >= 24, lcd.height > 5 else { return }
+        let art = Hardware.searchBezel.draw(lcd, id, radius: 6, state: ["text": text])
+        if SkinTheme.current.isScripted("miniDisplay", id), art == .own { return }
         let glass = rounded(lcd.insetBy(dx: 2.5, dy: 2.5), 3.5)
         if art == .none { glass.metal([0x0f234e, 0x304f8d, 0x0a2050], .display) }
         glass.clipped {
@@ -72,13 +74,17 @@ extension Surface {
         let hot = enabled && hover == id
         let art: ArtMatch
         if enabled {
-            art = Hardware.linkCap.draw(face, id, radius: 4.0, down: down || active, on: active, hot: hot)
+            art = Hardware.linkCap.draw(
+                face, id, radius: 4.0, down: down, on: active, hot: hot, sunk: active,
+                state: ["text": title, "menu": menu])
         } else {
-            let own = SkinTheme.current.hasArt(for: "cap." + SkinArt.alias(id))
+            let own =
+                SkinTheme.current.hasArt(for: "cap." + SkinArt.alias(id))
+                && !SkinTheme.current.isScripted("cap", id)
             let cg = NSGraphicsContext.current?.cgContext
             cg?.saveGState()
             if own { cg?.setAlpha(0.5) }
-            art = Hardware.linkCap.draw(face, id, radius: 4.0)
+            art = Hardware.linkCap.draw(face, id, radius: 4.0, off: true, state: ["text": title, "menu": menu])
             cg?.restoreGState()
         }
         if enabled { hit(id, face.insetBy(dx: -0.5, dy: -3.5)) }
@@ -95,13 +101,24 @@ extension Surface {
         let extra: CGFloat = (hasIcon ? title.isEmpty ? 9.5 : 14.5 : 0) + (menu ? 11 : 0)
         let y = face.midY + (down || active ? 0.6 : 0)
         let start = face.midX - (width + extra) / 2
-        if hasIcon { footerSymbol(id, at: P(x: start + 5, y: y), ink: ink, enabled: enabled) }
+        if hasIcon {
+            let place = P(x: start + 5, y: y)
+            if ["play", "pause", "playSelection"].contains(id) {
+                footerSymbol(id, at: place, ink: ink, enabled: enabled)
+            } else {
+                icon(
+                    id.hasPrefix("link:") ? "external" : id, place, 12, down: down, on: active, hot: hot,
+                    off: !enabled, ink: ink
+                ) { footerSymbol(id, at: place, ink: ink, enabled: enabled) }
+            }
+        }
         let text = R(face.minX + (hasIcon ? 14.5 : 0), y - 8.0, face.width - extra, 15.5)
         label(title, text, size, ink, center: true, menuFont: font)
         if menu {
-            triangle(
-                P(x: face.midX + (width + extra) / 2 - 2.5, y: y + 0.3), width: 3.5, height: 6,
-                direction: P(x: 0, y: 1), ink: ink)
+            let place = P(x: face.midX + (width + extra) / 2 - 2.5, y: y + 0.3)
+            icon("menuButton", place, 8, down: down, hot: hot, ink: ink) {
+                triangle(place, width: 3.5, height: 6, direction: P(x: 0, y: 1), ink: ink)
+            }
         }
     }
 
@@ -167,7 +184,9 @@ extension Surface {
             if enabled {
                 transportGlyph("play", center: p, compact: true, active: true)
             } else {
-                triangle(p, width: 8.4, height: 9.6, direction: P(x: 1, y: 0), ink: ink)
+                icon("play", p, 12, off: true, ink: ink) {
+                    triangle(p, width: 8.4, height: 9.6, direction: P(x: 1, y: 0), ink: ink)
+                }
             }
         case "enqueue", "remove", "Add", "Rem":
             rounded(R(x - 4.55, y - 4.55, 9.1, 9.1), 2.2).paint(ink)

@@ -51,6 +51,7 @@ final class MilkdropView: NSView {
     private var commands: MTLCommandQueue?
     private var warp, draw, show: MTLRenderPipelineState?
     private var canvases: [MTLTexture] = []
+    private var shown = ""
     private var link: CADisplayLink?
     private var last = 0.0, time: Float = Float.random(in: 0..<100)
     private var from = 0, to = 0
@@ -117,7 +118,7 @@ final class MilkdropView: NSView {
         beat = max(0, beat - step * 3)
         if bass > average * 1.12 + 0.02, beat < 0.3 {
             beat = 1
-            if sceneAge > 22, app.status == .playing {
+            if sceneAge > 22, app.status == .playing, app.skinVisual == nil {
                 app.chooseScene(Int.random(in: 1..<MilkdropScene.all.count) + to, announce: false)
             }
         }
@@ -132,6 +133,10 @@ final class MilkdropView: NSView {
         sceneAge += Double(step)
         blend = min(1, blend + step / 2.5)
         listen(step)
+        guard app.skinVisual == nil else {
+            skinFrame(commands, step)
+            return
+        }
         let pixels = convertToBacking(bounds).size
         let size = CGSize(width: max(16, pixels.width.rounded()), height: max(16, pixels.height.rounded()))
         if metal.drawableSize != size { metal.drawableSize = size }
@@ -180,6 +185,41 @@ final class MilkdropView: NSView {
             pass.setFragmentBytes(&uniforms, length: length, index: 0)
             pass.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             pass.endEncoding()
+        }
+        buffer.present(drawable)
+        buffer.commit()
+        canvases.swapAt(0, 1)
+    }
+    private func skinFrame(_ commands: MTLCommandQueue, _ step: Float) {
+        guard let visual = app.skinVisual, case .success(let shader) = SkinShader.load(visual), !shader.isBroken else {
+            return
+        }
+        let pixels = convertToBacking(bounds).size
+        let size = CGSize(width: max(16, pixels.width.rounded()), height: max(16, pixels.height.rounded()))
+        if metal.drawableSize != size { metal.drawableSize = size }
+        let shrink = min(1, 1600 / size.width)
+        let wide = Int(size.width * shrink), tall = Int(size.height * shrink)
+        if canvases.first?.width != wide || canvases.first?.height != tall || shown != visual.source {
+            let plan = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: .rgba16Float, width: wide, height: tall, mipmapped: false)
+            plan.usage = [.renderTarget, .shaderRead]
+            plan.storageMode = .private
+            canvases = (0..<2).compactMap { _ in Self.device?.makeTexture(descriptor: plan) }
+            shown = visual.source
+            guard canvases.count == 2, let buffer = commands.makeCommandBuffer() else { return }
+            for canvas in canvases { encoder(buffer, canvas, clear: true)?.endEncoding() }
+            buffer.commit()
+        }
+        guard canvases.count == 2, let drawable = metal.nextDrawable(), let buffer = commands.makeCommandBuffer()
+        else { return }
+        let moment = SkinShader.Moment(time: time, step: step, beat: beat, bass: bass, mid: mid, treble: treble)
+        shader.encode(buffer, moment, canvases: canvases, to: drawable.texture)
+        buffer.addCompletedHandler { done in
+            guard done.error != nil else { return }
+            DispatchQueue.main.async {
+                shader.fail()
+                app.flash("Skin: " + visual.file + " takes too long to draw", seconds: 8)
+            }
         }
         buffer.present(drawable)
         buffer.commit()

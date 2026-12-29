@@ -28,7 +28,8 @@ extension PlayerView {
                 key, id, as: "transport", down: pressed == id, on: active, hot: hover == id)
             if art != .own {
                 transportGlyph(
-                    id, center: P(x: x, y: pressed == id ? 15.5 : 14.9), compact: true, active: active)
+                    id, center: P(x: x, y: pressed == id ? 15.5 : 14.9), compact: true, active: active,
+                    down: pressed == id, hot: hover == id)
             }
             hit(id, R(29.5 + CGFloat(i) * 26.5, 1, 26.5, 27.5))
         }
@@ -39,10 +40,14 @@ extension PlayerView {
 
         // The original resize ridges stand between the LCD and window controls.
         let x = w - 63.5
-        for i in 0..<4 where !art {
-            let offset = CGFloat(i) * 2.5
-            line(x + offset, 7 + offset, x + offset, 23 - offset, .shine(), 1)
-            line(x + offset - 0.6, 6.5 + offset, x + offset - 0.6, 22.0 - offset, NSColor(0x3c455b), 0.9)
+        if !art {
+            ornament("grip", in: R(x - 1, 6, 10, 18), colors: [.body]) {
+                for i in 0..<4 {
+                    let offset = CGFloat(i) * 2.5
+                    line(x + offset, 7 + offset, x + offset, 23 - offset, .shine(), 1)
+                    line(x + offset - 0.6, 6.5 + offset, x + offset - 0.6, 22.0 - offset, NSColor(0x3c455b), 0.9)
+                }
+            }
         }
         hit("resize", R(w - 67, 1, 15.5, 27.5))
         hit("resize", R(w - 18, 20.5, 18, 9.5))
@@ -52,6 +57,7 @@ extension PlayerView {
     }
 
     private func paintShadeShelf() {
+        guard SkinTheme.current.paint("shelf", in: R(153.5, 6, 207.5, 23), colors: [.shelf]) == .none else { return }
         let shelf = NSBezierPath()
         shelf.move(to: P(x: 153.5, y: 29))
         shelf.curve(to: P(x: 181, y: 6), controlPoint1: P(x: 173, y: 29), controlPoint2: P(x: 164.5, y: 6))
@@ -68,7 +74,7 @@ extension PlayerView {
         let screen = rounded(lcd, 3.85)
         let frame = lcd.insetBy(dx: -2.15, dy: -2.15)
         let art =
-            SkinTheme.current.paint("miniDisplay", in: frame, colors: [.display, .digits]) != .none
+            SkinTheme.current.paint("miniDisplay", "windowshade", in: frame, colors: [.display, .digits]) != .none
         if !art {
             Hardware.socket.draw(frame, radius: 6)
             screen.metal([0x152a54, 0x335594, 0x1a366a, 0x0c214c], .display)
@@ -83,7 +89,9 @@ extension PlayerView {
             let clock = TickerLine((remaining ? "-" : "") + clockText(time), shaded: true, role: .display)
             let timer = R(lcd.minX, lcd.minY, min(lcd.width, max(55, clock.width + 7)), lcd.height)
             NSBezierPath(rect: timer).clipped {
-                clock.draw(x: timer.midX - clock.width / 2, midY: timer.midY, ink: .lcdInk)
+                ornament("clock", in: timer, colors: [.digits], state: ["text": clock.title, "seconds": app.elapsed]) {
+                    clock.draw(x: timer.midX - clock.width / 2, midY: timer.midY, ink: .lcdInk)
+                }
             }
             hit("time", timer)
             var end = lcd.maxX - 3.5

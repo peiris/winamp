@@ -38,7 +38,7 @@ Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks 
 
 ## Make your own skin
 
-Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins install the same way. See the [skin guide](SKINS.md).
+Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins and MacAmp `.msz` HD skins install the same way. See the [skin guide](SKINS.md).
 
 ## A tribute to Winamp, not the official app
 

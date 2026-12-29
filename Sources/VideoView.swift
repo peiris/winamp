@@ -78,7 +78,7 @@ final class VideoView: Surface {
         paintCase("video", below: 20.5, controls: 57.5)
         titlebar("VIDEO • YOUTUBE", "video")
         Hardware.searchBezel.draw(screenRect.insetBy(dx: -2.5, dy: -2.5), as: "socket", radius: 5)
-        fill(screenRect, .black)
+        ornament("screen", in: screenRect) { fill(screenRect, .black) }
         paintFooter()
         grip(R(w - 21.5, h - 21.5, 20.5, 20.5))
         hit("resize", R(w - 20.5, h - 20.5, 20.5, 20.5))

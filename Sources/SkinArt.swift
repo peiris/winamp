@@ -40,6 +40,7 @@ final class SkinArt {
     private let slice: [CGFloat]
     private let tile: Bool
     private let isWhole: Bool
+    let tint: Bool
     let motion: SkinMotion
     private let started = Date()
     private var sheet: CGImage?
@@ -53,11 +54,12 @@ final class SkinArt {
         slice = []
         tile = false
         isWhole = false
+        tint = false
         motion = SkinMotion()
     }
     init(
         data: Data, svg: Bool, scale: CGFloat, slice: [CGFloat], tile: Bool, isWhole: Bool = false,
-        motion: SkinMotion = SkinMotion()
+        tint: Bool = false, motion: SkinMotion = SkinMotion()
     ) throws {
         guard let image = NSImage(data: data), image.isValid else {
             throw SkinError("is not a readable image")
@@ -71,7 +73,7 @@ final class SkinArt {
                 let width = info[kCGImagePropertyPixelWidth] as? Int,
                 let height = info[kCGImagePropertyPixelHeight] as? Int
             else { throw SkinError("is not a readable image") }
-            guard max(width, height) <= 8192 else { throw SkinError("is larger than 8192 pixels") }
+            guard SkinFile.fits(width, height) else { throw SkinError("has too many pixels") }
             pixels = NSSize(width: width, height: height)
             source = file
             let count = CGImageSourceGetCount(file)
@@ -102,6 +104,7 @@ final class SkinArt {
         self.slice = slice.map { $0 / scale }
         self.tile = tile
         self.isWhole = isWhole
+        self.tint = tint
         if svg {
             image.size = NSSize(
                 width: pixels.width * (motion.horizontal ? CGFloat(motion.frames) : 1),
@@ -169,10 +172,10 @@ final class SkinArt {
         return count - 1
     }
 
-    func draw(in rect: R, change: SkinChange? = nil) {
+    func draw(in rect: R, change: SkinChange? = nil, ink: NSColor? = nil) {
         guard image != nil, let cg = NSGraphicsContext.current?.cgContext else { return }
         let value = motion.follow.map { CGFloat(app.skinValue($0)) }
-        if isAnimated { Surface.painting?.animate(rect, self) }
+        if isAnimated, let view = Surface.painting { view.animate(view.placed(rect), self) }
         let rect = cg.snapped(rect)
         let matrix = cg.deviceMatrix
         let width = Int((rect.width * hypot(matrix.a, matrix.b)).rounded())
@@ -197,7 +200,17 @@ final class SkinArt {
         if degrees != 0 { cg.rotate(by: degrees * .pi / 180) }
         cg.scaleBy(x: size, y: -size)
         cg.interpolationQuality = motion.sharp ? .none : .high
-        cg.draw(picture, in: R(-rect.width / 2, -rect.height / 2, rect.width, rect.height))
+        let area = R(-rect.width / 2, -rect.height / 2, rect.width, rect.height)
+        guard tint, let ink else {
+            cg.draw(picture, in: area)
+            return
+        }
+        cg.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+        cg.draw(picture, in: area)
+        cg.setBlendMode(.sourceIn)
+        cg.setFillColor(ink.cgColor)
+        cg.fill(area)
+        cg.endTransparencyLayer()
     }
 
     private func picture(_ index: Int, fitting target: NSSize) -> NSImage? {
@@ -352,12 +365,15 @@ extension SkinArt {
     // Every name a skin can use, with the controls that accept their own artwork.
     static let names: [String: [String]] = [
         "player": [], "shelf": [], "hood": [], "windowshade": ["player", "playlist"],
-        "window": ["playlist", "library", "video", "visualizer", "dialog"], "drawer": [], "drawerPanel": [],
+        "window": ["playlist", "library", "video", "visualizer", "dialog", "notification"], "drawer": [],
+        "drawerPanel": [],
         "titlebar": ["player", "playlist", "library", "video", "dialog"], "menubar": [],
-        "display": [], "miniDisplay": [], "list": [], "casing": [], "tab": [],
+        "display": [], "list": ["player", "playlist", "library", "sidebar", "browser", "dialog"], "casing": [], "tab": ["equalizer", "options", "themes"],
+        "miniDisplay": ["search", "field", "footer", "fade", "scaling", "windowshade"],
         "flap": ["video", "config"],
         "frame": ["player", "playlist", "library", "video", "visualizer", "dialog"],
-        "menu": [], "menuItem": [], "menuTitle": [], "menuLine": [], "menuCheck": [], "menuArrow": [],
+        "menu": [], "menuItem": [], "menuRow": [], "menuLine": [], "menuCheck": [], "menuArrow": [],
+        "menuTitle": ["file", "play", "options", "view", "help", "playlist", "sort"],
         "transport": ["previous", "play", "pause", "stop", "next"],
         "key": [
             "mute", "video", "config", "eq", "autoEQ", "presets", "crossfade", "fadeDown", "fadeUp", "back",
@@ -368,16 +384,38 @@ extension SkinArt {
             "open", "playlist", "library", "add", "remove", "select", "misc", "manage", "libraryMenu", "play",
             "pause", "enqueue", "bookmark", "edit", "reload", "filter", "accept", "cancel", "go", "parent",
             "home",
-            "newFolder", "normalVideo", "doubleVideo", "external", "scale0", "scale1", "scale2", "scale3",
+            "newFolder", "normalVideo", "doubleVideo", "external", "fullscreen", "find", "rule", "link",
+            "scale0", "scale1", "scale2", "scale3",
         ],
         "windowKey": ["menu", "minimize", "shade", "close"],
         "scrollKey": ["up", "down", "left", "right", "thumb", "thumbAcross"], "scrollTrack": [],
         "thumb": ["seek", "volume", "balance", "band"], "groove": ["seek", "volume", "balance", "band"],
         "lamp": [], "logo": [], "socket": [], "capSocket": [], "tray": [], "trim": [], "dimple": [],
+        "icon": icons,
+        "label": [
+            "video", "config", "top", "ticker", "hotkeys", "time", "themes", "empty", "search", "field",
+            "details", "status", "message", "column", "title", "artist", "album",
+        ],
+        "row": SkinRow.Kind.allCases.map(\.rawValue), "dropLine": [], "listFrame": [], "treeLine": [],
+        "header": ["library", "browser", "dialog"], "headerCell": ["library", "dialog"],
+        "star": [], "cover": ["empty"], "details": [], "grip": [], "popup": [], "searchLip": [],
+        "segment": ["songs", "videos"], "segmentLine": [], "screen": [], "visualizer": [], "spectrum": [],
+        "spectrumGrid": [], "title": [], "clock": [], "status": ["playing", "paused", "stopped", "loading"],
+        "badge": ["kbps", "khz", "channels", "eq", "repeat", "shuffle"], "equalizer": [], "themesPanel": [],
+        "curve": [],
     ]
-    static let states = ["pressed", "on", "hover"]
-    // A skin names these parts itself and places them in a layout.
-    static let custom = ["picture", "button"]
+    private static let icons = [
+        "previous", "play", "pause", "stop", "next", "mute", "repeat", "repeatOne", "shuffle", "back",
+        "forward", "open", "playlist", "library", "video", "config", "up", "down", "left", "right", "thumb",
+        "menu", "minimize", "shade", "close", "crossfade", "fadeDown", "fadeUp", "themePrevious", "themeNext",
+        "top", "ticker", "hotkeys", "time", "add", "remove", "select", "misc", "manage", "libraryMenu",
+        "enqueue", "bookmark", "edit", "reload", "filter", "accept", "cancel", "go", "parent", "home",
+        "newFolder", "normalVideo", "doubleVideo", "fullscreen", "external", "search", "clear", "added",
+        "fold", "unfold", "folder", "file", "sortUp", "sortDown", "menuButton", "clip",
+    ]
+    static let states = ["pressed", "on", "disabled", "selected", "playing", "hover", "alternate"]
+    // A skin names these parts itself.
+    static let custom = ["picture", "button", "menuIcon"]
     static func isID(_ text: Substring) -> Bool {
         text.count <= 60 && text.wholeMatch(of: /[A-Za-z0-9_-]+/) != nil
     }
@@ -385,7 +423,7 @@ extension SkinArt {
         let pieces = name.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
         if pieces.count == 2 && !states.contains(String(pieces[1])) { return false }
         let path = pieces[0].split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
-        if custom.contains(String(path[0])) { return path.count == 2 && isID(path[1]) }
+        if custom.contains(String(path[0])) { return path.count == 1 || isID(path[1]) }
         guard let own = names[String(path[0])] else { return false }
         return path.count == 1 || own.contains(String(path[1]))
     }
@@ -414,52 +452,7 @@ extension SkinArt {
             "Manage": "manage",
             "playSelection": "play", "secondary": "cancel", "pl": "playlist", "ml": "library",
             "system": "menu", "hthumb": "thumb",
-        ][id] ?? id
+        ][id] ?? (id.hasPrefix("Smart:") || id == "any" ? "rule" : id.hasPrefix("link:") ? "link" : id)
     }
 }
 
-extension SkinTheme {
-    // Artwork for one control replaces its icon as well. Family artwork keeps the icon.
-    @discardableResult
-    func paint(
-        _ family: String, _ id: String? = nil, in rect: R, down: Bool = false, on: Bool = false,
-        hot: Bool = false, colors: [SkinPart] = [], change: SkinChange? = nil
-    ) -> ArtMatch {
-        let across = id == "hthumb" && art["scrollKey.thumbAcross"] != nil
-        let own = id.map { across ? "thumbAcross" : SkinArt.alias($0) }.flatMap { id in
-            SkinArt.custom.contains(family) || SkinArt.names[family]?.contains(id) == true
-                ? family + "." + id : nil
-        }
-        Surface.painting?.mark(own ?? family, rect, colors)
-        guard !art.isEmpty else { return .none }
-        for (name, match) in [(own, ArtMatch.own), (family, .family)] {
-            guard let name else { continue }
-            for (active, state) in zip([down, on, hot], SkinArt.states) where active {
-                if let art = art[name + ":" + state] {
-                    art.draw(in: rect, change: change)
-                    return match
-                }
-            }
-            if let art = art[name] {
-                art.draw(in: down ? rect.offsetBy(dx: 0, dy: 0.7) : rect, change: change)
-                return match
-            }
-        }
-        return .none
-    }
-}
-
-extension SkinTheme {
-    func hasArt(for name: String) -> Bool {
-        if art[name] != nil || art[name + ":on"] != nil { return true }
-        guard let dot = name.firstIndex(of: "."), name.hasPrefix("window.") else { return false }
-        return art[String(name[..<dot])] != nil
-    }
-}
-
-extension Surface {
-    func paintList(_ rect: R) {
-        let colors: [SkinPart] = [.list, .listInk, .playing, .selection, .selectedInk]
-        if SkinTheme.current.paint("list", in: rect, colors: colors) == .none { fill(rect, .listFace) }
-    }
-}

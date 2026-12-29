@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>winamp-mac</string>
-<key>CFBundleIdentifier</key><string>com.khpeiris.winamp-mac</string>
-<key>CFBundleExecutable</key><string>winamp-mac</string>
+<key>CFBundleName</key><string>winamp</string>
+<key>CFBundleIdentifier</key><string>com.khpeiris.winamp</string>
+<key>CFBundleExecutable</key><string>winamp</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>21</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -19,15 +19,15 @@
 <key>CFBundleTypeName</key><string>Winamp for Mac Skin</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>
 <key>LSHandlerRank</key><string>Owner</string>
-<key>LSItemContentTypes</key><array><string>com.khpeiris.winamp-mac.skin</string></array>
+<key>LSItemContentTypes</key><array><string>com.khpeiris.winamp.skin</string></array>
 </dict><dict>
 <key>CFBundleTypeName</key><string>Winamp Skin</string>
 <key>CFBundleTypeRole</key><string>Viewer</string>
 <key>LSHandlerRank</key><string>Default</string>
-<key>CFBundleTypeExtensions</key><array><string>wsz</string><string>wal</string></array>
+<key>CFBundleTypeExtensions</key><array><string>wsz</string><string>msz</string><string>wal</string></array>
 </dict></array>
 <key>UTExportedTypeDeclarations</key><array><dict>
-<key>UTTypeIdentifier</key><string>com.khpeiris.winamp-mac.skin</string>
+<key>UTTypeIdentifier</key><string>com.khpeiris.winamp.skin</string>
 <key>UTTypeDescription</key><string>Winamp for Mac Skin</string>
 <key>UTTypeConformsTo</key><array><string>public.data</string></array>
 <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>wampskin</string></array></dict>

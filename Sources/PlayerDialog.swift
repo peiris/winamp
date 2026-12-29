@@ -130,12 +130,12 @@ final class PlayerDialog: DialogSurface {
     }
     override func paintContent() {
         if panel.height > 0 {
-            paintList(panel)
-            outline(panel.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
+            paintList(panel, "dialog")
+            paintFrame(panel)
         }
         for (i, field) in fields.enumerated() {
             if fields.count > 1 {
-                label(labels[i], R(14.5, field.frame.midY - 8.5, 50.5, 17), 12.5, .caseInk, bold: true)
+                label(labels[i], R(14.5, field.frame.midY - 8.5, 50.5, 17), 12.5, .caseInk, bold: true, as: "field")
             }
             LibrarySearch.drawGlass(field.frame.insetBy(dx: -7, dy: -5.5))
         }

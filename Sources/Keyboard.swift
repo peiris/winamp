@@ -255,7 +255,7 @@ extension App {
             NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
                 if let error {
                     DispatchQueue.main.async {
-                        PlayerDialog("Open winamp-mac", text: error.localizedDescription).showError()
+                        PlayerDialog("Open winamp", text: error.localizedDescription).showError()
                     }
                 }
             }
@@ -368,15 +368,16 @@ extension LibraryView {
         hit("drag", content)
         windowKey("system", R(6, 7, 14.5, 14.5))
         let lcd = R(26.5, 3.5, w - 72, 21.5)
-        if SkinTheme.current.paint("miniDisplay", in: lcd, colors: [.display, .shadeInk]) == .none {
+        if SkinTheme.current.paint("miniDisplay", "windowshade", in: lcd, colors: [.display, .shadeInk]) == .none {
             rounded(lcd, 5).metal(
                 [0x091631, 0x2e518a, 0x101f4b], SkinTheme.current.isInstalled ? .display : .body)
         }
         let text = app.current.map { "\(app.prefs.queue.index+1). " + $0.title } ?? "PLAYLIST EDITOR"
         NSBezierPath(rect: lcd.insetBy(dx: 5, dy: 0)).clipped {
-            TickerLine(text, shaded: true, role: .title).draw(
-                x: 31, midY: lcd.midY,
-                ink: SkinTheme.current.isInstalled ? NSColor(0xffffff, .shadeInk) : .white)
+            let ink = SkinTheme.current.isInstalled ? NSColor(0xffffff, .shadeInk) : .white
+            ornament("title", in: lcd.insetBy(dx: 5, dy: 0), colors: [.shadeInk], state: ["text": text]) {
+                TickerLine(text, shaded: true, role: .title).draw(x: 31, midY: lcd.midY, ink: ink)
+            }
         }
         windowKey("shade", R(w - 37, 7, 14.5, 14.5))
         windowKey("pl", R(w - 21.5, 7, 14.5, 14.5))

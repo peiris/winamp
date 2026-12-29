@@ -194,45 +194,60 @@ extension LibraryView {
         NSGraphicsContext.saveGraphicsState()
         let header = R(left - 1, top - 26.5, resultsWidth + 1, 26.5)
         header.clip()
-        gradient(header, 0xdce0e8, 0xbac0cc)
-        outline(header, NSColor(0x292938))
+        let plain = paintHeader("library", header)
         var x = left - horizontal
         for (i, entry) in shownColumns.enumerated() {
             let r = R(x, header.minY, CGFloat(entry.width), header.height)
             x = r.maxX
             let id = entry.column.rawValue
             let name = podcast != nil && entry.column == .added ? "Date" : entry.column.name
-            label(
-                name + (sortColumn == id ? (ascending ? "  ▲" : "  ▼") : ""), r.insetBy(dx: 6, dy: 0), 13,
-                .caseInk)
+            headerCell("library", id, name, r)
             hit("sort:" + id, r.intersection(header))
-            line(x, header.minY, x, header.maxY, NSColor(0x292938))
-            line(x + 1, header.minY + 1, x + 1, header.maxY - 1, NSColor(0xf2f5fb))
+            if plain {
+                line(x, header.minY, x, header.maxY, NSColor(0x292938))
+                line(x + 1, header.minY + 1, x + 1, header.maxY - 1, NSColor(0xf2f5fb))
+            }
             if podcast == nil { hit("col:\(i)", R(x - 3.5, top - 25, 7, 25).intersection(header)) }
         }
         NSGraphicsContext.restoreGraphicsState()
+    }
+    static func describe(_ name: String, _ text: String, _ x: CGFloat, _ width: CGFloat) -> SkinTheme.State {
+        ["name": name, "text": text, "x": Double(x), "width": Double(width)]
+    }
+    private func describeColumns(_ track: Track) -> [SkinTheme.State] {
+        var x = -horizontal
+        return shownColumns.map { entry in
+            defer { x += CGFloat(entry.width) }
+            return Self.describe(entry.column.rawValue, cell(entry.column, track), x, CGFloat(entry.width))
+        }
     }
     func paintCatalogRows(_ table: R) {
         guard offset < rows.count else { return }
         let shown = shownColumns
         for i in offset..<min(rows.count, offset + visibleCount) {
             let track = rows[i]
-            let y = top + CGFloat(i - offset) * 19
-            let row = R(left, y, tableWidth, 19)
-            if selected.contains(i) { fill(row, .selectedFace) }
-            if dragIndex == i { fill(R(left, y, tableWidth, 2), .white) }
-            let ink = NSColor.rowInk(
-                selected: selected.contains(i), playing: track.url == app.current?.url && app.status != .stopped)
+            let y = top + CGFloat(i - offset) * rowHeight
+            let row = R(left, y, tableWidth, rowHeight)
+            let playing = track.url == app.current?.url && app.status != .stopped
             hit("row\(i)", row)
+            let done = paintSong(
+                .library, row,
+                SkinRow(
+                    index: i, track: track, selected: selected.contains(i), playing: playing,
+                    hovered: isHovering("row\(i)", i)),
+                more: ["columns": describeColumns(track)])
+            defer { if dragIndex == i { paintDropLine(R(left, y, tableWidth, 2)) } }
+            if done { continue }
+            let ink = NSColor.rowInk(selected: selected.contains(i), playing: playing)
             var x = left - horizontal
             for entry in shown {
                 let width = CGFloat(entry.width)
                 defer { x += width }
                 guard x < table.maxX, x + width > table.minX else { continue }
                 if entry.column == .rating {
-                    paintStars(R(x + 6, y, width - 8, 19), app.catalog.rating(track), ink, "rate:\(i)", clip: table)
+                    paintStars(R(x + 6, y, width - 8, rowHeight), app.catalog.rating(track), ink, "rate:\(i)", clip: table)
                 } else {
-                    label(cell(entry.column, track), R(x + 6, y, width - 9, 19), 13, ink, role: .list)
+                    label(cell(entry.column, track), R(x + 6, y, width - 9, rowHeight), 13, ink, role: .list)
                 }
             }
         }
@@ -241,7 +256,7 @@ extension LibraryView {
         for n in 1...5 {
             let center = P(x: r.minX + 6 + CGFloat(n - 1) * 13, y: r.midY + 0.5)
             guard center.x + 5 < r.maxX + 2 else { break }
-            starPath(center, 5.2).paint(ink.withAlphaComponent(n <= rating ? 1 : 0.26))
+            star(center, 5.2, on: n <= rating, ink, dim: 0.26)
             hit("\(id):\(n)", R(center.x - 6.5, r.minY, 13, r.height).intersection(clip))
         }
     }
@@ -250,11 +265,10 @@ extension LibraryView {
         for i in 0...1 {
             let r = paneRect(i)
             let head = R(r.minX - 1, r.minY - 20, r.width + barWidth + 1, 20)
-            gradient(head, 0xdce0e8, 0xbac0cc)
-            outline(head, NSColor(0x292938))
-            label(i == 0 ? "Artist" : "Album", head.insetBy(dx: 7, dy: 0), 12.5, .caseInk)
-            paintLayoutList(r)
-            outline(r.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
+            _ = paintHeader("browser", head)
+            label(i == 0 ? "Artist" : "Album", head.insetBy(dx: 7, dy: 0), 12.5, .caseInk, as: "column")
+            paintLayoutList(r, "browser")
+            paintFrame(r)
             NSGraphicsContext.saveGraphicsState()
             r.clip()
             for n in 0..<paneRows where paneOffset[i] + n <= groups[i].count {
@@ -262,12 +276,14 @@ extension LibraryView {
                 let row = R(r.minX, r.minY + CGFloat(n) * 19, r.width, 19)
                 let name = index == 0 ? nil : groups[i][index - 1]
                 let on = chosen[i] == name
-                if on { fill(row, .selectedFace) }
                 let all = "All (\(groups[i].count) \(i == 0 ? "artist" : "album")\(groups[i].count == 1 ? "" : "s"))"
-                label(
-                    name.map { $0.isEmpty ? "Unknown" : $0 } ?? all, row.insetBy(dx: 6, dy: 0), 13,
-                    .rowInk(selected: on), role: .list)
-                hit("pane\(i):row:\(index)", row)
+                let text = name.map { $0.isEmpty ? "Unknown" : $0 } ?? all
+                let id = "pane\(i):row:\(index)"
+                hit(id, row)
+                let done = paintLine(
+                    .browser, row, text, on: on, hot: hover == id, index: index, more: ["pane": i == 0 ? "artist" : "album"]
+                ) { if on { fill(row, .selectedFace) } }
+                if !done { label(text, row.insetBy(dx: 6, dy: 0), 13, .rowInk(selected: on), role: .list) }
             }
             NSGraphicsContext.restoreGraphicsState()
             paintBar(paneBar(i), "pane\(i)")
@@ -276,23 +292,25 @@ extension LibraryView {
     func paintDetails() {
         guard let track = detailTrack else { return }
         let r = R(left - 1, listBottom + 15.5 - detailHeight + 3, resultsWidth + 1, detailHeight - 3)
-        paintLayoutList(r)
-        outline(r, NSColor(0x191b20))
+        ornament("details", in: r, colors: [.list, .listInk]) {
+            paintLayoutList(r, "library")
+            outline(r, NSColor(0x191b20))
+        }
         let art = R(r.minX + 5, r.minY + 5, r.height - 10, r.height - 10)
         paintArt(track, art)
         let tags = app.catalog.tags(track)
         let ink = NSColor.rowInk(selected: false)
         let x = art.maxX + 9
         let width = r.maxX - x - 8
-        label(tags[.title], R(x, r.minY + 4, width, 17), 13.5, ink, bold: true)
-        label(tags[.artist], R(x, r.minY + 20, width, 16), 12.5, ink.withAlphaComponent(0.9), role: .list)
+        label(tags[.title], R(x, r.minY + 4, width, 17), 13.5, ink, bold: true, as: "title")
+        label(tags[.artist], R(x, r.minY + 20, width, 16), 12.5, ink.withAlphaComponent(0.9), role: .list, as: "artist")
         let more = [tags[.album], tags[.year]].filter { !$0.isEmpty }.joined(separator: ", ")
         let stars = width > 170 || more.isEmpty
         if stars {
             paintStars(R(x - 1, r.minY + 36, 70, 17), app.catalog.rating(track), ink, "rate:-1", clip: r)
         }
         let start = stars ? x + 74 : x
-        label(more, R(start, r.minY + 36, r.maxX - start - 6, 17), 12, ink.withAlphaComponent(0.75), role: .list)
+        label(more, R(start, r.minY + 36, r.maxX - start - 6, 17), 12, ink.withAlphaComponent(0.75), role: .list, as: "album")
         hit("details", art)
     }
 
@@ -444,8 +462,52 @@ extension LibraryView {
     }
 }
 
+extension Surface {
+    func paintDropLine(_ r: R) {
+        ornament("dropLine", in: r) { fill(r, .white) }
+    }
+    func paintFrame(_ list: R, _ color: NSColor = NSColor(0x191b20)) {
+        let r = list.insetBy(dx: -1, dy: -1)
+        ornament("listFrame", in: r) { outline(r, color) }
+    }
+    func paintHeader(_ id: String, _ r: R) -> Bool {
+        let art = SkinTheme.current.paint("header", id, in: r, colors: [.body, .text])
+        guard SkinTheme.current.keepsStandard(art, "header", id) else { return false }
+        gradient(r, 0xdce0e8, 0xbac0cc)
+        outline(r, NSColor(0x292938))
+        return true
+    }
+}
+extension LibraryView {
+    func headerCell(_ kind: String, _ id: String, _ text: String, _ r: R) {
+        let on = sortColumn == id
+        let hot = hover == id || hover == "sort:" + id
+        let art = SkinTheme.current.paint(
+            "headerCell", kind, in: r, down: pressed == id || pressed == "sort:" + id, on: on, hot: hot,
+            colors: [.body, .text], ink: .caseInk, state: ["text": text, "column": id, "ascending": on && ascending])
+        if art == .own && SkinTheme.current.isScripted("headerCell", kind) { return }
+        let theme = SkinTheme.current
+        let arrow = "icon." + (ascending ? "sortUp" : "sortDown")
+        guard on, theme.hasArt(for: arrow) || theme.hasArt(for: "icon") else {
+            label(text + (on ? (ascending ? "  ▲" : "  ▼") : ""), r.insetBy(dx: 6, dy: 0), 13, .caseInk, as: "column", on: on)
+            return
+        }
+        label(text, r.insetBy(dx: 6, dy: 0), 13, .caseInk, as: "column", on: on)
+        let font = skinFont(.text, "ArialMT", 13)
+        let end = min(r.maxX - 9, r.minX + 14 + ceil((text as NSString).size(withAttributes: [.font: font]).width))
+        icon(ascending ? "sortUp" : "sortDown", P(x: end, y: r.midY), 9, on: true, ink: .caseInk) {}
+    }
+}
+
 func paintArt(_ track: Track, _ r: R) {
-    if let image = app.catalog.art(track) {
+    let theme = SkinTheme.current
+    let art = app.catalog.art(track)
+    let colors: [SkinPart] = [.display, .digits]
+    if art == nil, theme.paint("cover", "empty", in: r, colors: colors, track: track) != .none { return }
+    if art != nil, theme.isScripted("cover") {
+        if theme.paint("cover", in: r, colors: colors, track: track) == .own { return }
+    }
+    if let image = art {
         NSGraphicsContext.current?.imageInterpolation = .high
         image.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     } else {
@@ -458,5 +520,7 @@ func paintArt(_ track: Track, _ r: R) {
         }
         fill(R(r.minX + 8.1 * unit, r.minY + 4.6 * unit, 6.9 * unit, 1.9 * unit), ink)
     }
-    outline(r, NSColor(0x0a1326))
+    if theme.isScripted("cover") || theme.paint("cover", in: r, colors: colors, track: track) == .none {
+        outline(r, NSColor(0x0a1326))
+    }
 }

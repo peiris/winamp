@@ -33,6 +33,11 @@ class DialogSurface: Surface {
         defer { win.orderOut(nil) }
         return NSApp.runModal(for: win) == .OK
     }
+    func show() -> AmpWindow {
+        let win = makeWindow()
+        win.makeKeyAndOrderFront(nil)
+        return win
+    }
     func showError() {
         app.main.beginSheet(makeWindow())
     }
@@ -42,6 +47,8 @@ class DialogSurface: Surface {
             parent.endSheet(window, returnCode: response)
         } else if NSApp.modalWindow === window {
             NSApp.stopModal(withCode: response)
+        } else {
+            window.orderOut(nil)
         }
     }
     @objc func accept() { finish(.OK) }

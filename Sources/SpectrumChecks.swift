@@ -28,17 +28,17 @@
                     let format = AVAudioFormat(
                         commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2,
                         interleaved: interleaved)!
-                    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!
-                    buffer.frameLength = 4096
+                    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192)!
+                    buffer.frameLength = 8192
                     let channels = buffer.floatChannelData!
-                    let block = 4096 / rate
+                    let block = 8192 / rate
                     func feed(_ hz: Double, _ left: Float, _ right: Float, at time: Double) {
-                        for i in 0..<4096 {
+                        for i in 0..<8192 {
                             let value = Float(sin(2 * Double.pi * hz * Double(i) / rate))
                             channels[0][i * buffer.stride] = left * value
                             channels[1][i * buffer.stride] = right * value
                         }
-                        input.push(buffer.mutableAudioBufferList, frames: 4096, rate: rate, start: time)
+                        input.push(buffer.mutableAudioBufferList, frames: 8192, rate: rate, start: time)
                     }
                     func dominant(_ index: Int) {
                         precondition(analyzer.measured && analyzer.levels[index] > 0.75)
@@ -56,18 +56,18 @@
                     feed(0, 0, 0, at: 10 + 2 * block)
                     analyzer.update(input: input, at: 9)
                     flat()
-                    analyzer.update(input: input, at: 10 + block)
+                    analyzer.update(input: input, at: 10 + 0.5 * block)
                     dominant(6)
-                    analyzer.update(input: input, at: 10 + 2 * block)
+                    analyzer.update(input: input, at: 10 + 1.5 * block)
                     dominant(15)
-                    for _ in 0..<40 { analyzer.update(input: input, at: 10 + 3 * block) }
+                    for _ in 0..<60 { analyzer.update(input: input, at: 10 + 2.5 * block) }
                     flat()
                     precondition(analyzer.measured)
                     analyzer.update(input: input, at: 14)
                     flat()
                     precondition(!analyzer.measured)
                     feed(2800, 0.3, 0, at: 40)
-                    analyzer.update(input: input, at: 40 + block)
+                    analyzer.update(input: input, at: 40 + 0.5 * block)
                     dominant(12)
                     analyzer.update(input: nil)
                     flat()

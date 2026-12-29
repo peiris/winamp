@@ -1,7 +1,8 @@
 import AppKit
 
 // The system menu bar and the skin use the same commands, enabled states and check marks.
-final class MenuList: NSView {
+final class MenuList: NSView, SkinHost {
+    let drawings = SkinDrawings()
     static var face: NSFont { skinFont(.menu, "Tahoma", 13) }
     let items: [NSMenuItem]
     let rows: [R]
@@ -41,17 +42,19 @@ final class MenuList: NSView {
         let font = Self.face
         func width(_ s: String) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: font]).width) }
         columns = items.map(Self.columns)
+        let style = SkinTheme.current.menu
         let longest = columns.map { width($0.0) }.max() ?? 0
         let keyWidth = columns.map { width($0.1) }.max() ?? 0
-        let w = min(limit.width, max(146.5, min(408, longest) + 66 + keyWidth))
-        titleWidth = w - 56.5 - keyWidth
-        var y: CGFloat = 3.5
+        let extra = 2 * (style.edge - 3.5) + style.text - 23
+        let w = min(limit.width, max(style.width, min(408, longest) + 66 + keyWidth + extra))
+        titleWidth = w - 56.5 - keyWidth - extra
+        var y = style.edge
         rows = items.map { item in
-            let height: CGFloat = item.isSeparatorItem ? 8.5 : 21.5
+            let height = item.isSeparatorItem ? style.separator : style.row
             defer { y += height }
-            return R(3.5, y, w - 7, height)
+            return R(style.edge, y, w - 2 * style.edge, height)
         }
-        contentHeight = y + 3.5
+        contentHeight = y + style.edge
         super.init(frame: R(0, 0, w, min(limit.height, contentHeight)))
         setAccessibilityElement(true)
         setAccessibilityRole(.menu)
@@ -59,6 +62,11 @@ final class MenuList: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    static func command(_ item: NSMenuItem) -> String {
+        let id = (item.representedObject as? String)?.prefix { $0 != ":" } ?? ""
+        let name = SkinArt.alias(String(id))
+        return name.isEmpty ? item.title.lowercased().filter { $0.isASCII && $0.isLetter } : name
+    }
     func visibleRow(_ i: Int) -> R { rows[i].offsetBy(dx: 0, dy: -offset) }
     func index(at point: P) -> Int? {
         rows.indices.first {
@@ -69,8 +77,9 @@ final class MenuList: NSView {
         selected = index
         guard let index else { return }
         let row = visibleRow(index)
-        if row.minY < 3.5 { offset = rows[index].minY - 3.5 }
-        if row.maxY > bounds.maxY - 3.5 { offset = rows[index].maxY - bounds.maxY + 3.5 }
+        let edge = SkinTheme.current.menu.edge
+        if row.minY < edge { offset = rows[index].minY - edge }
+        if row.maxY > bounds.maxY - edge { offset = rows[index].maxY - bounds.maxY + edge }
     }
     func step(_ delta: Int) {
         guard !items.isEmpty else { return }
@@ -85,7 +94,11 @@ final class MenuList: NSView {
     }
     override func draw(_ dirtyRect: R) {
         let theme = SkinTheme.current
-        if theme.paint("menu", in: bounds) == .none {
+        let style = theme.menu
+        drawings.begin(in: self, whole: dirtyRect.contains(bounds))
+        defer { drawings.end() }
+        if !isOpaque { NSGraphicsContext.current?.cgContext.clear(dirtyRect) }
+        if theme.paint("menu", in: bounds, state: ["title": accessibilityLabel() ?? ""]) == .none {
             NSBezierPath(rect: bounds).metal([0xf4f6fa, 0xe1e4ec, 0xcbd2df], .menu)
             outline(bounds, NSColor(0x1f2430))
             let inner = bounds.insetBy(dx: 1, dy: 1)
@@ -94,39 +107,51 @@ final class MenuList: NSView {
             fill(R(1, 1, 1, inner.height), .shine(.menu))
         }
         NSGraphicsContext.saveGraphicsState()
-        bounds.insetBy(dx: 3.5, dy: 3.5).clip()
+        bounds.insetBy(dx: style.edge, dy: style.edge).clip()
         for (i, item) in items.enumerated() {
             let r = visibleRow(i)
             if !r.intersects(bounds) { continue }
             if item.isSeparatorItem {
-                if theme.paint("menuLine", in: R(6, r.minY + 2.5, r.width - 5, 3.5)) != .none { continue }
-                fill(R(6, r.minY + 3.5, r.width - 5, 1), NSColor(0x9095a1))
-                fill(R(6, r.minY + 5, r.width - 5, 1), .shine(.menu))
+                let y = r.midY - 1.75
+                if theme.paint("menuLine", in: R(r.minX + 2.5, y, r.width - 5, 3.5)) != .none { continue }
+                fill(R(r.minX + 2.5, y + 1, r.width - 5, 1), NSColor(0x9095a1))
+                fill(R(r.minX + 2.5, y + 2.5, r.width - 5, 1), .shine(.menu))
                 continue
             }
             let active = selected == i
             let ink: NSColor =
                 !item.isEnabled
                 ? NSColor.menuInk.withAlphaComponent(0.48) : active ? .rowInk(selected: true) : .menuInk
-            if active, theme.paint("menuItem", in: r, hot: true) == .none { fill(r, .selectedFace) }
             let (title, key) = columns[i]
+            let command = Self.command(item)
+            let checked = item.state == .on
+            let face = theme.paint(
+                "menuRow", in: r, on: checked, hot: active, off: !item.isEnabled, ink: ink,
+                state: [
+                    "text": title, "shortcut": key, "command": command, "submenu": item.submenu != nil, "index": i,
+                ])
+            if face == .own { continue }
+            if active, theme.paint("menuItem", in: r, hot: true) == .none, face == .none { fill(r, .selectedFace) }
+            let mark = R(r.minX + 3.5, r.midY - 6, 12, 12)
+            if !checked {
+                theme.paint("menuIcon", command, in: mark, hot: active, off: !item.isEnabled, ink: ink)
+            }
             label(
-                title, R(26.5, r.minY, key.isEmpty ? r.width - 42 : titleWidth, 21.5), 13, ink,
-                menuFont: Self.face)
+                title,
+                R(r.minX + style.text, r.minY, key.isEmpty ? r.width - style.text - 19 : titleWidth, r.height), 13,
+                ink, menuFont: Self.face)
             if !key.isEmpty {
                 let font = Self.face
                 let width = ceil((key as NSString).size(withAttributes: [.font: font]).width)
-                label(key, R(r.maxX - width - 17, r.minY, width + 2.5, 21.5), 13, ink, menuFont: Self.face)
+                label(key, R(r.maxX - width - 17, r.minY, width + 2.5, r.height), 13, ink, menuFont: Self.face)
             }
             if item.submenu != nil,
-                theme.paint("menuArrow", in: R(r.maxX - 15.5, r.midY - 6, 12, 12), hot: active) == .none
+                theme.paint("menuArrow", in: R(r.maxX - 15.5, r.midY - 6, 12, 12), hot: active, ink: ink) == .none
             {
                 triangle(P(x: r.maxX - 9.5, y: r.midY), width: 5, height: 8.5, direction: P(x: 1, y: 0), ink: ink)
             }
-            if item.state == .on,
-                theme.paint("menuCheck", in: R(7, r.midY - 6, 12, 12), hot: active) == .none
-            {
-                checkMark(R(7, r.midY - 6, 12, 12), ink: ink)
+            if checked, theme.paint("menuCheck", in: mark, hot: active, ink: ink) == .none {
+                checkMark(mark, ink: ink)
             }
         }
         NSGraphicsContext.restoreGraphicsState()

@@ -21,6 +21,7 @@ extension App {
     }
     func skinCondition(_ name: String, in view: Surface) -> Bool {
         if name.hasPrefix("!") { return !skinCondition(String(name.dropFirst()), in: view) }
+        if let value = view.row?.condition(name) { return value }
         let mono = deck?.file.processingFormat.channelCount == 1
         switch name {
         case "playing": return status == .playing
@@ -55,10 +56,14 @@ extension App {
         guard template.contains("{") else { return template }
         return template.replacing(/\{([A-Za-z]+)\}/) { match in
             let audio = usingHLS ? nil : source
+            if let text = Surface.painting?.row?.text(match.output.1) { return text }
             switch match.output.1 {
             case "title": return artistAndTitle.1
             case "artist": return artistAndTitle.0
             case "song": return current?.title ?? ""
+            case "album": return current.map { catalog.tags($0)[.album] } ?? ""
+            case "year": return current.map { catalog.tags($0)[.year] } ?? ""
+            case "genre": return current.map { catalog.tags($0)[.genre] } ?? ""
             case "elapsed": return clockText(elapsed)
             case "remaining": return clockText(max(0, duration - elapsed))
             case "duration": return duration > 0 ? trackTime(duration) : ""
@@ -119,9 +124,9 @@ extension App {
             if skinTrack != nil { playSound("track") }
             skinTrack = id
         }
-        let views = windows.filter(\.isVisible).compactMap { $0.contentView as? Surface }
+        let views = NSApp.windows.filter(\.isVisible).compactMap { $0.contentView as? SkinHost }
         script?.tick(views)
-        for view in views { view.refreshLive() }
+        for case let view as Surface in views { view.refreshLive() }
     }
 }
 
@@ -162,23 +167,25 @@ extension Surface {
             }
         }
         hit("drag", content)
-        for part in layout.parts {
-            guard part.when.allSatisfy({ app.skinCondition($0, in: self) }) else { continue }
-            let opacity = part.change.opacity ?? 1
-            guard opacity > 0 else { continue }
-            let cg = NSGraphicsContext.current?.cgContext
-            cg?.saveGState()
-            if opacity < 1 {
-                cg?.setAlpha(opacity)
-                cg?.beginTransparencyLayer(auxiliaryInfo: nil)
-            }
-            paint(part)
-            if opacity < 1 { cg?.endTransparencyLayer() }
-            cg?.restoreGState()
-        }
+        for part in layout.parts { paintPart(part) }
         if (layout.wide || layout.tall) && !layout.names.contains("resize") {
             hit("resize", R(w - 14, h - 14, 14, 14))
         }
+    }
+
+    func paintPart(_ part: SkinLayout.Part) {
+        guard part.when.allSatisfy({ app.skinCondition($0, in: self) }) else { return }
+        let opacity = part.change.opacity ?? 1
+        guard opacity > 0 else { return }
+        let cg = NSGraphicsContext.current?.cgContext
+        cg?.saveGState()
+        if opacity < 1 {
+            cg?.setAlpha(opacity)
+            cg?.beginTransparencyLayer(auxiliaryInfo: nil)
+        }
+        paint(part)
+        if opacity < 1 { cg?.endTransparencyLayer() }
+        cg?.restoreGState()
     }
 
     private func paint(_ part: SkinLayout.Part) {
@@ -230,7 +237,8 @@ extension Surface {
             case "windowKey": .windowKey
             default: .key
             }
-        let art = model.draw(r, own, as: part.family, down: down, on: on, hot: hot)
+        let art = model.draw(
+            r, own, as: part.family, down: down, on: on, hot: hot, state: ["text": part.label ?? ""])
         guard art != .own, let cg = NSGraphicsContext.current?.cgContext else { return }
         cg.saveGState()
         defer { cg.restoreGState() }
@@ -241,20 +249,24 @@ extension Surface {
         case _ where part.label != nil: paintLabel(part, .keyInk, in: r.offsetBy(dx: -r.midX, dy: -r.midY))
         case "previous", "play", "pause", "stop", "next":
             scale(35)
-            transportGlyph(id, center: .zero, active: on)
+            transportGlyph(id, center: .zero, active: on, down: down, hot: hot)
         case "mute":
             scale(21.5)
-            speaker(.zero, muted: app.prefs.muted)
+            speaker(.zero, muted: app.prefs.muted, down: down, hot: hot)
         case "repeat":
             scale(20.5)
-            repeatGlyph(.zero, on ? NSColor(0x4488e0, .active) : .keyInk, single: app.prefs.queue.loop == 2)
+            repeatGlyph(
+                .zero, on ? NSColor(0x4488e0, .active) : .keyInk, single: app.prefs.queue.loop == 2, on: on,
+                down: down, hot: hot)
         case "shuffle":
             scale(20.5)
-            shuffleGlyph(.zero, on ? NSColor(0x4488e0, .active) : .keyInk)
+            shuffleGlyph(.zero, on ? NSColor(0x4488e0, .active) : .keyInk, on: on, down: down, hot: hot)
         case "back", "forward":
             scale(12)
-            triangle(
-                .zero, width: 4, height: 6, direction: P(x: id == "back" ? -1 : 1, y: 0), ink: .keyInk)
+            icon(id, down: down, hot: hot) {
+                triangle(
+                    .zero, width: 4, height: 6, direction: P(x: id == "back" ? -1 : 1, y: 0), ink: .keyInk)
+            }
         default:
             let names = [
                 "eq": "ON", "autoEQ": "AUTO", "presets": "PRESETS", "video": "VIDEO", "config": "CONFIG",
@@ -262,10 +274,13 @@ extension Surface {
                 "quit": "X", "about": "",
             ]
             let text = part.own == "close" ? "X" : names[id] ?? ""
-            label(
-                text, R(-r.width / 2, -r.height / 2, r.width, r.height), min(8, r.height * 0.6),
-                part.family == "windowKey" ? .windowKeyInk : .keyInk, center: true, bold: true,
-                menuFont: SkinTheme.current.fitted(text, .buttons, min(8, r.height * 0.6), r.width - 3))
+            let ink: NSColor = part.family == "windowKey" ? .windowKeyInk : .keyInk
+            icon(part.own, .zero, unit * 0.8, down: down, on: on, hot: hot, ink: ink) {
+                label(
+                    text, R(-r.width / 2, -r.height / 2, r.width, r.height), min(8, r.height * 0.6), ink,
+                    center: true, bold: true,
+                    menuFont: SkinTheme.current.fitted(text, .buttons, min(8, r.height * 0.6), r.width - 3))
+            }
         }
     }
 
@@ -289,17 +304,32 @@ extension Surface {
         case "picture":
             SkinTheme.current.paint("picture", part.own, in: r, change: part.change)
         case "button":
-            let down = pressed == part.name
+            let id = row.map { "item:\($0.index):" + part.name } ?? part.name
+            let down = pressed == id
             let on = !part.on.isEmpty && part.on.allSatisfy { app.skinCondition($0, in: self) }
-            SkinTheme.current.paint(
-                "button", part.own, in: r, down: down, on: on, hot: hover == part.name, change: part.change)
-            paintLabel(part, .keyInk, in: r.offsetBy(dx: 0, dy: down ? 0.7 : 0))
-            hit(part.name, r)
+            let face = SkinTheme.current.paint(
+                "button", part.own, in: r, down: down, on: on, hot: hover == id, change: part.change,
+                track: row?.track, state: ["text": part.label ?? ""])
+            if face != .own || !SkinTheme.current.isScripted("button", part.own) {
+                paintLabel(part, .keyInk, in: r.offsetBy(dx: 0, dy: down ? 0.7 : 0))
+            }
+            hit(id, r)
+        case "cover": paintCover(subject, r)
+        case "stars":
+            let ink = ink(part, .rowInk(selected: row?.selected == true, playing: row?.playing == true))
+            stars(
+                r, subject.map(app.catalog.rating) ?? 0, ink, hitting: row.map { "item:\($0.index):stars:" } ?? "stars:")
         case "text": paintText(part)
         case "canvas":
             mark(part.name, r, [])
-            app.script?.paint(part.name, in: r)
-            hit(part.name, r)
+            var state = row?.state ?? [:]
+            if let row {
+                for (key, value) in [("selected", row.selected), ("playing", row.playing), ("hover", row.hovered)] {
+                    state[key] = value
+                }
+            }
+            app.script?.paint(part.name, in: r, state: state, track: subject)
+            if row == nil { hit(part.name, r) }
         case "seek":
             slide(part, seekShown, fill: true, shown: app.duration > 0)
         case "volume": slide(part, CGFloat(app.prefs.volume) / 100, fill: true)
@@ -315,15 +345,19 @@ extension Surface {
                     label(
                         hz >= 1000 ? "\(hz / 1000)K" : "\(hz)",
                         R(column.minX - 2, column.maxY + 1, column.width + 4, 7), min(6, column.width * 0.48),
-                        ink(part, NSColor(0xffffff, .scale)), center: true)
+                        ink(part, NSColor(0xffffff, .scale)), center: true, as: "field")
                 }
             }
         case "curve": paintCurve(part)
         case "spectrum":
+            func custom(_ mode: String, _ standard: () -> Void) {
+                guard app.prefs.visual != 2 else { return }
+                ornament("spectrum", in: r, colors: [.spectrum], state: ["mode": mode], standard)
+            }
             switch part.style {
-            case .fan: drawFan(r)
+            case .fan: custom("fan") { drawFan(r) }
             case .wave: drawScope(r, style: 1)
-            case .dots: drawDots(r)
+            case .dots: custom("dots") { drawDots(r) }
             case .bars: drawScope(r, style: 0)
             default: drawScope(r)
             }
@@ -339,8 +373,7 @@ extension Surface {
         case "sidebar": (self as? LibraryView)?.paintSidebar()
         case "search": (self as? LibraryView)?.paintSearch()
         case "screen":
-            mark(nil, r, [])
-            fill(r, .black)
+            ornament("screen", in: r) { fill(r, .black) }
         default: break
         }
     }
@@ -355,8 +388,7 @@ extension Surface {
             cg?.translateBy(x: r.midX, y: r.midY)
             cg?.rotate(by: (value - 0.5) * 1.5 * .pi)
             cg?.translateBy(x: -r.midX, y: -r.midY)
-            thumb(r, id, down: pressed == id)
-            if !SkinTheme.current.hasArt(for: "thumb." + id) {
+            if thumb(r, id, down: pressed == id) != .own {
                 line(r.midX, r.minY + r.height * 0.12, r.midX, r.minY + r.height * 0.38, .keyInk, 2)
             }
             cg?.restoreGState()
@@ -400,8 +432,16 @@ extension Surface {
         let text = app.skinText(part.text ?? "")
         shown[part.name] = text
         let r = part.frame
-        mark(part.name, r, [])
-        let color = ink(part, NSColor(0xffffff, .digits))
+        let color = ink(part, row.map { .rowInk(selected: $0.selected, playing: $0.playing) } ?? NSColor(0xffffff, .digits))
+        if row != nil {
+            if part.text?.contains("{elapsed}") == true || part.text?.contains("{remaining}") == true {
+                animate(r, every: 0.25, playing: true)
+            }
+        }
+        let face = SkinTheme.current.paint(
+            "text", part.own, in: r, ink: color, track: row?.track,
+            state: ["text": text, "size": Double(part.size ?? 9)])
+        guard face != .own else { return }
         let font = part.font.flatMap { SkinTheme.current.fonts[$0] } ?? SkinTheme.current.face(.text)
         let size = part.size ?? 9
         NSBezierPath(rect: r).clipped {
@@ -437,7 +477,9 @@ extension Surface {
 
     private func paintCurve(_ part: SkinLayout.Part) {
         let r = part.frame
-        mark(nil, r, [.spectrum])
+        let gains = app.prefs.gains.dropFirst().map { $0 / 12 }
+        let art = SkinTheme.current.paint("curve", in: r, colors: [.spectrum], state: ["gains": gains])
+        guard SkinTheme.current.keepsStandard(art, "curve") else { return }
         let path = NSBezierPath()
         let points = (0..<10).map { i in
             P(
@@ -580,18 +622,25 @@ extension PlayerView {
         queueOffset = min(max(0, tracks.count - part.page), queueOffset)
         guard let bar = queueBar else { return }
         let area = bar.viewport
-        paintLayoutList(area)
+        paintLayoutList(area, "player")
         let size = min(11, part.row * 0.76)
         let font = skinFont(.list, "ArialMT", size)
         NSBezierPath(rect: area).clipped {
             if tracks.isEmpty {
-                label("Drop music here", area, size, .rowInk(selected: false), center: true, role: .list)
+                label(
+                    "Drop music here", area, size, .rowInk(selected: false), center: true, role: .list, as: "empty")
             }
             for i in queueOffset..<max(queueOffset, min(tracks.count, queueOffset + part.page)) {
                 let row = R(
                     area.minX, area.minY + CGFloat(i - queueOffset) * part.row, area.width, part.row)
                 let selected = app.playlist.selected.contains(i)
-                if selected { fill(row, .selectedFace) }
+                hit("queue:\(i)", row)
+                if paintSong(
+                    .player, row,
+                    SkinRow(
+                        index: i, track: tracks[i], selected: selected, playing: i == current,
+                        hovered: isHovering("queue:\(i)", i)))
+                { continue }
                 let ink = NSColor.rowInk(selected: selected, playing: i == current)
                 var end = row.maxX - 3
                 if let time = tracks[i].duration {
@@ -603,7 +652,6 @@ extension PlayerView {
                 label(
                     tracks[i].title, R(row.minX + 3, row.minY, end - row.minX - 6, row.height), size, ink,
                     menuFont: font)
-                hit("queue:\(i)", row)
             }
         }
         bar.draw(in: self)
@@ -611,16 +659,24 @@ extension PlayerView {
 }
 
 extension Surface {
+    func paintCover(_ track: Track?, _ r: R) {
+        guard let track else {
+            ornament("cover", "empty", in: r, colors: [.display, .digits]) {}
+            return
+        }
+        paintArt(track, r)
+    }
+
     // A drawn window already shows its own list background.
-    func paintLayoutList(_ area: R) {
+    func paintLayoutList(_ area: R, _ id: String) {
         let art = ["player": "player", "library": "window.library", "playlist": "window.playlist"]
         let window = skinWindow.flatMap { art[$0.rawValue] } ?? ""
         if skinLayout != nil && SkinTheme.current.hasArt(for: window)
-            && !SkinTheme.current.hasArt(for: "list")
+            && !SkinTheme.current.hasArt(for: "list") && !SkinTheme.current.hasArt(for: "list." + id)
         {
             mark("list", area, [.list, .listInk, .playing, .selection, .selectedInk])
         } else {
-            paintList(area)
+            paintList(area, id)
         }
     }
 }

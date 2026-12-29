@@ -74,17 +74,21 @@ final class SkinLibrary {
         return folder.appendingPathComponent(safe.isEmpty ? "Skin" : safe, isDirectory: true)
     }
 
-    static let packageTypes = [SkinFile.packageType, "wsz", "wal"]
+    static let packageTypes = [SkinFile.packageType, "wsz", ClassicSkin.largeType, "wal"]
 
     // An old skin becomes a normal skin folder. The note says what could not come along.
-    static func unpack(_ file: URL, to folder: URL) throws -> (skin: SkinFile, note: String?) {
+    static func unpack(_ file: URL, to folder: URL, progress: ((Double) -> Void)? = nil) throws -> (
+        skin: SkinFile, note: String?
+    ) {
         let archive = try SkinArchive(file)
         let name = file.deletingPathExtension().lastPathComponent
         let type = file.pathExtension.lowercased()
         if type == SkinFile.packageType { return (try archive.unpack(to: folder), nil) }
         var note: String?
         if type == "wsz" {
-            try ClassicSkin(archive, to: folder).convert(name)
+            try ClassicSkin(archive, to: folder, progress: progress).convert(name)
+        } else if type == ClassicSkin.largeType {
+            try ClassicSkin(archive, to: folder, isLarge: true).convert(name)
         } else {
             let modern = try ModernSkin(archive, to: folder)
             try modern.convert(name)
@@ -99,7 +103,9 @@ final class SkinLibrary {
         return (try SkinFile(Data(contentsOf: folder.appendingPathComponent(SkinFile.fileName))), note)
     }
 
-    func install(_ file: URL) throws -> (folder: String, skin: SkinFile, note: String?) {
+    func install(_ file: URL, progress: ((String, Double) -> Void)? = nil) throws -> (
+        folder: String, skin: SkinFile, note: String?
+    ) {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let temporary = try files.url(
@@ -107,7 +113,15 @@ final class SkinLibrary {
         defer { try? files.removeItem(at: temporary) }
         let unpacked = temporary.appendingPathComponent("skin", isDirectory: true)
         try files.createDirectory(at: unpacked, withIntermediateDirectories: true)
-        let (skin, note) = try Self.unpack(file, to: unpacked)
+        var file = file
+        if !app.testing, file.pathExtension.lowercased() == "wsz",
+            let redrawn = SkinDirectory.download(
+                file, to: temporary, progress: { progress?("Downloading the 3D version…", $0 * 0.8) })
+        {
+            file = redrawn
+            progress?("Installing…", 0.85)
+        }
+        let (skin, note) = try Self.unpack(file, to: unpacked) { progress?("Redrawing the pictures…", $0) }
         _ = try skin.theme(in: unpacked)
         let target = destination(for: skin.name)
         if files.fileExists(atPath: target.path) { try files.trashItem(at: target, resultingItemURL: nil) }
@@ -140,7 +154,7 @@ final class SkinLibrary {
             """
         _ = try SkinFile(Data(starter.utf8))
         let text = try String(contentsOf: guide, encoding: .utf8).replacing(
-            "/Applications/winamp-mac.app", with: Bundle.main.bundlePath)
+            "/Applications/winamp.app", with: Bundle.main.bundlePath)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         try Data(starter.utf8).write(to: target.appendingPathComponent(SkinFile.fileName))
         try Data(text.utf8).write(to: target.appendingPathComponent("AGENTS.md"))
@@ -160,10 +174,22 @@ extension App {
         flash("Installing " + package.deletingPathExtension().lastPathComponent + "…", seconds: 60)
         let skins = skins
         skins.waiting += 1
+        let type = package.pathExtension.lowercased()
+        let status =
+            type != SkinFile.packageType && !testing
+            ? SkinProgress(
+                package.deletingPathExtension().lastPathComponent,
+                step: type == "wsz" ? "Looking for the 3D version…" : "Installing…") : nil
+        let window = status?.show()
         skins.queue.async {
-            let result = Result { try skins.install(package) }
+            let result = Result {
+                try skins.install(package) { step, share in
+                    RunLoop.main.perform(inModes: [.common]) { status?.show(step, share) }
+                }
+            }
             RunLoop.main.perform(inModes: [.common]) {
                 skins.waiting -= 1
+                window?.orderOut(nil)
                 self.messageUntil = .distantPast
                 do {
                     let (folder, skin, note) = try result.get()
@@ -192,8 +218,9 @@ extension App {
         save()
     }
     func skinsChanged() {
-        let problem = skins.reload()
+        var problem = skins.reload()
         configureWindows()
+        problem = problem ?? visualProblem()
         player.themes.select(prefs.theme)
         if let problem { flash("Skin: " + problem, seconds: 8) }
     }

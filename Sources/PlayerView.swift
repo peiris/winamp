@@ -47,7 +47,7 @@ final class PlayerView: Surface {
         if !art { casePath.edge(NSColor(0x111725), 0.95) }
         titlebar("WINAMP", "quit", controls: true)
         menubar(["File", "Play", "Options", "View", "Help"])
-        SkinType.micro("VIDEO/VIS", in: R(w - 50, 29, 44, 8), ink: .menuInk)
+        SkinType.micro("VIDEO/VIS", in: R(w - 50, 29, 44, 8), ink: .menuInk, as: "video")
         if SkinTheme.current.paint("flap", "video", in: R(w - 50.5, 41, 44.5, 18), colors: [.body]) == .none {
             let flap = rounded(R(w - 50.5, 32.5, 44.5, 26.5), 9.5)
             NSBezierPath(rect: R(w - 51.5, 40.7, 47, 20.5)).clipped {
@@ -59,7 +59,7 @@ final class PlayerView: Surface {
         hit("video", R(w - 54, 23, 51.5, 37))
         SkinType.micro(
             "CONFIG", in: R(w - 96, 168, 49, 8),
-            ink: NSColor(0, .config).legible(on: NSColor(0xdadfe9, .shelf)))
+            ink: NSColor(0, .config).legible(on: NSColor(0xdadfe9, .shelf)), as: "config")
         if !app.prefs.showEQ {
             let socket = R(w - 93.5, 179.75, 44.5, 15.0)
             if SkinTheme.current.paint("flap", "config", in: socket, colors: [.body]) == .none {
@@ -114,7 +114,7 @@ final class PlayerView: Surface {
             if art != .own {
                 transportGlyph(
                     id, center: P(x: x + (i == 0 ? 0.5 : -0.5), y: (outer ? 168.5 : 169) + (down ? 0.65 : 0)),
-                    active: lit)
+                    active: lit, down: down, hot: hot)
             }
             hit(id, R(x - 18, 152.5, 36, 35))
         }
@@ -144,7 +144,9 @@ final class PlayerView: Surface {
         transform.translateX(by: mute.midX, yBy: mute.midY + (pressed == "mute" ? 0.6 : 0))
         if shaded { transform.scale(by: 0.76) }
         transform.concat()
-        if art != .own { speaker(.zero, muted: app.prefs.muted) }
+        if art != .own {
+            speaker(.zero, muted: app.prefs.muted, down: pressed == "mute", hot: hover == "mute")
+        }
         NSGraphicsContext.restoreGraphicsState()
         hit("mute", shaded ? R(173, 6, 24, 23) : R(193, 161, 27.5, 27.5))
         let x: CGFloat = shaded ? 197 : 221
@@ -169,9 +171,10 @@ final class PlayerView: Surface {
         let art = metalKey(
             R(c.x - 15.95, c.y - 5.75, 31.9, 11.5), id, down: pressed == id, on: up, hot: hover == id)
         guard art != .own else { return }
-        triangle(
-            P(x: c.x, y: c.y + (pressed == id ? 0.65 : 0)), width: 3.5, height: 6.35,
-            direction: P(x: 0, y: up ? -1 : 1), ink: .keyInk)
+        let center = P(x: c.x, y: c.y + (pressed == id ? 0.65 : 0))
+        icon(id, center, 9, down: pressed == id, on: up, hot: hover == id) {
+            triangle(center, width: 3.5, height: 6.35, direction: P(x: 0, y: up ? -1 : 1), ink: .keyInk)
+        }
     }
 
     private func paintBolt() {
@@ -181,7 +184,7 @@ final class PlayerView: Surface {
         let art = SkinTheme.current.paint(
             "logo", in: R(x - 1.2, 164.9, 18.7, 20.05), down: pressed == "about", hot: hover == "about",
             colors: [.bolt])
-        guard art == .none else { return }
+        guard SkinTheme.current.keepsStandard(art, "logo") else { return }
         func point(_ u: CGFloat, _ v: CGFloat) -> P { P(x: x + u, y: y + v) }
         let bolt = polygon([
             point(16.3, 0), point(2.9, 8.0), point(2.9, 10.2), point(5.4, 10.2),

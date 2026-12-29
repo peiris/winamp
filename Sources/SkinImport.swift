@@ -1,6 +1,7 @@
 import AppKit
 import Compression
 import ImageIO
+import simd
 
 // Reads a zip in memory, so nothing in a skin can choose where a file is written.
 struct SkinArchive {
@@ -90,6 +91,8 @@ final class SkinBuilder {
     static let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ\"@\u{E000}\u{E001} "
     let folder: URL
     let scale: Double
+    let density: Int
+    var progress: ((Double) -> Void)?
     var colors = Options()
     var art = Options()
     var fonts = Options()
@@ -98,10 +101,13 @@ final class SkinBuilder {
     private var written = [ObjectIdentifier: String]()
     private var images = [String: CGImage]()
     private var labels = [SkinLettering.Label]()
+    private var outlines = [ObjectIdentifier: CGPath]()
+    private var clear = [ObjectIdentifier: [Bool]]()
 
-    init(_ folder: URL, scale: Double) throws {
+    init(_ folder: URL, scale: Double, density: Int = 1) throws {
         self.folder = folder
         self.scale = scale
+        self.density = density
         try FileManager.default.createDirectory(
             at: folder.appendingPathComponent("images"), withIntermediateDirectories: true)
     }
@@ -109,19 +115,23 @@ final class SkinBuilder {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
             let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let width = info[kCGImagePropertyPixelWidth] as? Int,
-            let height = info[kCGImagePropertyPixelHeight] as? Int, max(width, height) <= 8192
+            let height = info[kCGImagePropertyPixelHeight] as? Int, SkinFile.fits(width, height)
         else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
     // Rectangles count from the top left, as they do in the old formats.
-    static func compose(_ size: NSSize, _ body: (CGContext, (CGImage, R) -> Void) -> Void) -> CGImage? {
-        guard size.width >= 1, size.height >= 1, max(size.width, size.height) <= 8192,
+    static func compose(
+        _ size: NSSize, density: Int = 1, _ body: (CGContext, (CGImage, R) -> Void) -> Void
+    ) -> CGImage? {
+        let (width, height) = (Int(size.width) * density, Int(size.height) * density)
+        guard min(width, height) >= 1, SkinFile.fits(width, height),
             let context = CGContext(
-                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                data: nil, width: width, height: height, bitsPerComponent: 8,
                 bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         context.interpolationQuality = .none
+        context.scaleBy(x: CGFloat(density), y: CGFloat(density))
         body(context) { image, r in
             context.draw(image, in: R(r.minX, size.height - r.maxY, r.width, r.height))
         }
@@ -154,10 +164,12 @@ final class SkinBuilder {
         written[ObjectIdentifier(image)] = name
         return name
     }
+    func shape(_ image: CGImage, _ outline: CGPath) { outlines[ObjectIdentifier(image)] = outline }
+    func hide(_ image: CGImage, _ pixels: [Bool]) { clear[ObjectIdentifier(image)] = pixels }
     func add(_ name: String, _ image: CGImage?, _ options: Options = [:]) throws {
         guard let image, art[name] == nil else { return }
         art[name] = [
-            "image": try write(image), "scale": 1 / scale, "smooth": SkinEnhancer.isEnabled,
+            "image": try write(image), "scale": 1 / scale, "smooth": SkinEnhancer.isEnabled || density > 1,
         ].merging(options) { $1 }
     }
     func label(
@@ -298,7 +310,10 @@ final class SkinBuilder {
         let bolts = SkinBolts(pictures, backdrops: backdrops, frames: cells.mapValues { Int($0.height) })
         var factors = [String: Double]()
         var rest = images.sorted { $0.value.width * $0.value.height < $1.value.width * $1.value.height }[...]
+        let total = Double(rest.reduce(1) { $0 + $1.value.width * $1.value.height })
+        var finished = 0.0
         while !rest.isEmpty {
+            progress?(finished / total)
             var area = 0
             let group = rest.prefix {
                 area += $0.value.width * $0.value.height
@@ -355,6 +370,12 @@ final class SkinBuilder {
             for (i, file) in files.enumerated() {
                 for mark in marks[file] ?? [] { mark.draw(&sheets[i]!, factor: SkinEnhancer.factor) }
                 bolts?.draw(&sheets[i]!, file, factor: SkinEnhancer.factor)
+                if let outline = outlines[ObjectIdentifier(images[file]!)] {
+                    sheets[i]!.cut(outline, factor: SkinEnhancer.factor)
+                }
+                if let clear = clear[ObjectIdentifier(images[file]!)] {
+                    sheets[i]!.hide(clear, factor: SkinEnhancer.factor)
+                }
             }
             var saved = [Result<Double, Error>?](repeating: nil, count: files.count)
             let lock = NSLock()
@@ -365,7 +386,11 @@ final class SkinBuilder {
                 lock.unlock()
             }
             for (file, result) in zip(files, saved) { factors[file] = try result!.get() }
+            finished += Double(batch.reduce(0) { $0 + $1.value.width * $1.value.height })
         }
+        enlarge(by: factors)
+    }
+    private func enlarge(by factors: [String: Double]) {
         func enlarge(_ entries: inout Options, _ keys: [String]) {
             for (name, value) in entries {
                 guard var options = value as? Options, let file = options["image"] as? String,
@@ -390,7 +415,7 @@ final class SkinBuilder {
         var picture = picture
         var factor = SkinEnhancer.factor
         while true {
-            if max(picture.width, picture.height) <= 8192, let image = picture.image,
+            if SkinFile.fits(picture.width, picture.height), let image = picture.image,
                 let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
                 data.count <= SkinFile.fileLimit
             {
@@ -405,15 +430,27 @@ final class SkinBuilder {
 
     func finish(_ name: String, author: String) throws {
         fixColors()
-        if SkinEnhancer.isEnabled {
+        if SkinEnhancer.isEnabled && density == 1 {
             try enhance()
         } else {
-            for (file, image) in images {
-                guard
-                    let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-                else { throw SkinError("Couldn’t convert an image in the skin") }
-                try data.write(to: folder.appendingPathComponent(file))
+            let files = Array(images)
+            var failed: Error?
+            let lock = NSLock()
+            DispatchQueue.concurrentPerform(iterations: files.count) { i in
+                do {
+                    guard
+                        let data = NSBitmapImageRep(cgImage: files[i].value)
+                            .representation(using: .png, properties: [:])
+                    else { throw SkinError("Couldn’t convert an image in the skin") }
+                    try data.write(to: folder.appendingPathComponent(files[i].key))
+                } catch {
+                    lock.lock()
+                    failed = error
+                    lock.unlock()
+                }
             }
+            if let failed { throw failed }
+            enlarge(by: images.mapValues { _ in Double(density) })
         }
         var root: Options = [
             "format": 1, "name": String(name.prefix(60)), "author": author, "colors": colors, "art": art,
@@ -432,29 +469,44 @@ final class SkinBuilder {
 }
 
 // Rebuilds a classic Winamp 2 skin. Its pictures always hold the same controls at the same places.
+// A MacAmp .msz skin is the same with every picture several times larger.
 struct ClassicSkin {
+    static let largeType = "msz"
     private let files: [String: Data]
     private let out: SkinBuilder
     private var sheets = [String: CGImage]()
     private var regions = [String: CGPath]()
 
-    init(_ archive: SkinArchive, to folder: URL) throws {
+    init(_ archive: SkinArchive, to folder: URL, isLarge: Bool = false, progress: ((Double) -> Void)? = nil)
+        throws
+    {
         var files = [String: Data]()
         for name in archive.names {
             let file = (name as NSString).lastPathComponent.lowercased()
             // Winamp unpacks everything into one folder, so the last of several files with one name wins.
-            guard ["bmp", "png", "txt"].contains((file as NSString).pathExtension), !name.hasPrefix("__MACOSX")
+            guard ["bmp", "png", "webp", "txt"].contains((file as NSString).pathExtension), !name.hasPrefix("__MACOSX")
             else { continue }
             files[file] = try archive.read(name, limit: SkinFile.fileLimit)
         }
         self.files = files
-        // One old pixel is three pixels of a Retina display at 100%.
-        out = try SkinBuilder(folder, scale: 1.5)
         for (file, data) in files where !file.hasSuffix(".txt") {
-            sheets[(file as NSString).deletingPathExtension] = SkinBuilder.decode(data)
+            guard let sheet = SkinBuilder.decode(data) else { continue }
+            // Every cut of a picture that is still packed would unpack all of it again.
+            sheets[(file as NSString).deletingPathExtension] =
+                isLarge
+                ? SkinBuilder.compose(NSSize(width: sheet.width, height: sheet.height)) { _, draw in
+                    draw(sheet, R(0, 0, CGFloat(sheet.width), CGFloat(sheet.height)))
+                } : sheet
         }
-        guard sheets["main"] != nil else { throw SkinError("This is not a classic Winamp skin") }
+        guard let main = sheets["main"] else { throw SkinError("This is not a classic Winamp skin") }
+        let density = isLarge ? main.width / 275 : 1
+        guard !isLarge || ((2...8).contains(density) && (main.width, main.height) == (275 * density, 116 * density))
+        else { throw SkinError("This is not a MacAmp HD skin") }
+        // One old pixel is three pixels of a Retina display at 100%.
+        out = try SkinBuilder(folder, scale: 1.5, density: density)
+        out.progress = progress
         readRegions()
+        if density == 1 { clearClock() }
     }
 
     func convert(_ name: String) throws {
@@ -481,7 +533,7 @@ struct ClassicSkin {
             if line.hasPrefix("[") {
                 section = line.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")).lowercased()
             } else if let equals = line.firstIndex(of: "=") {
-                let numbers = line[line.index(after: equals)...].split { !"-0123456789".contains($0) }
+                let numbers = line[line.index(after: equals)...].split { !"-.0123456789".contains($0) }
                 let key = line[..<equals].trimmingCharacters(in: .whitespaces).lowercased()
                 if key == "numpoints" && counts[section] == nil {
                     counts[section] = numbers.compactMap { Int($0) }
@@ -508,25 +560,43 @@ struct ClassicSkin {
         _ sheet: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, at place: P? = nil,
         region: String = "normal"
     ) -> CGImage? {
-        guard let image = sheets[sheet],
-            let part = image.cropping(to: R(x, y, width, height)), part.width > 0, part.height > 0
-        else { return nil }
+        guard let part = crop(sheet, R(x, y, width, height)), part.width > 0, part.height > 0 else { return nil }
         let mask = place == nil ? nil : regions[region]
-        if mask == nil && part.width == Int(width) && part.height == Int(height) { return part }
-        return SkinBuilder.compose(NSSize(width: width, height: height)) { context, draw in
-            if let mask, let place {
-                var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -place.x, ty: height + place.y)
-                context.addPath(mask.copy(using: &flip)!)
+        if mask == nil && part.width == Int(width) * out.density && part.height == Int(height) * out.density {
+            return part
+        }
+        func move(_ path: CGPath) -> CGPath {
+            var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -place!.x, ty: height + place!.y)
+            return path.copy(using: &flip)!
+        }
+        let outline = mask.map { move(out.density > 1 ? SkinOutline.smooth($0) : $0) }
+        let image = compose(NSSize(width: width, height: height)) { context, draw in
+            if let outline {
+                context.setShouldAntialias(out.density > 1)
+                context.addPath(outline)
                 context.clip()
             }
-            draw(part, R(0, 0, CGFloat(part.width), CGFloat(part.height)))
+            draw(part, R(origin: .zero, size: extent(part)))
         }
+        if let image, let mask, out.density == 1 { out.shape(image, move(SkinOutline.smooth(mask))) }
+        return image
+    }
+    private func compose(_ size: NSSize, _ body: (CGContext, (CGImage, R) -> Void) -> Void) -> CGImage? {
+        SkinBuilder.compose(size, density: out.density, body)
+    }
+    private func crop(_ sheet: String, _ r: R) -> CGImage? {
+        let density = CGFloat(out.density)
+        return sheets[sheet]?.cropping(
+            to: R(r.minX * density, r.minY * density, r.width * density, r.height * density))
+    }
+    private func extent(_ image: CGImage) -> NSSize {
+        NSSize(width: image.width / out.density, height: image.height / out.density)
     }
     private func column(_ count: Int, _ width: CGFloat, _ height: CGFloat, _ cell: (Int) -> CGImage?)
         -> CGImage?
     {
         guard cell(0) != nil else { return nil }
-        return SkinBuilder.compose(NSSize(width: width, height: height * CGFloat(count))) { _, draw in
+        return compose(NSSize(width: width, height: height * CGFloat(count))) { _, draw in
             for i in 0..<count {
                 if let image = cell(i) { draw(image, R(0, CGFloat(i) * height, width, height)) }
             }
@@ -540,6 +610,12 @@ struct ClassicSkin {
         guard let image else { return }
         try out.add("picture." + id, image, tile ? ["tile": true] : [:])
         out.place("picture." + id, in: window, r, options)
+    }
+    private func handle(_ name: String, _ image: CGImage?) throws {
+        if let image, out.density == 1, let outline = SkinOutline.handle(SkinPixels(image)) {
+            out.shape(image, outline)
+        }
+        try out.add("thumb." + name, image)
     }
     private func button(
         _ id: String, _ window: SkinWindow, _ action: String, _ r: R, _ images: [CGImage?] = [],
@@ -579,6 +655,50 @@ struct ClassicSkin {
         if bars.count >= 18 { out.colors["spectrum"] = Array(bars[2...17]) }
     }
 
+    // The digits of the clock have fixed places, counted from the left of the main window.
+    private static let clockDigits = [48, 60, 78, 90]
+    private var digitSheet: String { sheets["nums_ex"] != nil ? "nums_ex" : "numbers" }
+
+    private static func isSame(_ a: SIMD4<Float>, _ b: SIMD4<Float>) -> Bool { simd_abs(a - b).max() < 0.08 }
+    // Some skins have 00:00 painted under the clock, which shows around the digits above it.
+    private mutating func clearClock() {
+        guard let zero = sprite(digitSheet, 0, 0, 9, 13), let blank = sprite(digitSheet, 90, 0, 9, 13) else {
+            return
+        }
+        let (ink, empty) = (SkinPixels(zero).colors, SkinPixels(blank).colors)
+        guard !zip(ink, empty).allSatisfy(Self.isSame) else { return }
+        for x in Self.clockDigits.map({ CGFloat($0) }) {
+            guard let main = sheets["main"], let under = sprite("main", x, 26, 9, 13) else { return }
+            let matches = zip(ink, SkinPixels(under).colors).filter(Self.isSame).count
+            guard matches * 10 >= ink.count * 9 else { continue }
+            let size = NSSize(width: main.width, height: main.height)
+            sheets["main"] = SkinBuilder.compose(size) { _, draw in
+                draw(main, R(origin: .zero, size: size))
+                draw(blank, R(x, 26, 9, 13))
+            }
+        }
+    }
+    // Where a digit repeats what the window already shows below it, the window can show through.
+    private func hideDisplay(_ digits: CGImage) {
+        guard let main = sheets["main"], main.width >= 99, main.height >= 39 else { return }
+        let under = SkinPixels(main)
+        let picture = SkinPixels(digits)
+        let (above, below) = (picture.colors, under.colors)
+        let (width, height) = (picture.width, picture.height)
+        let isPlain = above.indices.map { i in
+            Self.clockDigits.allSatisfy { Self.isSame(above[i], below[(26 + i / width) * under.width + $0 + i % width % 9]) }
+        }
+        out.hide(
+            digits,
+            isPlain.indices.map { i in
+                let (x, y) = (i % width, i / width)
+                let cell = x / 9 * 9
+                return (max(0, y - 1)...min(height - 1, y + 1)).allSatisfy { row in
+                    (max(cell, x - 1)...min(cell + 8, x + 1)).allSatisfy { isPlain[row * width + $0] }
+                }
+            })
+    }
+
     private func readFonts() throws {
         if sheets["text"] != nil, let image = sprite("text", 0, 0, 155, 18) {
             out.fonts["pixel"] = [
@@ -589,9 +709,9 @@ struct ClassicSkin {
             ]
             out.fonts["title"] = out.fonts["pixel"]
         }
-        let sheet = sheets["nums_ex"] != nil ? "nums_ex" : "numbers"
+        let sheet = digitSheet
         guard sheets[sheet] != nil else { return }
-        let image = SkinBuilder.compose(NSSize(width: 108, height: 13)) { _, draw in
+        let image = compose(NSSize(width: 108, height: 13)) { _, draw in
             if let digits = sprite(sheet, 0, 0, 99, 13) { draw(digits, R(0, 0, 99, 13)) }
             if sheet == "nums_ex" {
                 if let minus = sprite(sheet, 99, 0, 9, 13) { draw(minus, R(99, 0, 9, 13)) }
@@ -599,6 +719,7 @@ struct ClassicSkin {
                 draw(minus, R(101, 6, 5, 1))
             }
         }
+        if let image, out.density == 1 { hideDisplay(image) }
         out.fonts["digits"] = [
             "image": try out.write(image!), "cell": [9, 13], "spacing": 3, "widths": [":": 3],
             "height": 13 * out.scale, "characters": ["0123456789 -"],
@@ -664,14 +785,14 @@ struct ClassicSkin {
             try out.add(
                 "groove." + id, column(28, width, 13) { sprite(frames, sx, CGFloat($0) * 15, width, 13) },
                 ["frames": 28, "follow": follow])
-            try out.add("thumb." + id, sprite(frames, 15, 422, 14, 11))
-            try out.add("thumb." + id + ":pressed", sprite(frames, 0, 422, 14, 11))
+            try handle(id, sprite(frames, 15, 422, 14, 11))
+            try handle(id + ":pressed", sprite(frames, 0, 422, 14, 11))
             if out.art["thumb." + id] == nil { out.art["thumb." + id] = "none" }
             out.place(id, in: window, R(x, 57, width, 13), ["thumb": [14, 11], "track": 13])
         }
         try out.add("groove.seek", sprite("posbar", 0, 0, 248, 10))
-        try out.add("thumb.seek", sprite("posbar", 248, 0, 29, 10))
-        try out.add("thumb.seek:pressed", sprite("posbar", 278, 0, 29, 10))
+        try handle("seek", sprite("posbar", 248, 0, 29, 10))
+        try handle("seek:pressed", sprite("posbar", 278, 0, 29, 10))
         out.place("seek", in: window, R(16, 72, 248, 10), ["thumb": [29, 10], "track": 10])
         for (id, x, sx, width) in [("mono", 212.0, 29.0, 27.0), ("stereo", 239, 0, 29)] {
             let r = R(x, 41, width, 12)
@@ -724,13 +845,13 @@ struct ClassicSkin {
             column(28, 14, 63) { cut(13 + CGFloat($0 % 14) * 15, 164 + CGFloat($0 / 14) * 65, 14, 63) },
             ["frames": 28, "follow": "band"])
         // Winamp draws these one pixel in from the left of the slider. The clear column keeps them there.
-        func handle(_ top: CGFloat) -> CGImage? {
+        func grip(_ top: CGFloat) -> CGImage? {
             cut(0, top, 11, 11).flatMap { image in
-                SkinBuilder.compose(NSSize(width: 12, height: 11)) { $1(image, R(0, 0, 11, 11)) }
+                compose(NSSize(width: 12, height: 11)) { $1(image, R(0, 0, 11, 11)) }
             }
         }
-        try out.add("thumb.band", handle(164))
-        try out.add("thumb.band:pressed", handle(176))
+        try handle("band", grip(164))
+        try handle("band:pressed", grip(176))
         for i in 0...10 {
             let x: CGFloat = i == 0 ? 21 : 60 + CGFloat(i) * 18
             out.place("band.\(i)", in: window, R(x, y + 38, 14, 63), ["thumb": [12, 11], "track": 14])
@@ -849,17 +970,17 @@ struct ClassicSkin {
             ("BottomRight", cut(126, 72, 150, 38), R(w - 150, h - 38, 150, 38), "right bottom", false),
         ]
         try edges(window, NSSize(width: w, height: h), pieces)
-        let handle = SkinBuilder.compose(NSSize(width: 13, height: 18)) { _, draw in
+        let handle = compose(NSSize(width: 13, height: 18)) { _, draw in
             if let image = cut(52, 53, 8, 18) { draw(image, R(5, 0, 8, 18)) }
         }
-        let held = SkinBuilder.compose(NSSize(width: 13, height: 18)) { _, draw in
+        let held = compose(NSSize(width: 13, height: 18)) { _, draw in
             if let image = cut(61, 53, 8, 18) { draw(image, R(5, 0, 8, 18)) }
         }
         out.art["scrollTrack"] = "none"
         for (state, image) in [("", handle), (":pressed", held)] {
             try out.add("scrollKey.thumb" + state, image, ["whole": true])
             guard sheets["genex"] == nil, let image else { continue }
-            let lying = SkinBuilder.compose(NSSize(width: 18, height: 13)) { context, _ in
+            let lying = compose(NSSize(width: 18, height: 13)) { context, _ in
                 context.rotate(by: .pi / 2)
                 context.draw(image, in: R(0, -18, 13, 18))
             }
@@ -901,8 +1022,9 @@ struct ClassicSkin {
     }
     // The alphabet for window titles has letters of different widths with a line between them.
     private func heading(_ title: String, _ y: CGFloat) -> CGImage? {
-        guard let sheet = sheets["gen"], sheet.height >= Int(y) + 7 else { return nil }
-        let row = pixels(sheet.cropping(to: R(0, y, CGFloat(sheet.width), 1)))
+        guard let sheet = sheets["gen"], extent(sheet).height >= y + 7 else { return nil }
+        let line = pixels(crop("gen", R(0, y, extent(sheet).width, 1))).prefix(sheet.width)
+        let row = stride(from: 0, to: line.count, by: out.density).map { line[$0] }
         var cells: [R] = []
         var start = 1
         for x in 1..<row.count where row[x] == row[0] {
@@ -913,13 +1035,13 @@ struct ClassicSkin {
         let letters = title.uppercased().map { c -> R? in
             c.asciiValue.flatMap { (65...90).contains($0) ? cells[Int($0) - 65] : nil }
         }
-        let last = pixels(sheet.cropping(to: R(cells[0].minX, y + 6, 1, 1)))
+        let last = pixels(crop("gen", R(cells[0].minX, y + 6, 1, 1)))
         let height: CGFloat = last.first == row[0] ? 6 : 7
         let width = letters.reduce(CGFloat.zero) { $0 + ($1?.width ?? 5) }
-        return SkinBuilder.compose(NSSize(width: width, height: height)) { _, draw in
+        return compose(NSSize(width: width, height: height)) { _, draw in
             var x: CGFloat = 0
             for cell in letters {
-                if let cell, let image = sheet.cropping(to: R(cell.minX, y, cell.width, height)) {
+                if let cell, let image = crop("gen", R(cell.minX, y, cell.width, height)) {
                     draw(image, R(x, 0, cell.width, height))
                 }
                 x += cell?.width ?? 5
@@ -949,24 +1071,24 @@ struct ClassicSkin {
             func cut(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGImage? {
                 sprite("gen", x, y, width, height)
             }
-            let fill = SkinBuilder.compose(NSSize(width: 4, height: 4)) { context, _ in
-                let color = (sheets["genex"]?.cropping(to: R(52, 0, 1, 1))).map(SkinBuilder.average)
+            let fill = compose(NSSize(width: 4, height: 4)) { context, _ in
+                let color = crop("genex", R(52, 0, 1, 1)).map(SkinBuilder.average)
                 let value = SkinFile.color(color ?? out.colors["case"] as? String ?? "") ?? 0
                 context.setFillColor(NSColor(srgb: value).cgColor)
                 context.fill(R(0, 0, 4, 4))
             }
             // Some skins leave the last row of this piece empty.
             let short = pixels(cut(127, 85, 1, 1)) == pixels(cut(126, 72, 1, 1))
-            let bottom = SkinBuilder.compose(NSSize(width: 25, height: 14)) { _, draw in
+            let bottom = compose(NSSize(width: 25, height: 14)) { _, draw in
                 guard let piece = cut(127, 72, 25, short ? 13 : 14) else { return }
                 draw(piece, R(0, 0, 25, 14))
-                draw(piece, R(0, 0, 25, CGFloat(piece.height)))
+                draw(piece, R(origin: .zero, size: extent(piece)))
             }
             var pieces: [(String, CGImage?, R, String, Bool)] = [
                 ("Fill", fill, R(8, 18, w - 14, h - 28), "left right top bottom", false)
             ]
             let names = [heading(title, 88), heading(title, 96)]
-            let half: CGFloat = (names[0].map { CGFloat($0.width) } ?? 100) > 60 ? 50 : 25
+            let half: CGFloat = (names[0].map { extent($0).width } ?? 100) > 60 ? 50 : 25
             for (suffix, y, when) in [("", 0.0, "active"), ("Off", 21, "!active")] {
                 pieces += [
                     (
@@ -1002,10 +1124,10 @@ struct ClassicSkin {
             try edges(window, size, pieces)
             for (image, when) in zip(names, ["active", "!active"]) {
                 guard let image else { continue }
-                let width = CGFloat(image.width)
+                let width = extent(image).width
                 try picture(
                     window.rawValue + "Heading" + (when == "active" ? "" : "Off"), window, image,
-                    R(((w - width) / 2).rounded(), 4, width, CGFloat(image.height)),
+                    R(((w - width) / 2).rounded(), 4, width, extent(image).height),
                     ["anchor": "center top", "when": when])
             }
             if names[0] == nil {

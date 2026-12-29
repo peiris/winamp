@@ -44,9 +44,11 @@ extension PlayerView {
             let c = P(x: x, y: y + (down ? 0.6 : 0))
             if art == .own {
             } else if i == 0 {
-                repeatGlyph(P(x: c.x, y: c.y - 0.5), .keyInk, single: app.prefs.queue.loop == 2)
+                repeatGlyph(
+                    P(x: c.x, y: c.y - 0.5), .keyInk, single: app.prefs.queue.loop == 2, on: on, down: down,
+                    hot: hover == id)
             } else {
-                shuffleGlyph(P(x: c.x, y: c.y - 0.25), .keyInk)
+                shuffleGlyph(P(x: c.x, y: c.y - 0.25), .keyInk, on: on, down: down, hot: hover == id)
             }
             let led = P(x: w - 15.0, y: y - 2.5)
             if on && !SkinTheme.current.hasArt(for: "lamp") {
@@ -96,7 +98,12 @@ extension PlayerView {
         defer { cg.restoreGState() }
         cg.translateBy(x: cap.midX, y: cap.midY + (down ? 0.65 : 0))
         if shaded { cg.scaleBy(x: 0.7, y: 0.7) }
-
+        let ink = active ? NSColor(0x1d59ba, .active) : .keyInk
+        icon(id, .zero, 14, down: down, on: active, hot: hover == id, ink: ink) {
+            linkShape(id, cg, active: active)
+        }
+    }
+    private func linkShape(_ id: String, _ cg: CGContext, active: Bool) {
         let mark = NSBezierPath()
         if id == "open" {
             mark.append(polygon([P(x: -4.2, y: 0.6), P(x: 0, y: -4.4), P(x: 4.2, y: 0.6)]))

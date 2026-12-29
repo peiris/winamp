@@ -259,6 +259,7 @@ final class Catalog {
         let name = SHA256.hash(data: Data(track.location.utf8)).map { String(format: "%02x", $0) }.joined()
         return folder.appendingPathComponent("Art/" + name + ".jpg")
     }
+    func showArt(_ image: NSImage, for track: Track) { pictures.setObject(image, forKey: track.location as NSString) }
     func forgetArt(_ track: Track) {
         pictures.removeObject(forKey: track.location as NSString)
         pictureRequests.remove(track.location)
@@ -286,7 +287,7 @@ final class Catalog {
             guard let data, let image = Self.square(data) else { return }
             await MainActor.run { [weak self] in
                 self?.pictures.setObject(image, forKey: key as NSString)
-                app.library.needsDisplay = true
+                for view in [app.library, app.playlist, app.player] as [Surface] { view.needsDisplay = true }
                 app.notifier.refresh()
                 NSApp.modalWindow?.contentView?.needsDisplay = true
             }

@@ -272,7 +272,11 @@ extension SkinType {
         "U": [31, 16, 31], "A": [30, 5, 30], "V": [7, 24, 7], "I": [17, 31, 17], "D": [31, 17, 14],
         "C": [31, 17, 17], "F": [31, 5, 1], "G": [31, 17, 29],
     ]
-    static func micro(_ text: String, in r: R, ink: NSColor) {
+    static func micro(_ text: String, in r: R, ink: NSColor, as name: String? = nil) {
+        if let name {
+            caption(name, text, in: r, ink: ink, size: r.height, center: true) { micro(text, in: r, ink: ink) }
+            return
+        }
         if let font = SkinTheme.current.face(.display) {
             let line = SkinLine(text, font: font, size: r.height, height: r.height)
             let scale = min(1, r.width / max(1, line.width))

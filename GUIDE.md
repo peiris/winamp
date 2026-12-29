@@ -1,4 +1,4 @@
-# winamp-mac guide
+# winamp guide
 
 [Download and installation](README.md#how-to-install) · [Controls](#controls) · [Build and test](#build-and-test)
 
@@ -20,7 +20,7 @@ The silver controls, glass rims, lights, slider caps and recessed channels use 3
 
 Open **CONFIG → Color Themes** and click a name once to apply it immediately. The small left and right buttons cycle through themes. Use **↑** and **↓** to move one row, **Page Up** and **Page Down** to move one page, or **Home** and **End** to jump to the first or last theme. Each selection applies immediately and is saved automatically. [See the Grapes drawer](Docs/grapes.pdf).
 
-The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional winamp-mac palettes.
+The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional winamp palettes.
 
 - [Part 1](https://never-obsolete.tumblr.com/post/190811661767/winamp-5-modern-skin-color-themes-part-1) includes Arctica, City Night, Blueberry, Amethyst, Rain Forest, MonoDark, Qwayke and NightVision.
 - [Part 2](https://never-obsolete.tumblr.com/post/611224640699891712/winamp-5-modern-skin-color-themes-part-2) includes Bloods, Baby Jeans, Citrus, Blueberry and Cream, Clover, Toxic, MonoLite and HaXb0x.
@@ -31,17 +31,17 @@ The 32 Winamp 5 Modern themes use [Winamp Modern++ color presets](https://github
 
 ### Skins
 
-Skins are folders with a `skin.json` file and optional artwork, shared as `.wampskin` files. Double-click a skin or drop it on the player to install it, then switch between skins under **Options → Skins** or in the color themes list. **New Skin…** creates one and copies instructions for an AI agent. **Pick a Part** copies the skin name of anything you click. The player redraws as skin files are saved. Skins can reshape every window and add buttons, motion, fonts, sounds and scripts. Classic `.wsz` skins convert when opened, and modern `.wal` skins convert without their compiled scripts. The [skin guide](SKINS.md) lists every color and part.
+Skins are folders with a `skin.json` file and optional artwork, shared as `.wampskin` files. Double-click a skin or drop it on the player to install it, then switch between skins under **Options → Skins** or in the color themes list. **New Skin…** creates one and copies instructions for an AI agent. **Pick a Part** copies the skin name of anything you click. The player redraws as skin files are saved. Skins can reshape every window and add buttons, motion, fonts, sounds and scripts. Classic `.wsz` skins and MacAmp `.msz` HD skins convert when opened, and modern `.wal` skins convert without their compiled scripts. The [skin guide](SKINS.md) lists every color and part.
 
 ## Play music
 
-Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. winamp-mac requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
+Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. winamp requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
 
 Click a suggestion to search immediately. With the keyboard, highlight a suggestion using **↑** or **↓** and press **Return** or **Tab** to search. **Tab** with no selection searches the first suggestion. **Escape** dismisses the [suggestions dropdown](Docs/suggestions.pdf) without changing your text. Press **Return** with no suggestion selected or click the magnifier to search for exactly what you typed. Click **×** to clear the search.
 
-Double-click a result or press **Return** to play from that row. winamp-mac puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
+Double-click a result or press **Return** to play from that row. winamp puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
 
-Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. winamp-mac saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
+Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. winamp saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
 
 Drop audio files onto the player to start them or onto the playlist to enqueue them. Open an M3U, M3U8 or PLS file from **File → Open Playlist**. The app saves playlists as UTF-8 M3U8. Control-click or right-click the eject button to enter a URL. Shift-click it to open a directory.
 
@@ -49,7 +49,7 @@ The file dialogs use the Media Library skin. Double-click a folder to enter it, 
 
 Double-click a bookmark or radio station to play it. Use **File → Play Bookmark → Add current as bookmark** to save the current item. The app starts with 18 editable station bookmarks. **Online Media → Radio Browser** fetches the current directory. Live station availability varies.
 
-The app remembers the queue, selected item, bookmarks, local library, recent history, volume, EQ presets and window frames in `~/Library/Application Support/WinAmp-mac/Library.json`. Playback starts stopped on launch. User audio stays at its original path.
+The app remembers the queue, selected item, bookmarks, local library, recent history, volume, EQ presets and window frames in `~/Library/Application Support/winamp/Library.json`. Playback starts stopped on launch. User audio stays at its original path.
 
 ## Controls
 
@@ -61,9 +61,9 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 
 | Control | Behavior |
 | --- | --- |
-| Mac media keys | Previous, play or pause, next when macOS routes playback to winamp-mac |
-| F7, F8, F9 | Previous, play or pause, next in winamp-mac, including during search entry |
-| F10, F11, F12 | Mute, lower or raise winamp-mac volume when delivered as regular function keys |
+| Mac media keys | Previous, play or pause, next when macOS routes playback to winamp |
+| F7, F8, F9 | Previous, play or pause, next in winamp, including during search entry |
+| F10, F11, F12 | Mute, lower or raise winamp volume when delivered as regular function keys |
 | Z, X, C, V, B | Previous, play or restart, pause or resume, stop, next |
 | Left / Right | Seek five seconds |
 | Up / Down | Adjust volume in the player, move selection in a list |
@@ -81,7 +81,7 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 | PL | Playlist editor with selection, reordering, sort, add, remove and playlist management |
 | ML | Media Library with search, bookmarks, radio, library and playback history |
 
-winamp-mac registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
+winamp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
 
 [Player and equalizer during playback](Docs/playing.pdf)
 
@@ -103,7 +103,7 @@ Run these from the project root on macOS with Xcode 26 or newer installed.
 
 ```sh
 scripts/build.sh
-open dist/winamp-mac.app
+open dist/winamp.app
 scripts/test-model.sh
 scripts/check.sh
 scripts/check.sh --online
@@ -115,13 +115,13 @@ To regenerate the zoomable previews, run `scripts/check.sh --previews` and then 
 
 ### Public download page
 
-[winamp-mac](https://winamp-mac.vercel.app/) is a static site in `site/`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
+[winamp](https://winamp-mac.vercel.app/) is a static site in `site/`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
 
 To preview the page with a fresh build, install [pipx](https://pipx.pypa.io/) and run these commands from the repository root. `scripts/dmg.py` lays out the disk image window.
 
 ```sh
 SWIFT_FLAGS="-O -whole-module-optimization" scripts/build.sh
-pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp-mac dist/winamp-mac.dmg
+pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp dist/winamp.dmg
 scripts/site.sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/website/winamp
 ```

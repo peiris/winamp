@@ -94,9 +94,10 @@ func recess(_ r: R, radius: CGFloat) {
 @discardableResult
 func metalKey(
     _ r: R, _ id: String? = nil, as family: String? = nil, down: Bool = false, on: Bool = false,
-    hot: Bool = false, radius: CGFloat = 24
+    hot: Bool = false, off: Bool = false, sunk: Bool = false, radius: CGFloat = 24,
+    state: @autoclosure () -> SkinTheme.State = [:]
 ) -> ArtMatch {
-    Hardware.key.draw(r, id, as: family, radius: radius, down: down, on: on, hot: hot)
+    Hardware.key.draw(r, id, as: family, radius: radius, down: down, on: on, hot: hot, off: off, sunk: sunk, state: state())
 }
 
 func lamp(_ center: P, on: Bool) {
@@ -123,6 +124,7 @@ func groove(_ r: R, _ id: String, fillTo: CGFloat? = nil) {
 }
 
 func grip(_ r: R) {
+    guard SkinTheme.current.paint("grip", in: r, colors: [.body]) == .none else { return }
     for i in 0..<4 {
         let d = CGFloat(i) * 3.7 + 2.5
         guard d < min(r.width, r.height) - 2.5 else { break }
@@ -149,7 +151,15 @@ func triangle(_ center: P, width: CGFloat, height: CGFloat, direction: P, ink: N
 }
 
 // Nominal symbol dimensions are independent of the larger sockets and hit regions.
-func transportGlyph(_ id: String, center: P, compact: Bool = false, active: Bool) {
+func transportGlyph(
+    _ id: String, center: P, compact: Bool = false, active: Bool, down: Bool = false, hot: Bool = false
+) {
+    let ink = active ? NSColor(0x4488e0, .active) : .keyInk
+    icon(id, center, compact ? 12 : 15, down: down, on: active, hot: hot, ink: ink) {
+        transportShape(id, center: center, compact: compact, active: active)
+    }
+}
+private func transportShape(_ id: String, center: P, compact: Bool, active: Bool) {
     let x = center.x
     let y = center.y
     let scale: CGFloat = compact ? 0.78 : 1
@@ -183,7 +193,10 @@ func transportGlyph(_ id: String, center: P, compact: Bool = false, active: Bool
     }
 }
 
-func speaker(_ center: P, muted: Bool) {
+func speaker(_ center: P, muted: Bool, down: Bool = false, hot: Bool = false) {
+    icon("mute", center, 14, down: down, on: muted, hot: hot) { speakerShape(center, muted: muted) }
+}
+private func speakerShape(_ center: P, muted: Bool) {
     let x = center.x
     let y = center.y
     let ink = NSColor.keyInk
@@ -201,7 +214,14 @@ func speaker(_ center: P, muted: Bool) {
     }
 }
 
-func repeatGlyph(_ center: P, _ ink: NSColor, single: Bool) {
+func repeatGlyph(
+    _ center: P, _ ink: NSColor, single: Bool, on: Bool = false, down: Bool = false, hot: Bool = false
+) {
+    icon(single ? "repeatOne" : "repeat", center, 16, down: down, on: on, hot: hot, ink: ink) {
+        repeatShape(center, ink, single: single)
+    }
+}
+private func repeatShape(_ center: P, _ ink: NSColor, single: Bool) {
     let x = center.x
     let y = center.y
     let loop = NSBezierPath()
@@ -233,7 +253,10 @@ func repeatGlyph(_ center: P, _ ink: NSColor, single: Bool) {
 }
 
 // Winamp Modern's shuffle emblem uses three staggered numbers and a curved arrow.
-func shuffleGlyph(_ center: P, _ ink: NSColor) {
+func shuffleGlyph(_ center: P, _ ink: NSColor, on: Bool = false, down: Bool = false, hot: Bool = false) {
+    icon("shuffle", center, 16, down: down, on: on, hot: hot, ink: ink) { shuffleShape(center, ink) }
+}
+private func shuffleShape(_ center: P, _ ink: NSColor) {
     func p(_ x: CGFloat, _ y: CGFloat) -> P { P(x: center.x + x, y: center.y + y) }
     let digits = NSBezierPath()
     digits.move(to: p(-6.65, -2.0))
@@ -267,6 +290,11 @@ extension Surface {
         let x = r.midX
         let y = r.midY + (pressed == id ? 0.7 : 0)
         let ink = NSColor.windowKeyInk
+        icon(name, P(x: x, y: y), 10, down: pressed == id, hot: hover == id, ink: ink) {
+            windowSymbol(id, x, y, ink)
+        }
+    }
+    private func windowSymbol(_ id: String, _ x: CGFloat, _ y: CGFloat, _ ink: NSColor) {
         switch id {
         case "system":
             for d in [-1.2, 1.2] {

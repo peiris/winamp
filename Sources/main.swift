@@ -17,7 +17,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     #endif
     var prefs = Settings()
     static let startWidth: CGFloat = 425
-    let main = AmpWindow("winamp-mac", NSSize(width: startWidth, height: 197))
+    let main = AmpWindow("winamp", NSSize(width: startWidth, height: 197))
     let lib = AmpWindow("Media Library", NSSize(width: startWidth, height: 419))
     let list = AmpWindow("Playlist Editor", NSSize(width: startWidth, height: 318))
     let video = AmpWindow("Video", VideoView.normalSize)
@@ -69,6 +69,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var ready = false
     var easyMove = true
     var script: SkinScript?
+    var skinScene: Int?
+    var visualTheme: SkinTheme?
     var playingTime = 0.0
     var skinTrack: URL?
     let secondary = CommandLine.arguments.contains("--secondary")
@@ -80,10 +82,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var hiddenWindows: [AmpWindow] = []
     var settingsURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("WinAmp-mac/Library.json")
+            .appendingPathComponent("winamp/Library.json")
+    }
+    private func moveOldFolder() {
+        let folder = settingsURL.deletingLastPathComponent()
+        let old = folder.deletingLastPathComponent().appendingPathComponent("WinAmp-mac")
+        guard !FileManager.default.fileExists(atPath: folder.path) else { return }
+        try? FileManager.default.moveItem(at: old, to: folder)
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SkinPreview.isRequested { exit(SkinPreview.run()) }
+        if !testing { moveOldFolder() }
         if !testing, let data = try? Data(contentsOf: settingsURL),
             let restored = try? JSONDecoder().decode(Settings.self, from: data)
         {
@@ -290,6 +299,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         playlist.rebuild()
         library.rebuild()
         if script?.theme !== SkinTheme.current { script = SkinScript(SkinTheme.current) }
+        adoptVisualizers()
     }
     func resizeLayout(_ view: Surface, _ size: NSSize) {
         if view === player {

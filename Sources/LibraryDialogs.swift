@@ -124,7 +124,7 @@ final class SongDialog: DialogSurface {
         let rating = app.catalog.rating(tracks[0])
         for n in 1...5 {
             let center = P(x: 30 + CGFloat(n - 1) * 20, y: 166)
-            starPath(center, 8).paint(NSColor.caseInk.withAlphaComponent(n <= rating ? 1 : 0.22))
+            star(center, 8, on: n <= rating, .caseInk, dim: 0.22)
             hit("rate:\(n)", R(center.x - 10, 155, 20, 22))
         }
         for (tag, field) in fields {
@@ -132,12 +132,14 @@ final class SongDialog: DialogSurface {
             let width: CGFloat = small ? 44 : 80
             label(
                 small ? (tag == .track ? "Track" : "Disc") : tag.name,
-                R(field.frame.minX - width - 5 + (small ? 4 : 0), field.frame.midY - 8.5, width, 17), 12.5, .caseInk, bold: true)
+                R(field.frame.minX - width - 5 + (small ? 4 : 0), field.frame.midY - 8.5, width, 17), 12.5, .caseInk, bold: true,
+                as: "field")
             LibrarySearch.drawGlass(field.frame.insetBy(dx: -7, dy: -5.5))
         }
-        label(summary, R(13, 246, w - 26, 14), 11.5, .caseInk)
+        label(summary, R(13, 246, w - 26, 14), 11.5, .caseInk, as: "details")
         let place = tracks.count == 1 ? tracks[0].location : ""
-        label(status.isEmpty ? place : status, R(13, 259, w - 26, 14), 11.5, NSColor.caseInk.withAlphaComponent(0.8))
+        label(status.isEmpty ? place : status, R(13, 259, w - 26, 14), 11.5, NSColor.caseInk.withAlphaComponent(0.8),
+            as: "status")
     }
     override func paintFooterSpace(_ space: R) {
         guard tracks.count == 1 else {
@@ -234,20 +236,28 @@ final class JumpDialog: DialogSurface, NSTextFieldDelegate {
     override func paintContent() {
         LibrarySearch.drawGlass(field.frame.insetBy(dx: -7, dy: -5.5))
         if field.stringValue.isEmpty {
-            label("Type part of a title, artist or album", field.frame.insetBy(dx: 3, dy: -1), 13, NSColor.lcdInk.withAlphaComponent(0.7))
+            label("Type part of a title, artist or album", field.frame.insetBy(dx: 3, dy: -1), 13, NSColor.lcdInk.withAlphaComponent(0.7),
+                as: "search")
         }
-        paintList(viewport)
-        outline(viewport.insetBy(dx: -1, dy: -1), NSColor(0x191b20))
-        if matches.isEmpty { label("No matching songs", viewport, 13, .rowInk(selected: false), center: true) }
+        paintList(viewport, "dialog")
+        paintFrame(viewport)
+        if matches.isEmpty {
+            label("No matching songs", viewport, 13, .rowInk(selected: false), center: true, as: "empty")
+        }
         for i in offset..<max(offset, min(matches.count, offset + page)) {
             let row = R(viewport.minX, viewport.minY + CGFloat(i - offset) * 19, viewport.width, 19)
-            if i == cursor { fill(row, .selectedFace) }
             let index = matches[i]
             let track = app.prefs.queue.tracks[index]
+            hit("entry:\(i)", row)
+            let done = paintLine(
+                .dialog, row, track.title, on: i == cursor, hot: hover == "entry:\(i)",
+                playing: index == app.prefs.queue.index, index: index,
+                more: ["detail": app.catalog.duration(track).map(trackTime) ?? "", "kind": "song"]
+            ) { if i == cursor { fill(row, .selectedFace) } }
+            if done { continue }
             let ink = NSColor.rowInk(selected: i == cursor, playing: index == app.prefs.queue.index)
             label("\(index + 1).  " + track.title, R(row.minX + 7, row.minY, row.width - 66, 19), 13, ink, role: .list)
             label(app.catalog.duration(track).map(trackTime) ?? "", R(row.maxX - 52, row.minY, 48, 19), 13, ink, role: .list)
-            hit("entry:\(i)", row)
         }
     }
     override func paintFooterSpace(_ space: R) {
@@ -334,9 +344,9 @@ final class SmartListDialog: DialogSurface {
         }
     }
     override func paintContent() {
-        label("Name", R(14.5, name.frame.midY - 8.5, 50, 17), 12.5, .caseInk, bold: true)
+        label("Name", R(14.5, name.frame.midY - 8.5, 50, 17), 12.5, .caseInk, bold: true, as: "field")
         LibrarySearch.drawGlass(name.frame.insetBy(dx: -7, dy: -5.5))
-        label("Show songs that match", R(14.5, 66, 146, 20.5), 12.5, .caseInk, bold: true)
+        label("Show songs that match", R(14.5, 66, 146, 20.5), 12.5, .caseInk, bold: true, as: "field")
         footerSocket("any", list.any ? "Any rule" : "Every rule", in: R(162, 66, 92, 20.5))
         for (i, rule) in list.rules.enumerated() {
             let y = values[i].frame.midY - 10.25
@@ -346,6 +356,6 @@ final class SmartListDialog: DialogSurface {
         }
     }
     override func paintFooterSpace(_ space: R) {
-        label("Rules without a value are ignored.", space.insetBy(dx: 5, dy: 0), 12, .caseInk)
+        label("Rules without a value are ignored.", space.insetBy(dx: 5, dy: 0), 12, .caseInk, as: "status")
     }
 }

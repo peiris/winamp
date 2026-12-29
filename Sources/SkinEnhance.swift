@@ -70,6 +70,24 @@ struct SkinPixels {
                 with: part.values[row * part.width * 4..<(row + 1) * part.width * 4])
         }
     }
+    mutating func cut(_ outline: CGPath, factor: Int) {
+        var cover = [UInt8](repeating: 0, count: width * height)
+        cover.withUnsafeMutableBytes {
+            let context = CGContext(
+                data: $0.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.scaleBy(x: CGFloat(factor), y: CGFloat(factor))
+            context?.setFillColor(gray: 1, alpha: 1)
+            context?.addPath(outline)
+            context?.fillPath()
+        }
+        for i in cover.indices { values[i * 4 + 3] = Float(cover[i]) / 255 }
+    }
+    mutating func hide(_ clear: [Bool], factor: Int) {
+        for i in 0..<width * height where clear[i / width / factor * (width / factor) + i % width / factor] {
+            values[i * 4 + 3] = 0
+        }
+    }
     var colors: [SIMD4<Float>] {
         stride(from: 0, to: values.count, by: 4).map {
             SIMD4(values[$0], values[$0 + 1], values[$0 + 2], values[$0 + 3])

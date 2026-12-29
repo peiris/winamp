@@ -12,8 +12,14 @@ extension LibraryView {
             let track = rows[i]
             let y = top + CGFloat(i - offset) * rowHeight
             let row = R(left, y, tableWidth, rowHeight)
-            if selected.contains(i) { fill(row, .selectedFace) }
-            if dragIndex == i { fill(R(left, y, tableWidth, 2.0), .white) }
+            hit("row\(i)", row)
+            let done = paintSong(
+                .playlist, row,
+                SkinRow(
+                    index: i, track: track, selected: selected.contains(i), playing: i == current,
+                    hovered: isHovering("row\(i)", i)))
+            defer { if dragIndex == i { paintDropLine(R(left, y, tableWidth, 2.0)) } }
+            if done { continue }
             let ink = NSColor.rowInk(selected: selected.contains(i), playing: i == current)
             let number = String(i + 1) + "."
             func right(_ text: String, _ edge: CGFloat) -> CGFloat {
@@ -33,7 +39,6 @@ extension LibraryView {
                     track.title, R(textX - horizontal, y, bounds.width + horizontal, rowHeight), 13, ink,
                     menuFont: font)
             }
-            hit("row\(i)", row)
         }
     }
 

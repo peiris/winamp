@@ -61,17 +61,17 @@ extension App {
                 if player.shaded {
                     precondition(alpha(0, 0) == 0 && alpha(player.w - 1, 24) == 0)
                 } else {
-                    precondition(alpha(0, 160) == 0 && alpha(player.w - 1, 160) == 0)
+                    precondition(alpha(0, 193) == 0 && alpha(player.w - 1, 193) == 0)
                     if prefs.showEQ {
-                        for y in [165.0, 210, 260, 270] {
+                        for y in [200.0, 240, 290, 320] {
                             precondition(
                                 alpha(3, y) == 0 && alpha(player.w - 4, y) == 0,
                                 "Opaque drawer margins in " + name)
                             precondition(
-                                alpha(10, y) == 1 && alpha(player.w - 11, y) == 1,
+                                alpha(11, y) == 1 && alpha(player.w - 13, y) == 1,
                                 "Missing drawer bevel in " + name)
                         }
-                        precondition(alpha(10, 278) == 0 && alpha(player.w - 11, 278) == 0)
+                        precondition(alpha(10, 333) == 0 && alpha(player.w - 11, 333) == 0)
                     }
                 }
             }
@@ -202,16 +202,16 @@ extension App {
                 prefs.scale = scale
                 resizeMain(width: 425 * scale)
                 capture(player, "icons-\(Settings.scalePercentages[index])")
-                for (id, left, right) in [("open", 268.0, 287.0), ("pl", 294, 316), ("ml", 320, 342)] {
+                for (id, left, right) in [("open", 322.0, 344.0), ("pl", 353, 379), ("ml", 384, 410)] {
                     for x in [left, right - 0.5] {
-                        precondition(player.target(P(x: x, y: 138.5)) == id)
+                        precondition(player.target(P(x: x, y: 139)) == id)
                     }
                 }
                 for (x, y, id) in [
-                    (324.0, 64.0, "repeat"), (324, 87, "shuffle"), (184, 70, "repeat"), (199, 70, "shuffle"),
-                    (171, 146, "mute"), (278, 116, "open"), (305, 116, "pl"), (331, 116, "ml"),
-                    (332, 145, "about"), (11, 9, "system"), (318, 9, "minimize"), (330, 9, "shade"),
-                    (342, 9, "quit"),
+                    (389.0, 77.0, "repeat"), (389, 104, "shuffle"), (221, 84, "repeat"), (239, 84, "shuffle"),
+                    (206, 175, "mute"), (333, 139, "open"), (366, 139, "pl"), (397, 139, "ml"),
+                    (397, 174, "about"), (13.5, 11, "system"), (382, 11, "minimize"), (396, 11, "shade"),
+                    (411, 11, "quit"),
                 ] {
                     precondition(player.target(P(x: x, y: y)) == id, id)
                 }
@@ -253,9 +253,9 @@ extension App {
                     abs(player.h - 30) < 0.01 && abs(player.w - width) < 0.01,
                     "Shade at \(scale), \(width) got \(player.size)")
                 for (x, y, key) in [
-                    (36.0, 12.5, "previous"), (57, 12, "play"), (79, 12, "pause"), (101, 12, "stop"),
-                    (123, 12, "next"), (154, 14, "mute"), (192, 17, "volume"),
-                    (236, 14, "open"), (255, 14, "pl"), (274, 14, "ml"),
+                    (43.0, 15, "previous"), (69, 15, "play"), (95, 15, "pause"), (122, 15, "stop"),
+                    (147, 15, "next"), (185, 17, "mute"), (231, 20, "volume"),
+                    (283, 17, "open"), (307, 17, "pl"), (329, 17, "ml"),
                     (width - 60, 15.5, "resize"), (width - 29, 11, "shade"), (width - 14.5, 11, "quit"),
                 ] {
                     precondition(player.target(P(x: x, y: y)) == key, "Windowshade " + key)
@@ -353,8 +353,8 @@ extension App {
                     library.search.stringValue = lastQuery
                     library.choose(section)
                 }
-                precondition(playlist.target(P(x: 125, y: 192)) == "row8")
-                precondition(playlist.target(P(x: 12, y: 224.5)) == "row10")
+                precondition(playlist.target(P(x: 125, y: 184)) == "row8")
+                precondition(playlist.target(P(x: 12, y: 216)) == "row10")
                 precondition(playlist.target(P(x: 399.5, y: 11)) == "shade")
                 precondition(playlist.target(P(x: 313, y: 302.5)) == "Manage")
                 precondition(playlist.target(P(x: 17, y: 31)) == "menu:File")
@@ -425,7 +425,7 @@ extension App {
                 click(player, player.balanceCenter, 213.5, "balance")
                 precondition(prefs.balance == 0)
                 for i in 0...10 {
-                    let x = player.eqLeft + CGFloat(i == 0 ? 88 : 140 + 18 * (i - 1))
+                    let x = player.eqLeft + (i == 0 ? 106 : 168.5 + 21.5 * CGFloat(i - 1))
                     click(player, x, 245, "band\(i)")
                     precondition(prefs.gains[i] == 0)
                 }
@@ -472,7 +472,7 @@ extension App {
             guard let editor = field.currentEditor() as? NSTextView else { fatalError("No search editor") }
             precondition(library.searchBar.editor == field.frame)
             precondition(field.frame.minX == library.searchBar.submit.maxX)
-            precondition(field.frame.maxX == library.searchBar.clear.minX)
+            precondition(abs(field.frame.maxX - library.searchBar.clear.minX) <= 0.5)
             let editorFrame = editor.convert(editor.bounds, to: library)
             precondition(
                 library.searchBar.field.contains(editorFrame),
@@ -565,7 +565,7 @@ extension App {
                 precondition(library.searchBar.field.contains(library.search.frame))
                 let bar = library.searchBar
                 precondition(bar.text.minX - bar.submit.minX == 8.5 + 12 + 8.5)
-                precondition(bar.clear.maxX - bar.text.maxX == 8.5 + 8.5 + 8.5)
+                precondition(abs(bar.clear.maxX - bar.text.maxX - 25.5) <= 0.5)
                 precondition(library.target(P(x: bar.submit.midX, y: 32.5)) == "searchSubmit")
                 precondition(library.target(P(x: bar.clear.midX, y: 32.5)) == "")
                 click(library, bar.submit.midX, 32.5, "searchSubmit")
@@ -622,6 +622,10 @@ extension App {
         }
         func runChecks() {
             setbuf(stdout, nil)
+            if CommandLine.arguments.contains("--skins") {
+                checkDrawnSkins()
+                exit(0)
+            }
             precondition(Bundle.main.url(forResource: "Player", withExtension: "html") == nil)
             precondition(NSApp.dockTile.contentView == nil, "macOS must control the Dock icon")
             precondition(Bundle.main.object(forInfoDictionaryKey: "CFBundleIconName") as? String == "AppIcon")

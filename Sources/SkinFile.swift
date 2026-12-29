@@ -69,6 +69,9 @@ struct SkinFile {
     private static let fontTypes = ["ttf", "otf", "ttc"]
     private static let soundTypes = ["wav", "aif", "aiff", "mp3", "m4a", "caf"]
     static let fileLimit = 16 << 20
+    static func fits(_ width: Int, _ height: Int) -> Bool {
+        max(width, height) <= 16384 && width * height <= 8192 * 8192
+    }
     let name: String
     let author: String
     private(set) var warnings: [String] = []
@@ -84,6 +87,7 @@ struct SkinFile {
         var slice: [CGFloat] = []
         var tile = false
         var isWhole = false
+        var tint = false
         var motion = SkinMotion()
     }
     private struct Face {
@@ -100,9 +104,14 @@ struct SkinFile {
     private var fonts = [String: Face]()
     private var sounds = [String: String]()
     private(set) var script: String?
+    private var rows = [SkinRow.Kind: SkinLayout]()
+    private var heights = [SkinRow.Kind: CGFloat]()
+    private var menu = SkinMenuStyle()
+    private var shaders: [(name: String, file: String)] = []
     // Everything an installed copy needs.
     var files: [String] {
-        Set(art.compactMap(\.image) + fonts.values.map(\.file) + sounds.values + [script].compactMap { $0 })
+        Set(art.compactMap(\.image) + fonts.values.map(\.file) + sounds.values + [script].compactMap { $0 }
+            + shaders.map(\.file))
             .sorted()
     }
 
@@ -114,7 +123,7 @@ struct SkinFile {
         }
         guard let root = parsed as? [String: Any] else { throw SkinError("skin.json must hold an object") }
         if let format = root["format"] as? Int, format > 1 {
-            throw SkinError("This skin needs a newer version of winamp-mac")
+            throw SkinError("This skin needs a newer version of winamp")
         }
         let title = (root["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty, title.count <= 60 else {
@@ -125,7 +134,7 @@ struct SkinFile {
         for key in root.keys.sorted()
         where ![
             "format", "name", "author", "colors", "corners", "art", "layout", "windows", "fonts", "sounds",
-            "script",
+            "script", "rows", "menu", "visualizers",
         ]
         .contains(key) {
             warnings.append("\"\(key)\" is not a known setting")
@@ -150,7 +159,10 @@ struct SkinFile {
             layouts[.player] = try SkinLayout(value, for: .player, warnings: &warnings)
         }
         try readWindows(root["windows"] ?? [String: Any]())
-        for part in layouts.values.flatMap(\.parts) {
+        try readRows(root["rows"] ?? [String: Any]())
+        try readMenu(root["menu"] ?? [String: Any]())
+        try readShaders(root["visualizers"] ?? [Any]())
+        for part in (Array(layouts.values) + Array(rows.values)).flatMap(\.parts) {
             guard let font = part.font, fonts[font] == nil else { continue }
             throw SkinError("skin.json: \"\(part.name)\" uses font \"\(font)\", which is not in \"fonts\"")
         }
@@ -159,6 +171,62 @@ struct SkinFile {
     static func color(_ text: String) -> Int? {
         let hex = text.hasPrefix("#") ? text.dropFirst() : text[...]
         return hex.count == 6 && hex.allSatisfy(\.isHexDigit) ? Int(hex, radix: 16) : nil
+    }
+
+    private mutating func readRows(_ value: Any) throws {
+        guard let entries = value as? [String: Any] else { throw SkinError("skin.json: \"rows\" must be an object") }
+        for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
+            guard let kind = SkinRow.Kind(rawValue: key), SkinRow.Kind.layouts.contains(kind) else {
+                throw SkinError("skin.json: rows can hold \"playlist\", \"player\" and \"library\", not \"\(key)\"")
+            }
+            if let options = value as? [String: Any], options.count == 1, let height = options["height"] {
+                guard let height = height as? Double, (14...200).contains(height) else {
+                    throw SkinError("skin.json: rows.\(key) needs a height from 14 to 200")
+                }
+                setHeight(kind, height)
+                continue
+            }
+            let row = try SkinLayout(value, for: .playlist, row: kind, warnings: &warnings)
+            guard row.size.height <= 200 else { throw SkinError("skin.json: rows.\(key) can be up to 200 tall") }
+            rows[kind] = row
+            setHeight(kind, row.size.height)
+        }
+    }
+    private mutating func setHeight(_ kind: SkinRow.Kind, _ height: CGFloat) {
+        heights[kind] = height
+        if let window = SkinWindow(rawValue: kind.rawValue) { layouts[window]?.setRow(height) }
+    }
+
+    private mutating func readMenu(_ value: Any) throws {
+        guard let options = value as? [String: Any] else { throw SkinError("skin.json: \"menu\" must be an object") }
+        let known: [(String, ClosedRange<Double>, WritableKeyPath<SkinMenuStyle, CGFloat>)] = [
+            ("row", 12...80, \.row), ("separator", 1...40, \.separator), ("edge", 0...60, \.edge),
+            ("text", 0...120, \.text), ("width", 80...400, \.width),
+        ]
+        for (key, value) in options {
+            guard let (_, range, path) = known.first(where: { $0.0 == key }) else {
+                warnings.append("Menu has an unknown setting \"\(key)\"")
+                continue
+            }
+            guard let number = value as? Double, range.contains(number) else {
+                throw SkinError("skin.json: menu needs \(key) from \(range.lowerBound) to \(range.upperBound)")
+            }
+            menu[keyPath: path] = number
+        }
+    }
+
+    private mutating func readShaders(_ value: Any) throws {
+        guard let entries = value as? [Any], entries.count <= 40 else {
+            throw SkinError("skin.json: \"visualizers\" must be a list of up to 40")
+        }
+        shaders = try entries.map { entry in
+            let options = entry as? [String: Any] ?? ["shader": entry]
+            guard let file = options["shader"] as? String, Self.isSafe(file, ["metal"]) else {
+                throw SkinError("skin.json: each visualizer needs a \"shader\" ending in .metal inside the skin folder")
+            }
+            let name = options["name"] as? String ?? (file as NSString).lastPathComponent
+            return (String(name.prefix(60)), file)
+        }
     }
 
     private mutating func readWindows(_ value: Any) throws {
@@ -295,6 +363,7 @@ struct SkinFile {
                 Art(
                     name: key, image: image, scale: scale, slice: slice.map { CGFloat($0) },
                     tile: options["tile"] as? Bool ?? false, isWhole: options["whole"] as? Bool ?? false,
+                    tint: options["tint"] as? Bool ?? false,
                     motion: try readMotion(key, options)))
         }
         guard Set(art.compactMap(\.image)).count <= 1000 else {
@@ -305,7 +374,7 @@ struct SkinFile {
     private mutating func readMotion(_ key: String, _ options: [String: Any]) throws -> SkinMotion {
         func wrong(_ text: String) -> SkinError { SkinError("skin.json: art \"\(key)\" " + text) }
         let known = [
-            "image", "scale", "slice", "tile", "whole", "frames", "direction", "fps", "spin", "follow", "turn", "move",
+            "image", "scale", "slice", "tile", "whole", "tint", "frames", "direction", "fps", "spin", "follow", "turn", "move",
             "grow", "while", "loop", "smooth",
         ]
         for option in options.keys.sorted() where !known.contains(option) {
@@ -380,7 +449,8 @@ struct SkinFile {
             content.art[entry.name] = try reading(image) {
                 try SkinArt(
                     data: $0, svg: image.lowercased().hasSuffix(".svg"), scale: entry.scale,
-                    slice: entry.slice, tile: entry.tile, isWhole: entry.isWhole, motion: entry.motion)
+                    slice: entry.slice, tile: entry.tile, isWhole: entry.isWhole, tint: entry.tint,
+                    motion: entry.motion)
             }
         }
         for (name, face) in fonts {
@@ -405,6 +475,15 @@ struct SkinFile {
                 throw SkinError(script + " must be UTF-8 text up to 1 MB")
             }
             content.script = text
+        }
+        content.rows = rows
+        content.heights = heights
+        content.menu = menu
+        content.visualizers = try shaders.map { name, file in
+            guard let text = String(data: contents[file]!, encoding: .utf8), text.utf8.count <= 1 << 18 else {
+                throw SkinError(file + " must be UTF-8 text up to 256 KB")
+            }
+            return SkinVisualizer(name: name, file: file, source: text)
         }
         return SkinTheme(name, folder: folder, tones: tones(), content: content)
     }

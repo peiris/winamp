@@ -16,6 +16,7 @@ final class SkinScript {
     private static let actions: Set<String> = [
         "previous", "play", "pause", "stop", "next", "back", "forward", "shuffle", "repeat", "mute",
         "playlist", "library", "video", "drawer", "shade", "eq", "autoEQ", "time", "visualization",
+        "nextScene",
     ]
 
     let theme: SkinTheme
@@ -23,7 +24,34 @@ final class SkinScript {
     private(set) var changes = [SkinWindow: [String: SkinChange]]()
     private(set) var version = 0
     private(set) var problem: String?
-    private var drawings = [String: (text: String, steps: [[Any]])]()
+    private final class Drawing {
+        let text: String
+        let steps: [[Any]]
+        let isLive: Bool
+        let keepsContent: Bool
+        let epoch: Int
+        let isCostly: Bool
+        var uses = 0
+        init(_ text: String, _ steps: [[Any]], isLive: Bool, keepsContent: Bool, epoch: Int) {
+            self.text = text
+            self.steps = steps
+            self.isLive = isLive
+            self.keepsContent = keepsContent
+            self.epoch = epoch
+            let kinds = Set(steps.compactMap { $0.first as? String })
+            isCostly = kinds.contains("shadow") && !kinds.contains("image")
+        }
+    }
+    // Quartz computes a shadow again each time it is drawn, which is far slower than showing a picture of it.
+    private let stills: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.totalCostLimit = 128 << 20
+        return cache
+    }()
+    private var drawings = [String: Drawing]()
+    private(set) var painters = Set<String>()
+    private var epoch = 0
+    private var updated = false
     private var failures = 0
     private var last = Date.distantPast
     private var began = Date()
@@ -43,9 +71,19 @@ final class SkinScript {
         context.setObject(
             { app.prefs.queue.tracks.prefix(2000).map(\.title) } as @convention(block) () -> [String],
             forKeyedSubscript: "__tracks" as NSString)
+        let measure: @convention(block) (String, Double, String) -> Double = { [weak self] text, size, name in
+            guard let self, size.isFinite else { return 0 }
+            let font = self.font(name, min(400, max(1, size)))
+            return ceil((String(text.prefix(500)) as NSString).size(withAttributes: [.font: font]).width)
+        }
+        context.setObject(measure, forKeyedSubscript: "__measure" as NSString)
         context.evaluateScript(Self.prelude)
         update()
         context.evaluateScript(text, withSourceURL: URL(string: "skin.js"))
+        for name in painters.sorted()
+        where name != "*" && name != "text" && !name.hasPrefix("text.") && (name.contains(":") || !SkinArt.recognizes(name)) {
+            report("draw(\"\(name)\") is not a known part")
+        }
         fire("start")
     }
 
@@ -64,7 +102,10 @@ final class SkinScript {
             }
         }
         failures += 1
-        if text.contains("terminated") || failures > 20 { running = false }
+        if text.contains("terminated") || failures > 20 {
+            running = false
+            painters = []
+        }
     }
 
     private func update() {
@@ -83,40 +124,58 @@ final class SkinScript {
             "level": app.skinValue("level"),
         ]
         context.objectForKeyedSubscript("__state")?.call(withArguments: [state])
+        updated = true
     }
 
     // Only a click or key press lets a script do what the matching button does.
     func fire(_ event: String, _ name: String = "") {
         guard running else { return }
         responding = event == "click"
-        context.objectForKeyedSubscript("__fire")?.call(withArguments: [event, name])
+        if context.objectForKeyedSubscript("__fire")?.call(withArguments: [event, name])?.toBool() == true {
+            epoch += 1
+        }
         responding = false
     }
 
-    func tick(_ views: [Surface]) {
+    func tick(_ views: [SkinHost]) {
         guard running, -last.timeIntervalSinceNow > 0.03 else { return }
         last = Date()
         update()
-        let time = -began.timeIntervalSinceNow
-        context.objectForKeyedSubscript("__tick")?.call(withArguments: [time])
+        if context.objectForKeyedSubscript("__tick")?.call(withArguments: [time])?.toBool() == true { epoch += 1 }
+        guard running else {
+            for view in views where !view.drawings.entries.isEmpty { view.needsDisplay = true }
+            return
+        }
         for view in views {
-            for part in view.skinLayout?.parts ?? [] where part.family == "canvas" {
-                let old = drawings[part.name]?.text
-                render(part.name, part.frame.size, time)
-                if drawings[part.name]?.text != old {
-                    view.setNeedsDisplay(part.frame.insetBy(dx: -1, dy: -1))
+            for entry in view.drawings.entries {
+                let key = Self.key(entry.name, entry.size, entry.state)
+                guard let old = drawings[key], old.isLive || old.epoch != epoch else { continue }
+                if render(entry.name, entry.size, entry.state, key)?.text != old.text {
+                    view.setNeedsDisplay(entry.rect.insetBy(dx: -5, dy: -5))
                 }
             }
         }
     }
-    private func render(_ name: String, _ size: NSSize, _ time: Double) {
+    private var time: Double { SkinPreview.isRequested ? 1 : -began.timeIntervalSinceNow }
+    private static func key(_ name: String, _ size: NSSize, _ state: String) -> String {
+        "\(name)|\(size.width)|\(size.height)|\(state)"
+    }
+    @discardableResult
+    private func render(_ name: String, _ size: NSSize, _ state: String, _ key: String) -> Drawing? {
+        if !updated { update() }
         guard running,
             let text = context.objectForKeyedSubscript("__draw")?.call(
-                withArguments: [name, size.width, size.height, time])?.toString(), text != "undefined"
-        else { return }
-        if drawings[name]?.text == text { return }
-        let steps = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [[Any]] ?? []
-        drawings[name] = (text, steps)
+                withArguments: [name, size.width, size.height, time, state])?.toString(), text != "undefined"
+        else { return nil }
+        if let old = drawings[key], old.text == text, old.epoch == epoch { return old }
+        guard let parts = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [Any], parts.count == 3
+        else { return nil }
+        if drawings.count > 3000 { drawings = [:] }
+        let drawing = Drawing(
+            text, parts[2] as? [[Any]] ?? [], isLive: parts[0] as? Bool ?? false,
+            keepsContent: parts[1] as? Bool ?? false, epoch: epoch)
+        drawings[key] = drawing
+        return drawing
     }
 
     private func act(_ name: String, _ value: JSValue) {
@@ -137,6 +196,11 @@ final class SkinScript {
         case "track":
             let index = Int(value.toInt32())
             if app.prefs.queue.tracks.indices.contains(index) { app.playAt(index) }
+        case "draw":
+            let name = value.toString() ?? ""
+            guard !name.hasPrefix("canvas.") else { return }
+            painters.insert(name)
+            theme.artist = self
         case "message": app.flash(String((value.toString() ?? "").prefix(200)))
         case "sound": app.playSound(value.toString() ?? "")
         case "log": print("Script: " + (value.toString() ?? ""))
@@ -172,18 +236,82 @@ final class SkinScript {
         }
     }
 
-    func paint(_ name: String, in rect: R) {
-        if SkinPreview.isRequested {
-            update()
-            render(name, rect.size, 1)
+    @discardableResult
+    func paint(_ name: String, in rect: R, state: [String: Any] = [:], track: Track? = nil) -> ArtMatch {
+        let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys)
+        let state = data.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        let key = Self.key(name, rect.size, state)
+        let kept = drawings[key].flatMap { $0.isLive || $0.epoch == epoch ? $0 : nil }
+        guard let drawing = kept ?? render(name, rect.size, state, key) else { return .none }
+        SkinDrawings.host?.drawings.add(name, rect, state)
+        let match = drawing.keepsContent ? ArtMatch.family : .own
+        guard let cg = NSGraphicsContext.current?.cgContext, cg.boundingBoxOfClipPath.intersects(rect) else {
+            return match
         }
-        guard let steps = drawings[name]?.steps, let cg = NSGraphicsContext.current?.cgContext else { return }
+        let track = track ?? app.current
+        let clip = name.hasPrefix("canvas.") ? rect : rect.insetBy(dx: -4, dy: -4)
+        drawing.uses += 1
+        if drawing.isCostly, !drawing.isLive || drawing.uses > 1, show(drawing, name, in: rect, clip: clip, cg, track) {
+            return match
+        }
+        draw(drawing.steps, in: rect, clip: clip, cg, track)
+        return match
+    }
+
+    private func show(
+        _ drawing: Drawing, _ name: String, in rect: R, clip: R, _ cg: CGContext, _ track: Track?
+    ) -> Bool {
+        let matrix = cg.deviceMatrix
+        guard matrix.b == 0, matrix.c == 0, matrix.a != 0, matrix.d != 0 else { return false }
+        let (across, down) = (abs(matrix.a), abs(matrix.d))
+        let area = cg.snapped(clip)
+        let (width, height) = (Int((area.width * across).rounded()), Int((area.height * down).rounded()))
+        guard width > 0, height > 0, width * height <= 4_000_000 else { return false }
+        let cover = track.flatMap(app.catalog.art).map { ObjectIdentifier($0).hashValue } ?? 0
+        let key = "\(name)|\(width)|\(height)|\(drawing.text.hashValue)|\(cover)" as NSString
+        var image = stills.object(forKey: key)
+        if image == nil {
+            guard
+                let context = CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: across, y: -down)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+            let inner = rect.offsetBy(dx: -clip.minX, dy: -clip.minY)
+            draw(drawing.steps, in: inner, clip: R(origin: .zero, size: clip.size), context, track)
+            NSGraphicsContext.restoreGraphicsState()
+            image = context.makeImage()
+            if let image { stills.setObject(image, forKey: key, cost: width * height * 4) }
+        }
+        guard let image else { return false }
+        cg.saveGState()
+        cg.translateBy(x: area.minX, y: area.maxY)
+        cg.scaleBy(x: 1, y: -1)
+        cg.interpolationQuality = .none
+        cg.draw(image, in: R(0, 0, area.width, area.height))
+        cg.restoreGState()
+        return true
+    }
+
+    private func font(_ name: Any?, _ size: CGFloat) -> NSFont {
+        let theme = SkinTheme.current
+        let name = name as? String ?? ""
+        return theme.fonts[name]?.sized(size) ?? theme.font(.text, size)
+            ?? NSFont(name: name == "bold" ? "Arial-BoldMT" : "ArialMT", size: size) ?? .systemFont(ofSize: size)
+    }
+
+    private func draw(_ steps: [[Any]], in rect: R, clip: R, _ cg: CGContext, _ track: Track?) {
         cg.saveGState()
         defer { cg.restoreGState() }
-        cg.clip(to: rect)
+        cg.clip(to: clip)
         cg.translateBy(x: rect.minX, y: rect.minY)
         var ink = NSColor.white
         var ramp: (NSGradient, P, P)?
+        var reach: CGFloat?
         var width: CGFloat = 1
         var depth = 0
         func paint(_ path: NSBezierPath) {
@@ -192,8 +320,12 @@ final class SkinScript {
                 return
             }
             path.clipped {
-                colors.draw(
-                    from: a, to: b, options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation])
+                let options: NSGradient.DrawingOptions = [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
+                if let reach {
+                    colors.draw(fromCenter: a, radius: 0, toCenter: a, radius: reach, options: options)
+                } else {
+                    colors.draw(from: a, to: b, options: options)
+                }
             }
         }
         for step in steps {
@@ -201,16 +333,23 @@ final class SkinScript {
             let n = step.dropFirst().map { CGFloat(($0 as? Double) ?? 0) }
             func has(_ count: Int) -> Bool { n.count >= count && n.allSatisfy(\.isFinite) }
             func color(_ index: Int) -> NSColor? {
-                (step[index] as? String).flatMap(SkinFile.color).map { NSColor(srgb: $0) }
+                (step[index] as? String).flatMap(SkinTheme.color)
             }
             switch kind {
             case "color" where step.count > 2:
                 ink = (color(1) ?? .white).withAlphaComponent(min(1, max(0, n[1])))
                 ramp = nil
             case "gradient" where step.count > 5:
-                let colors = (step[1] as? [String] ?? []).compactMap(SkinFile.color).map { NSColor(srgb: $0) }
+                let colors = (step[1] as? [String] ?? []).compactMap(SkinTheme.color)
                 if colors.count > 1, let gradient = NSGradient(colors: colors) {
                     ramp = (gradient, P(x: n[1], y: n[2]), P(x: n[3], y: n[4]))
+                    reach = nil
+                }
+            case "radial" where step.count > 4:
+                let colors = (step[1] as? [String] ?? []).compactMap(SkinTheme.color)
+                if colors.count > 1, let gradient = NSGradient(colors: colors) {
+                    ramp = (gradient, P(x: n[1], y: n[2]), .zero)
+                    reach = max(0.1, n[3])
                 }
             case "width" where has(1): width = max(0.1, n[0])
             case "rect" where has(4): paint(NSBezierPath(rect: R(n[0], n[1], n[2], n[3])))
@@ -231,15 +370,57 @@ final class SkinScript {
                 }
                 if n[1] != 0 { path.close() }
                 if n[2] != 0 { paint(path) } else { path.edge(ink, width) }
-            case "text" where step.count > 5:
-                let font = SkinTheme.current.font(.text, max(1, n[3])) ?? .systemFont(ofSize: max(1, n[3]))
+            case "round" where has(5): paint(rounded(R(n[0], n[1], max(0, n[2]), max(0, n[3])), max(0, n[4])))
+            case "arc" where has(5):
+                let path = NSBezierPath()
+                path.appendArc(
+                    withCenter: P(x: n[0], y: n[1]), radius: max(0, n[2]), startAngle: n[3] - 90, endAngle: n[4] - 90)
+                path.edge(ink, width)
+            case "shape" where step.count > 5:
+                guard let source = step[1] as? String, let path = SkinShape.path(source) else { continue }
+                var place = CGAffineTransform(translationX: n[1], y: n[2]).scaledBy(x: n[3], y: n[3])
+                guard n[3].isFinite, let placed = path.copy(using: &place) else { continue }
+                let shape = NSBezierPath(cgPath: placed)
+                if n[4] != 0 { paint(shape) } else { shape.edge(ink, width) }
+            case "clip" where has(5): rounded(R(n[0], n[1], max(0, n[2]), max(0, n[3])), max(0, n[4])).addClip()
+            case "shadow" where step.count > 5:
+                guard let shade = color(1), n[1...].allSatisfy(\.isFinite) else {
+                    cg.setShadow(offset: .zero, blur: 0, color: nil)
+                    continue
+                }
+                let matrix = cg.deviceMatrix
+                let zoom = hypot(matrix.a, matrix.b)
+                cg.setShadow(
+                    offset: CGSize(width: n[2] * zoom, height: -n[3] * zoom), blur: min(200, max(0, n[1])) * zoom,
+                    color: shade.withAlphaComponent(min(1, max(0, n[4]))).cgColor)
+            case "text" where step.count > 7:
+                let style = NSMutableParagraphStyle()
+                style.lineBreakMode = .byTruncatingTail
                 let text = NSAttributedString(
                     string: String((step[1] as? String ?? "").prefix(500)),
-                    attributes: [.font: font, .foregroundColor: ink])
-                text.draw(at: P(x: n[1] - text.size().width * n[4], y: n[2]))
+                    attributes: [
+                        .font: font(step[6], min(400, max(1, n[3]))), .foregroundColor: ink, .paragraphStyle: style,
+                    ])
+                let size = text.size()
+                let room = n[6] > 0 ? min(n[6], ceil(size.width) + 1) : ceil(size.width) + 1
+                let start = n[1] + (n[6] > 0 ? (n[6] - room) * n[4] : -room * n[4])
+                guard start.isFinite, n[2].isFinite else { continue }
+                text.draw(in: R(start, n[2], room, ceil(size.height)))
+            case "cover" where has(5):
+                guard let track, let image = app.catalog.art(track) else { continue }
+                let r = R(n[0], n[1], max(1, n[2]), max(1, n[3]))
+                rounded(r, max(0, n[4])).clipped {
+                    let side = min(image.size.width / r.width, image.size.height / r.height)
+                    let from = NSSize(width: r.width * side, height: r.height * side)
+                    image.draw(
+                        in: r,
+                        from: R((image.size.width - from.width) / 2, (image.size.height - from.height) / 2, from.width, from.height),
+                        operation: .sourceOver, fraction: 1, respectFlipped: true,
+                        hints: [.interpolation: NSImageInterpolation.high.rawValue])
+                }
             case "image" where step.count > 5:
                 let art = SkinTheme.current.art[step[1] as? String ?? ""]
-                art?.draw(in: R(n[1], n[2], max(1, n[3]), max(1, n[4])))
+                art?.draw(in: R(n[1], n[2], max(1, n[3]), max(1, n[4])), ink: ink)
             case "blend": cg.setBlendMode(n.first == 1 ? .plusLighter : .normal)
             case "alpha" where has(1): cg.setAlpha(min(1, max(0, n[0])))
             case "push" where depth < 100:
@@ -262,15 +443,15 @@ final class SkinScript {
 
     private static let prelude = """
         (() => {
-          const act = __act, tracks = __tracks;
-          delete globalThis.__act; delete globalThis.__tracks;
+          const act = __act, tracks = __tracks, measure = __measure;
+          delete globalThis.__act; delete globalThis.__tracks; delete globalThis.__measure;
           const state = {}, handlers = [], timers = new Map(), canvases = {};
-          let now = 0, ids = 0;
+          let now = 0, ids = 0, live = false, kept = false;
           const player = {};
           for (const key of ["status", "title", "artist", "song", "position", "duration", "volume", "balance",
             "muted", "shuffle", "repeat", "eq", "gains", "index", "count", "levels", "peaks", "wave", "bass",
             "mid", "treble", "level"])
-            Object.defineProperty(player, key, { get: () => state[key], enumerable: true });
+            Object.defineProperty(player, key, { get: () => { live = true; return state[key]; }, enumerable: true });
           Object.assign(player, {
             do: name => act("do", name), seek: s => act("seek", s), setVolume: v => act("volume", v),
             setBalance: v => act("balance", v), setGain: (band, db) => act("gain", [band, db]),
@@ -292,7 +473,10 @@ final class SkinScript {
             };
             return self;
           };
-          globalThis.draw = (name, fn) => { canvases[name] = fn; };
+          globalThis.draw = (names, fn) => {
+            for (const name of [names].flat()) { canvases[name] = fn; act("draw", String(name)); }
+          };
+          globalThis.measure = (text, size = 10, font = "") => measure(String(text), size, String(font));
           globalThis.after = (seconds, fn) => { timers.set(++ids, { at: now + seconds, fn }); return ids; };
           globalThis.every = (seconds, fn) => {
             seconds = Math.max(0.03, seconds);
@@ -313,8 +497,20 @@ final class SkinScript {
             ring: (x, y, r) => add("ring", x, y, r), line: (a, b, c, d) => add("line", a, b, c, d),
             path: (points, { close = false, fill = false } = {}) =>
               add("path", points.flat(), close ? 1 : 0, fill ? 1 : 0),
-            text: (text, x, y, size = 10, align = "left") =>
-              add("text", String(text), x, y, size, align === "center" ? 0.5 : align === "right" ? 1 : 0),
+            radial: (colors, x, y, r) => add("radial", colors, x, y, r),
+            round: (x, y, w, h, r = 4) => add("round", x, y, w, h, r),
+            arc: (x, y, r, from, to) => add("arc", x, y, r, from, to),
+            shape: (path, { x = 0, y = 0, scale = 1, fill = true } = {}) =>
+              add("shape", String(path), x, y, scale, fill ? 1 : 0),
+            clip: (x, y, w, h, r = 0) => add("clip", x, y, w, h, r),
+            shadow: (hex = "", blur = 0, x = 0, y = 0, alpha = 1) => add("shadow", String(hex), blur, x, y, alpha),
+            cover: (x, y, w, h, r = 0) => add("cover", x, y, w, h, r),
+            content: () => { kept = true; return g; },
+            text: (text, x, y, size = 10, options = "left") => {
+              const { align = "left", font = "", width = 0 } = typeof options === "string" ? { align: options } : options;
+              return add("text", String(text), x, y, size, align === "center" ? 0.5 : align === "right" ? 1 : 0,
+                String(font), width);
+            },
             image: (name, x, y, w, h) => add("image", name, x, y, w, h),
             glow: on => add("blend", on === false ? 0 : 1), alpha: n => add("alpha", n),
             push: () => add("push"), pop: () => add("pop"), move: (x, y) => add("move", x, y),
@@ -323,25 +519,38 @@ final class SkinScript {
           const hide = (name, value) => Object.defineProperty(globalThis, name, { value });
           let song, status;
           const fire = (event, name) => {
-            for (const h of handlers) if (h.event === event && (!h.name || h.name === name)) h.fn(name);
+            let ran = false;
+            for (const h of handlers) if (h.event === event && (!h.name || h.name === name)) { ran = true; h.fn(name); }
+            return ran;
           };
           hide("__state", next => Object.assign(state, next));
           hide("__fire", fire);
           hide("__tick", time => {
             now = time;
-            if (song !== state.song) { song = state.song; fire("track", song); }
-            if (status !== state.status) { status = state.status; fire("status", status); }
+            let ran = false;
+            if (song !== state.song) { song = state.song; ran = fire("track", song) || ran; }
+            if (status !== state.status) { status = state.status; ran = fire("status", status) || ran; }
             for (const [id, timer] of [...timers]) if (timer.at <= now) {
               if (timer.every) timer.at = now + timer.every; else timers.delete(id);
+              ran = true;
               timer.fn();
             }
-            fire("tick", "");
+            return fire("tick", "") || ran;
           });
-          hide("__draw", (name, w, h, time) => {
-            if (!canvases[name]) return undefined;
-            steps = [];
-            canvases[name](g, w, h, time);
-            return JSON.stringify(steps);
+          hide("__draw", (name, w, h, time, text) => {
+            const fn = canvases[name];
+            if (!fn) return undefined;
+            const s = JSON.parse(text);
+            steps = []; live = kept = false;
+            if (name.startsWith("canvas.")) {
+              fn(g, w, h, time, s);
+              live = true;
+            } else {
+              s.width = w; s.height = h;
+              Object.defineProperty(s, "time", { get: () => { live = true; return time; } });
+              fn(g, s);
+            }
+            return JSON.stringify([live, kept, steps]);
           });
         })();
         """

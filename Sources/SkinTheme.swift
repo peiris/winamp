@@ -97,6 +97,10 @@ struct SkinContent {
     var fonts = [String: SkinFont]()
     var sounds = [String: NSSound]()
     var script: String?
+    var rows = [SkinRow.Kind: SkinLayout]()
+    var heights = [SkinRow.Kind: CGFloat]()
+    var menu = SkinMenuStyle()
+    var visualizers: [SkinVisualizer] = []
 }
 
 // Resolve each material before drawing. The glass has stronger color than
@@ -182,6 +186,11 @@ final class SkinTheme {
     let fonts: [String: SkinFont]
     let sounds: [String: NSSound]
     let script: String?
+    let rows: [SkinRow.Kind: SkinLayout]
+    let heights: [SkinRow.Kind: CGFloat]
+    let menu: SkinMenuStyle
+    let visualizers: [SkinVisualizer]
+    weak var artist: SkinScript?
     var isInstalled: Bool { folder != nil }
     func tone(_ part: SkinPart) -> Tone? { groups[part] }
     private var resolved = [Int: Int]()
@@ -200,6 +209,10 @@ final class SkinTheme {
         fonts = [:]
         sounds = [:]
         script = nil
+        rows = [:]
+        heights = [:]
+        menu = SkinMenuStyle()
+        visualizers = []
     }
     init(_ name: String, folder: URL, tones: [SkinPart: Tone], content: SkinContent) {
         self.name = name
@@ -212,6 +225,10 @@ final class SkinTheme {
         fonts = content.fonts
         sounds = content.sounds
         script = content.script
+        rows = content.rows
+        heights = content.heights
+        menu = content.menu
+        visualizers = content.visualizers
         groups = tones
         glass = []
         metal = []
@@ -282,8 +299,12 @@ extension NSColor {
     static var listFace: NSColor { NSColor(0x1c3d7d, .list) }
     static var selectedFace: NSColor { NSColor(0x6788c9, .selection) }
     static func rowInk(selected: Bool, playing: Bool = false) -> NSColor {
-        let color =
+        var color =
             playing ? NSColor(0xb0d8ff, .playing) : NSColor(0xffffff, selected ? .selectedInk : .listInk)
+        if selected && playing && SkinTheme.current.isInstalled {
+            let (ink, face) = (color.luminance, NSColor.selectedFace.luminance)
+            if (max(ink, face) + 0.05) / (min(ink, face) + 0.05) < 3 { color = NSColor(0xffffff, .selectedInk) }
+        }
         return color.legible(on: selected ? .selectedFace : .listFace, minimum: 4.5)
     }
 }

@@ -36,13 +36,15 @@ extension PlayerView {
             drawClock()
             paintFormat()
             let vis = R(w - 168, 61, 89, 30)
-            for step in 0...5 {
-                let y = vis.minY + CGFloat(step) * 6
-                line(
-                    vis.minX - 3.5, y, vis.maxX + 3.5, y, NSColor(0x99b7ec, .digits).withAlphaComponent(0.15),
-                    0.55)
-                for x in [vis.minX - 3.5, vis.maxX + 2.5] {
-                    line(x, y, x + 1, y, NSColor(0x90afe3, .digits), 0.8)
+            ornament("spectrumGrid", in: vis.insetBy(dx: -3.5, dy: -1), colors: [.digits]) {
+                for step in 0...5 {
+                    let y = vis.minY + CGFloat(step) * 6
+                    line(
+                        vis.minX - 3.5, y, vis.maxX + 3.5, y,
+                        NSColor(0x99b7ec, .digits).withAlphaComponent(0.15), 0.55)
+                    for x in [vis.minX - 3.5, vis.maxX + 2.5] {
+                        line(x, y, x + 1, y, NSColor(0x90afe3, .digits), 0.8)
+                    }
                 }
             }
             drawScope(vis)
@@ -60,8 +62,13 @@ extension PlayerView {
         let kb = d.map { String($0.kbps) } ?? sourceAudio?.kbps.map(String.init) ?? "–"
         for (name, value, left) in [("KBPS", kb, 122.5), ("KHZ", rate, 182.5)] {
             let x = CGFloat(left)
-            SkinType.micro(name, in: R(x, 65, 19, 8), ink: NSColor(0xffffff, .digits))
             let tag = R(x + 25, 65, name == "KHZ" ? 18 : 23, 8)
+            let whole = R(x, 65, tag.maxX - x, 8)
+            let face = SkinTheme.current.paint(
+                "badge", name.lowercased(), in: whole, colors: [.digits, .display], ink: .lcdInk,
+                state: ["text": value, "unit": name])
+            guard SkinTheme.current.keepsStandard(face, "badge", name.lowercased()) else { continue }
+            SkinType.micro(name, in: R(x, 65, 19, 8), ink: NSColor(0xffffff, .digits))
             rounded(tag, 0.9).paint(NSColor(0xe7f0ff, .digits))
             SkinType.micro(
                 value, in: tag, ink: NSColor(0x102653, .display).legible(on: NSColor(0xe7f0ff, .digits)))
@@ -75,20 +82,33 @@ extension PlayerView {
                 ? "YOUTUBE" : app.current?.url.isFileURL == false ? "STREAM" : "STEREO"
         }
         let badge = R(121, 77, 50.5, 11)
-        let blue = NSColor(0x102653, .display).legible(on: NSColor(0xe7f0ff, .digits))
-        rounded(badge, 1.55).paint(NSColor(0xe1ebff, .digits))
-        let stereo = source == "STEREO"
-        if stereo || source == "MONO" {
-            for x in stereo ? [125.3, 129.5] : [129.5] {
-                NSBezierPath(ovalIn: R(x, 79.85, 4.7, 4.7)).edge(blue, 0.8)
+        ornament("badge", "channels", in: badge, colors: [.digits, .display], state: ["text": source]) {
+            let blue = NSColor(0x102653, .display).legible(on: NSColor(0xe7f0ff, .digits))
+            rounded(badge, 1.55).paint(NSColor(0xe1ebff, .digits))
+            let stereo = source == "STEREO"
+            if stereo || source == "MONO" {
+                for x in stereo ? [125.3, 129.5] : [129.5] {
+                    NSBezierPath(ovalIn: R(x, 79.85, 4.7, 4.7)).edge(blue, 0.8)
+                }
             }
+            SkinType.micro(source, in: stereo || source == "MONO" ? R(135.5, 77, 35, 11) : badge, ink: blue)
         }
-        SkinType.micro(source, in: stereo || source == "MONO" ? R(135.5, 77, 35, 11) : badge, ink: blue)
         let muted = NSColor(0x91b6fa, .digits).withAlphaComponent(0.18)
-        SkinType.micro("EQ", in: R(230.5, 65, 13, 8), ink: app.prefs.eq ? NSColor(0xffffff, .digits) : muted)
+        let lit = NSColor(0xffffff, .digits)
+        let eq = R(230.5, 65, 13, 8)
+        ornament("badge", "eq", in: eq, on: app.prefs.eq, colors: [.digits], state: ["text": "EQ"]) {
+            SkinType.micro("EQ", in: eq, ink: app.prefs.eq ? lit : muted)
+        }
         let loop = app.prefs.queue.loop
-        repeatGlyph(P(x: 221, y: 84.5), loop > 0 ? NSColor(0xffffff, .digits) : muted, single: loop == 2)
-        shuffleGlyph(P(x: 239, y: 84.5), app.prefs.queue.shuffle ? NSColor(0xffffff, .digits) : muted)
+        ornament(
+            "badge", "repeat", in: R(213, 76.5, 16, 16), on: loop > 0, colors: [.digits], state: ["single": loop == 2]
+        ) {
+            repeatGlyph(P(x: 221, y: 84.5), loop > 0 ? lit : muted, single: loop == 2, on: loop > 0)
+        }
+        let shuffled = app.prefs.queue.shuffle
+        ornament("badge", "shuffle", in: R(231, 76.5, 16, 16), on: shuffled, colors: [.digits]) {
+            shuffleGlyph(P(x: 239, y: 84.5), shuffled ? lit : muted, on: shuffled)
+        }
         hit("eq", R(230.5, 62.5, 18, 13))
         hit("repeat", R(212.5, 75.5, 18, 14.5))
         hit("shuffle", R(230.5, 75.5, 18, 14.5))
@@ -98,6 +118,10 @@ extension PlayerView {
 // Any window of a skin can show the time and the title.
 extension Surface {
     func drawClock(in frame: R, ink: NSColor?, part: SkinLayout.Part) {
+        guard !customClock(frame, ink) else {
+            hit("time", frame)
+            return
+        }
         if let font = part.font.flatMap({ SkinTheme.current.fonts[$0] }) ?? SkinTheme.current.face(.clock) {
             let line = SkinLine(
                 clockShown, font: font, size: part.size ?? frame.height * 0.8, height: frame.height)
@@ -122,6 +146,12 @@ extension Surface {
         hit("time", frame)
     }
 
+    private func customClock(_ r: R, _ ink: NSColor?) -> Bool {
+        let art = SkinTheme.current.paint(
+            "clock", in: r, colors: [.digits], ink: ink ?? NSColor(0xffffff, .digits),
+            state: ["text": clockShown, "dim": clockDim, "seconds": app.elapsed])
+        return !SkinTheme.current.keepsStandard(art, "clock")
+    }
     private var clockDim: Bool {
         app.status == .paused && Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1) > 0.6
     }
@@ -139,13 +169,20 @@ extension Surface {
         let dim = clockDim
         let ink = (custom ?? NSColor(0xeaf4ff, .digits)).withAlphaComponent(dim ? 0.28 : 1)
         let status = P(x: 33.5, y: 75.0)
-        switch app.status {
-        case .playing:
-            triangle(status, width: 7, height: 6.5, direction: P(x: 1, y: 0), ink: bright)
-        case .paused: for x in [30.0, 33.5] { fill(R(x, 73, 2.15, 8.5), bright) }
-        case .loading:
-            for x in [29.0, 32.5, 36.0] { rounded(R(x, 77, 2.15, 2.15), 1).paint(bright) }
-        case .stopped: rounded(R(30, 74.0, 6, 6), 0.55).paint(bright)
+        let name = ["playing", "paused", "stopped", "loading"].first { app.skinCondition($0, in: self) }
+        ornament("status", name, in: R(28, 71, 11, 12), colors: [.digits]) {
+            switch app.status {
+            case .playing:
+                triangle(status, width: 7, height: 6.5, direction: P(x: 1, y: 0), ink: bright)
+            case .paused: for x in [30.0, 33.5] { fill(R(x, 73, 2.15, 8.5), bright) }
+            case .loading:
+                for x in [29.0, 32.5, 36.0] { rounded(R(x, 77, 2.15, 2.15), 1).paint(bright) }
+            case .stopped: rounded(R(30, 74.0, 6, 6), 0.55).paint(bright)
+            }
+        }
+        guard !customClock(R(40, 63.5, 78, 26), custom) else {
+            hit("time", R(31, 62.5, 84, 31))
+            return
         }
         if let font = SkinTheme.current.face(.clock) {
             let line = SkinLine(clockShown, font: font, size: 21.5, height: 21.5)
@@ -217,8 +254,12 @@ extension Surface {
             tickerLook = look
             tickerLine = line(title)
         }
-        mark(nil, r, shaded ? [.shadeInk] : [.tickerInk, .ticker])
         tickerOverflows = tickerLine.width > r.width
+        let color = custom ?? NSColor(0xffffff, shaded ? .shadeInk : .tickerInk)
+        let face = SkinTheme.current.paint(
+            "title", in: r, colors: shaded ? [.shadeInk] : [.tickerInk, .ticker], ink: color,
+            state: ["text": title, "scroll": app.prefs.scrollTitle])
+        guard SkinTheme.current.keepsStandard(face, "title") else { return }
         let scroll = tickerOverflows && app.prefs.scrollTitle
         let span = tickerLine.width + (shaded ? 29 : 43)
         let shift = scroll ? max(0, -titleStart.timeIntervalSinceNow - 1.1) * 36 : 0
@@ -226,9 +267,8 @@ extension Surface {
             r.minX + (part?.align == .left ? 0 : max(0, (r.width - tickerLine.width) / 2))
             - shift.truncatingRemainder(dividingBy: span)
         NSBezierPath(rect: r).clipped {
-            let ink = custom ?? NSColor(0xffffff, shaded ? .shadeInk : .tickerInk)
-            tickerLine.draw(x: x, midY: r.midY, ink: ink)
-            if scroll && x + span < r.maxX { tickerLine.draw(x: x + span, midY: r.midY, ink: ink) }
+            tickerLine.draw(x: x, midY: r.midY, ink: color)
+            if scroll && x + span < r.maxX { tickerLine.draw(x: x + span, midY: r.midY, ink: color) }
         }
     }
 }

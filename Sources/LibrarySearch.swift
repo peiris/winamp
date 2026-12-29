@@ -47,10 +47,14 @@ struct LibrarySearch {
 
     func draw(in view: LibraryView, filter: YouTubeMusic.Filter) {
         if inset { drawInset(in: view) }
-        Self.drawGlass(bounds)
+        Self.drawGlass(bounds, "search")
         drawControls(in: view, filter: filter)
     }
     private func drawInset(in view: LibraryView) {
+        guard
+            SkinTheme.current.paint(
+                "searchLip", in: R(bounds.minX - 18, 38.5, view.w - bounds.minX + 17, 8), colors: [.menu]) == .none
+        else { return }
         // Continue the lower edge of the menu around the inset, down to the table.
         let lip = NSBezierPath()
         let x = bounds.minX
@@ -78,7 +82,13 @@ struct LibrarySearch {
                 let active = kind == filter
                 let down = view.pressed == id
                 let hot = view.hover == id
-                if active || down {
+                view.hit(id, key)
+                let art = SkinTheme.current.paint(
+                    "segment", kind.rawValue.lowercased(), in: key, down: down, on: active, hot: hot,
+                    colors: [.key, .keyInk, .digits], ink: .lcdInk, state: ["text": kind.rawValue])
+                left = key.maxX
+                if art == .own { continue }
+                if art == .none && (active || down) {
                     let lamp = rounded(key.insetBy(dx: 1, dy: 3.5), 1.9)
                     lamp.metal(down ? [0x749bde, 0xbdd9ff] : [0xf7fcff, 0xdceaff, 0xbad5ff], .key)
                 }
@@ -86,45 +96,50 @@ struct LibrarySearch {
                     active || down
                     ? NSColor(0x122d62, .keyInk).legible(on: NSColor(0xdceaff, .key))
                     : hot ? .lcdInk : NSColor.lcdInk.withAlphaComponent(0.86)
-                title.draw(x: left + Self.padding, midY: key.midY, ink: ink)
-                view.hit(id, key)
-                left = key.maxX
+                title.draw(x: key.minX + Self.padding, midY: key.midY, ink: ink)
             }
             let seam = submit.minX - Self.dividerWidth / 2
-            line(seam - 0.5, submit.minY + 3.0, seam - 0.5, submit.maxY - 3.0, NSColor(0x091d42), 0.85)
-            line(seam + 0.4, submit.minY + 3.0, seam + 0.4, submit.maxY - 3.0, NSColor(0x6a90cb), 0.65)
+            ornament("segmentLine", in: R(seam - 1, submit.minY + 2.5, 2, submit.height - 5), colors: [.display]) {
+                line(seam - 0.5, submit.minY + 3.0, seam - 0.5, submit.maxY - 3.0, NSColor(0x091d42), 0.85)
+                line(seam + 0.4, submit.minY + 3.0, seam + 0.4, submit.maxY - 3.0, NSColor(0x6a90cb), 0.65)
+            }
         }
         func ink(_ id: String) -> NSColor {
             if view.pressed == id { return NSColor.lcdInk.withAlphaComponent(0.6) }
             return view.hover == id ? .lcdInk : NSColor.lcdInk.withAlphaComponent(0.92)
         }
-        magnifier(in: submit, ink: ink("searchSubmit"))
+        magnifier(in: submit, ink: ink("searchSubmit"), hot: view.hover == "searchSubmit")
         view.hit("searchSubmit", submit)
         if view.search.stringValue.isEmpty {
             // The field editor and NSTextField cell round glyph positions differently.
             // Keep the prompt on the LCD, behind the transparent editing surface.
             label(
                 text.width < 108 ? "Search" : prompt, text, 13,
-                NSColor.lcdInk.withAlphaComponent(0.9), menuFont: view.search.font)
+                NSColor.lcdInk.withAlphaComponent(0.9), menuFont: view.search.font, as: "search")
         } else {
             let stroke = ink("searchClear")
             let center = clear.maxX - Self.padding - Self.clearWidth / 2
-            for dx in [-3.25, 3.25] {
-                line(center - dx, clear.midY - 3.25, center + dx, clear.midY + 3.25, stroke, 1.75)
+            icon("clear", P(x: center, y: clear.midY), 11, hot: view.hover == "searchClear", ink: stroke) {
+                for dx in [-3.25, 3.25] {
+                    line(center - dx, clear.midY - 3.25, center + dx, clear.midY + 3.25, stroke, 1.75)
+                }
             }
             view.hit("searchClear", clear)
         }
     }
 
-    static func drawGlass(_ bounds: R) {
-        guard Hardware.searchBezel.draw(bounds, radius: 8.0) == .none else { return }
+    static func drawGlass(_ bounds: R, _ id: String = "field") {
+        guard Hardware.searchBezel.draw(bounds, id, radius: 8.0) == .none else { return }
         let glass = rounded(bounds.insetBy(dx: 2.5, dy: 2.5), 5.3)
         glass.metal([0x142851, 0x385998, 0x294980, 0x18376b, 0x0b2050, 0x1a3971], .display)
         glass.clipped { lcdGrid(glass.bounds, inset: 1) }
     }
 
-    func magnifier(in rect: R, ink: NSColor) {
+    func magnifier(in rect: R, ink: NSColor, hot: Bool = false) {
         let center = P(x: rect.minX + Self.padding + Self.lensWidth / 2, y: rect.midY)
+        icon("search", center, 13, hot: hot, ink: ink) { lens(center, ink) }
+    }
+    private func lens(_ center: P, _ ink: NSColor) {
         let lens = NSBezierPath(ovalIn: R(center.x - 5.15, center.y - 5.15, 7.3, 7.3))
         lens.move(to: P(x: center.x + 1, y: center.y + 1))
         lens.line(to: P(x: center.x + 5, y: center.y + 5))

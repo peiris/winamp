@@ -127,16 +127,13 @@ final class PlaylistSearch {
         let panel = R(
             view.left - 2.5, bar.bounds.maxY - 1, bar.bounds.maxX - view.left + 2.5,
             CGFloat(count) * Self.rowHeight + 6)
-        let rim = rounded(panel, 3.5)
-        rim.metal([0xaab6ca, 0xf1f5ff, 0x939fb5])
-        rim.edge(NSColor(0x11192d), 0.9)
         let interior = panel.insetBy(dx: 2.5, dy: 2.5)
-        let well = rounded(interior, 1.55)
-        well.metal([0x132d5b, 0x1c3d7d, 0x18366b], .list)
-        well.edge(NSColor(0x050f25), 0.8)
+        paintPopup(panel)
         view.hit("results", panel)
         if items.isEmpty {
-            label(message, interior.insetBy(dx: 9, dy: 0), 13, .rowInk(selected: false), menuFont: view.search.font)
+            label(
+                message, interior.insetBy(dx: 9, dy: 0), 13, .rowInk(selected: false), menuFont: view.search.font,
+                as: "message")
             return
         }
         let font = view.search.font ?? .systemFont(ofSize: 13)
@@ -144,18 +141,27 @@ final class PlaylistSearch {
             let track = items[i], id = Self.prefix + String(i)
             let row = R(interior.minX, interior.minY + 0.5 + CGFloat(i) * Self.rowHeight, interior.width, Self.rowHeight)
             let highlighted = selected == i || view.pressed == id
-            if highlighted {
+            view.hit(id, row)
+            let added = place(of: track) != nil
+            let done = view.paintLine(
+                .suggestion, row, track.title, on: highlighted, down: view.pressed == id, index: i,
+                more: ["duration": track.duration.map(trackTime) ?? "", "added": added, "video": track.video == true]
+            ) {
+                guard highlighted else { return }
                 gradient(row, 0x7497d4, view.pressed == id ? 0x355d9b : 0x5176b7, .selection)
                 line(row.minX + 1, row.minY + 0.4, row.maxX - 1, row.minY + 0.4, NSColor(0xaac5ef), 0.6)
             }
+            if done { continue }
             let ink = NSColor.rowInk(selected: highlighted)
             let x = row.minX + 13, y = row.midY
-            if place(of: track) != nil {
-                line(x - 4.2, y, x - 1.2, y + 3.2, ink, 1.7)
-                line(x - 1.2, y + 3.2, x + 4.2, y - 3.6, ink, 1.7)
-            } else {
-                fill(R(x - 4.25, y - 0.75, 8.5, 1.5), ink)
-                fill(R(x - 0.75, y - 4.25, 1.5, 8.5), ink)
+            icon(added ? "added" : "add", P(x: x, y: y), 12, ink: ink) {
+                if added {
+                    line(x - 4.2, y, x - 1.2, y + 3.2, ink, 1.7)
+                    line(x - 1.2, y + 3.2, x + 4.2, y - 3.6, ink, 1.7)
+                } else {
+                    fill(R(x - 4.25, y - 0.75, 8.5, 1.5), ink)
+                    fill(R(x - 0.75, y - 4.25, 1.5, 8.5), ink)
+                }
             }
             var end = row.maxX - 8
             if let time = track.duration.map(trackTime) {
@@ -164,12 +170,13 @@ final class PlaylistSearch {
                 end -= width + 8
             }
             if track.video == true {
-                rounded(R(end - 11, y - 4, 11, 8), 1).edge(ink, 1)
-                triangle(P(x: end - 5.3, y: y), width: 3.4, height: 4.2, direction: P(x: 1, y: 0), ink: ink)
+                icon("clip", P(x: end - 5.5, y: y), 12, ink: ink) {
+                    rounded(R(end - 11, y - 4, 11, 8), 1).edge(ink, 1)
+                    triangle(P(x: end - 5.3, y: y), width: 3.4, height: 4.2, direction: P(x: 1, y: 0), ink: ink)
+                }
                 end -= 18
             }
             label(track.title, R(row.minX + 26, row.minY, end - row.minX - 26, row.height), 13, ink, menuFont: font)
-            view.hit(id, row)
         }
     }
 }

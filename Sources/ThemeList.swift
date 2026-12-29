@@ -106,33 +106,44 @@ final class ThemeList {
         well.curve(
             to: P(x: x + 15.5, y: 195.5), controlPoint1: P(x: x + 6, y: 199), controlPoint2: P(x: x + 9.5, y: 195.5))
         well.close()
-        well.metal([0x47546d, 0x8693ad, 0x6a7890, 0x94a1b9])
-        well.edge(NSColor(0x616b84), 0.8)
-        fill(list, .black)
+        let area = R(x + 6, 195.5, 372, 108)
+        ornament("themesPanel", in: area, colors: [.body]) {
+            well.metal([0x47546d, 0x8693ad, 0x6a7890, 0x94a1b9])
+            well.edge(NSColor(0x616b84), 0.8)
+            fill(list, SkinTheme.current.isInstalled ? .listFace : .black)
+        }
+        let own = SkinTheme.current.isInstalled
         let highlight = NSColor(0x637fc1, .selection).legible(on: .black, minimum: 1.9)
         for row in 0..<page where first + row < SkinTheme.all.count {
             let index = SkinTheme.order[first + row]
             let id = "theme" + String(index)
             let rect = R(list.minX + 3.0, list.minY + 3.5 + CGFloat(row) * rowHeight, list.width - 6, rowHeight)
             let selected = index == selection
-            if selected || view.hover == id { fill(rect, highlight.withAlphaComponent(selected ? 1 : 0.32)) }
+            view.hit(id, rect)
+            let hot = view.hover == id
+            let done = view.paintLine(
+                .themes, rect, SkinTheme.all[index].name, on: selected, hot: hot, index: first + row
+            ) { if selected || hot { fill(rect, highlight.withAlphaComponent(selected ? 1 : 0.32)) } }
+            if done { continue }
             label(
                 SkinTheme.all[index].name, rect.insetBy(dx: 2.5, dy: 0), 14.0,
-                selected ? NSColor.white.legible(on: highlight) : .white, bold: selected)
-            view.hit(id, rect)
+                own ? .rowInk(selected: selected) : selected ? NSColor.white.legible(on: highlight) : .white,
+                bold: selected)
         }
         rail.draw(in: view)
         let ink = NSColor(0x233053).legible(on: NSColor(0xe3e7f0))
         let font = NSFont(name: "Arial-Black", size: 19) ?? .systemFont(ofSize: 19, weight: .black)
-        let title = NSAttributedString(
-            string: "COLOR", attributes: [.font: font, .kern: 2.1, .foregroundColor: ink])
-        title.draw(at: P(x: x + 369.5 - title.size().width, y: 212.5))
-        let subtitle = NSAttributedString(
-            string: "THEMES",
-            attributes: [
-                .font: NSFont(name: "Arial-BoldMT", size: 12.5) ?? font, .kern: 1.45, .foregroundColor: ink,
-            ])
-        subtitle.draw(at: P(x: x + 368.5 - subtitle.size().width, y: 233.5))
+        caption("themes", "COLOR THEMES", in: R(x + 276, 212, 94, 38), ink: ink, size: 19) {
+            let title = NSAttributedString(
+                string: "COLOR", attributes: [.font: font, .kern: 2.1, .foregroundColor: ink])
+            title.draw(at: P(x: x + 369.5 - title.size().width, y: 212.5))
+            let subtitle = NSAttributedString(
+                string: "THEMES",
+                attributes: [
+                    .font: NSFont(name: "Arial-BoldMT", size: 12.5) ?? font, .kern: 1.45, .foregroundColor: ink,
+                ])
+            subtitle.draw(at: P(x: x + 368.5 - subtitle.size().width, y: 233.5))
+        }
         let arrows = R(x + 266.5, 279.5, 30, 18)
         for (i, id) in ["themePrevious", "themeNext"].enumerated() {
             let half = R(
@@ -145,11 +156,14 @@ final class ThemeList {
             NSBezierPath(rect: half).clipped {
                 metalKey(arrows, down: view.pressed == id, hot: view.hover == id)
             }
-            triangle(
-                P(x: half.midX + (i == 0 ? 1 : -1), y: half.midY), width: 4.0, height: 6.5,
-                direction: P(x: i == 0 ? -1 : 1, y: 0), ink: .keyInk)
+            let center = P(x: half.midX + (i == 0 ? 1 : -1), y: half.midY)
+            icon(id, center, 9, down: view.pressed == id, hot: view.hover == id) {
+                triangle(center, width: 4.0, height: 6.5, direction: P(x: i == 0 ? -1 : 1, y: 0), ink: .keyInk)
+            }
         }
-        line(arrows.midX, arrows.minY + 1, arrows.midX, arrows.maxY - 1, ink, 0.8)
+        if !SkinTheme.current.hasArt(for: "key") && !SkinTheme.current.hasArt(for: "key.themeNext") {
+            line(arrows.midX, arrows.minY + 1, arrows.midX, arrows.maxY - 1, ink, 0.8)
+        }
         view.button("themeSwitch", "Switch", R(x + 306, 279.5, 62.5, 18))
     }
 }

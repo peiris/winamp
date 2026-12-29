@@ -98,22 +98,22 @@ final class SearchSuggestions {
         let panel = R(
             left - 2.5, bar.bounds.maxY - 1, bar.bounds.maxX - left + 1,
             CGFloat(items.count) * rowHeight + 6)
-        let rim = rounded(panel, 3.5)
-        rim.metal([0xaab6ca, 0xf1f5ff, 0x939fb5])
-        rim.edge(NSColor(0x11192d), 0.9)
         let interior = panel.insetBy(dx: 2.5, dy: 2.5)
-        let well = rounded(interior, 1.55)
-        well.metal([0x132d5b, 0x1c3d7d, 0x18366b], .list)
-        well.edge(NSColor(0x050f25), 0.8)
+        paintPopup(panel)
         for (i, text) in items.enumerated() {
             let id = Self.prefix + String(i)
             let y = interior.minY + 0.5 + CGFloat(i) * rowHeight
             let row = R(left, y, interior.width, rowHeight)
             let highlighted = selected == i || view.pressed == id
-            if highlighted {
+            view.hit(id, row)
+            let done = view.paintLine(
+                .suggestion, row, text, on: highlighted, down: view.pressed == id, index: i
+            ) {
+                guard highlighted else { return }
                 gradient(row, 0x7497d4, view.pressed == id ? 0x355d9b : 0x5176b7, .selection)
                 line(left + 1, y + 0.4, row.maxX - 1, y + 0.4, NSColor(0xaac5ef), 0.6)
             }
+            if done { continue }
             bar.magnifier(
                 in: R(left, y, bar.submit.width, rowHeight),
                 ink: .rowInk(selected: highlighted))
@@ -121,7 +121,17 @@ final class SearchSuggestions {
             label(
                 text, R(x, y, row.maxX - x - 7, rowHeight), 13, .rowInk(selected: highlighted),
                 menuFont: view.search.font)
-            view.hit(id, row)
         }
+    }
+}
+
+func paintPopup(_ panel: R) {
+    ornament("popup", in: panel, colors: [.body, .list]) {
+        let rim = rounded(panel, 3.5)
+        rim.metal([0xaab6ca, 0xf1f5ff, 0x939fb5])
+        rim.edge(NSColor(0x11192d), 0.9)
+        let well = rounded(panel.insetBy(dx: 2.5, dy: 2.5), 1.55)
+        well.metal([0x132d5b, 0x1c3d7d, 0x18366b], .list)
+        well.edge(NSColor(0x050f25), 0.8)
     }
 }

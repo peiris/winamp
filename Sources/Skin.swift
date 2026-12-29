@@ -33,8 +33,15 @@ func outline(_ rect: R, _ color: NSColor) {
 }
 func label(
     _ text: String, _ rect: R, _ size: CGFloat = 11, _ color: NSColor = .black, center: Bool = false,
-    bold: Bool = false, menuFont: NSFont? = nil, role: SkinFontRole = .text
+    bold: Bool = false, menuFont: NSFont? = nil, role: SkinFontRole = .text, as name: String? = nil,
+    on: Bool = false
 ) {
+    if let name {
+        caption(name, text, in: rect, on: on, ink: color, size: size, center: center) {
+            label(text, rect, size, color, center: center, bold: bold, menuFont: menuFont, role: role)
+        }
+        return
+    }
     let style = NSMutableParagraphStyle()
     style.lineBreakMode = .byTruncatingTail
     style.alignment = center ? .center : .left
@@ -156,7 +163,9 @@ final class AmpWindow: NSWindow {
     }
 }
 
-class Surface: NSView {
+class Surface: NSView, SkinHost {
+    let drawings = SkinDrawings()
+    var row: SkinRow?
     var hits: [(String, R)] = []
     private(set) static weak var painting: Surface?
     private(set) var marks: [SkinMark] = []
@@ -284,6 +293,7 @@ class Surface: NSView {
         marks = []
         if dirtyRect.contains(bounds) { live = [] }
         Self.painting = self
+        drawings.begin(in: self, whole: dirtyRect.contains(bounds))
         if content != bounds {
             SkinTheme.current.paint("frame", skinWindow?.rawValue, in: bounds)
             for edge in [
@@ -299,6 +309,7 @@ class Surface: NSView {
             rounded(content, clipRadius).clipped { paint() }
         }
         Self.painting = nil
+        drawings.end()
         app.inspector.draw(in: self)
     }
     func mark(_ art: String?, _ rect: R, _ colors: [SkinPart]) {
@@ -384,7 +395,11 @@ class Surface: NSView {
         }
         guard !id.isEmpty && id == target(point(event)) else { return }
         if let name = SkinArt.part(id) { app.script?.fire("click", name) }
-        if id.hasPrefix("button.") {
+        if id.hasPrefix("item:") {
+            clickItem(id)
+        } else if id.hasPrefix("stars:"), let stars = Int(id.dropFirst(6)) {
+            if let track = app.current { app.catalog.rate([track], app.catalog.rating(track) == stars ? 0 : stars) }
+        } else if id.hasPrefix("button.") {
             if let action = skinLayout?.part(id)?.action { app.skinAction(action, from: self) }
         } else if !id.hasPrefix("canvas.") {
             clicked(id, event)
@@ -417,34 +432,38 @@ class Surface: NSView {
         }
         return false
     }
-    func button(_ id: String, _ text: String, _ r: R, enabled: Bool = true) {
+    @discardableResult
+    func button(_ id: String, _ text: String, _ r: R, enabled: Bool = true) -> ArtMatch {
         let down = pressed == id
         if enabled { hit(id, r) }
         let art =
             text.isEmpty
             ? Hardware.key.draw(r, id, radius: 1.5, down: down, hot: hover == id, material: .scroll)
             : Hardware.panelKey.draw(r, id, radius: min(9.5, r.height / 2), down: down, hot: hover == id)
-        guard art != .own else { return }
+        guard art != .own else { return art }
         let ink: NSColor = enabled ? .keyInk : NSColor.keyInk.withAlphaComponent(0.52)
         let directions = [
             "up": P(x: 0, y: -1), "down": P(x: 0, y: 1), "left": P(x: -1, y: 0), "right": P(x: 1, y: 0),
         ]
         if let direction = directions[id] {
-            triangle(
-                P(x: r.midX, y: r.midY + (down ? 0.8 : 0)), width: 5.15, height: 7, direction: direction,
-                ink: ink)
+            let center = P(x: r.midX, y: r.midY + (down ? 0.8 : 0))
+            icon(id, center, down: down, hot: hover == id, off: !enabled, ink: ink) {
+                triangle(center, width: 5.15, height: 7, direction: direction, ink: ink)
+            }
         } else if !text.isEmpty {
             label(
                 text, r.offsetBy(dx: 0, dy: down ? 1 : 0), 12.5, ink, center: true,
                 menuFont: skinFont(.buttons, "Tahoma", 12.5))
         }
+        return art
     }
     func titlebar(_ title: String, _ close: String, controls: Bool = false) {
         let active = NSApp.isActive ? window?.isKeyWindow == true : self === app.player
         let name =
             ["quit": "player", "pl": "playlist", "ml": "library", "video": "video"][close] ?? "dialog"
         let art = SkinTheme.current.paint(
-            "titlebar", name, in: R(0, 0, w, 21.5), colors: [.title, .titleInk])
+            "titlebar", name, in: R(0, 0, w, 21.5), on: active, colors: [.title, .titleInk],
+            state: ["text": title])
         if art == .none {
             NSBezierPath(rect: R(0, 0, w, 21.5)).clipped {
                 let bar = rounded(R(0.45, 0.45, w - 0.9, 36), corner(9.1))
@@ -502,14 +521,20 @@ class Surface: NSView {
                     text] ?? 50.5
             let r = R(left, 21.5, width, 19)
             let id = "menu:" + name
-            if openHeading == id || (openHeading == nil && hover == id) {
-                let down = openHeading == id
-                if SkinTheme.current.paint("menuTitle", in: r, down: down, hot: true) == .none {
-                    gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2, .menu)
-                    outline(r, NSColor(0x748095))
-                }
+            let down = openHeading == id
+            let hot = down || (openHeading == nil && hover == id)
+            let theme = SkinTheme.current
+            var art = ArtMatch.none
+            if hot || theme.isScripted("menuTitle", text.lowercased()) || theme.art["menuTitle." + text.lowercased()] != nil {
+                art = theme.paint(
+                    "menuTitle", text.lowercased(), in: r, down: down, hot: hot, colors: [.menu, .menuInk],
+                    ink: .menuInk, state: ["text": text])
             }
-            SkinType.heading(text, in: r)
+            if hot && art == .none {
+                gradient(r, down ? 0x929db1 : 0xe4ecf9, down ? 0xe1e5ed : 0xb6c8e2, .menu)
+                outline(r, NSColor(0x748095))
+            }
+            if art != .own { SkinType.heading(text, in: r) }
             hit(id, r)
             left += width
         }
@@ -517,8 +542,10 @@ class Surface: NSView {
 }
 
 func drawScope(_ r: R, style: Int? = nil) {
-    Surface.painting?.mark(nil, r, [.spectrum])
     if app.prefs.visual == 2 { return }
+    let mode = (style ?? app.prefs.visual) == 1 ? "wave" : "bars"
+    let art = SkinTheme.current.paint("spectrum", in: r, colors: [.spectrum], state: ["mode": mode])
+    guard SkinTheme.current.keepsStandard(art, "spectrum") else { return }
     let meter = app.spectrum
     if (style ?? app.prefs.visual) == 1 {
         let path = NSBezierPath()
@@ -575,7 +602,7 @@ func drawScope(_ r: R, style: Int? = nil) {
 final class ScopeView: Surface {
     private(set) var milkdrop: MilkdropView?
     private func placeMilkdrop(_ area: R) {
-        guard app.prefs.milkdrop == true, MilkdropView.isAvailable else {
+        guard app.prefs.milkdrop == true || app.skinVisual != nil, MilkdropView.isAvailable else {
             milkdrop?.removeFromSuperview()
             milkdrop = nil
             return
@@ -598,7 +625,7 @@ final class ScopeView: Surface {
         }
     }
     override func clicked(_ id: String, _ event: NSEvent) {
-        if id == "visual", app.prefs.milkdrop == true {
+        if id == "visual", app.prefs.milkdrop == true || app.skinVisual != nil {
             app.action("nextScene")
         } else {
             super.clicked(id, event)
@@ -613,7 +640,8 @@ final class ScopeView: Surface {
         }
     }
     override func paint() {
-        if SkinTheme.current.paint("window", "video", in: content, colors: [.display]) == .none {
+        let window = SkinTheme.current.hasArt(for: "window.visualizer") ? "visualizer" : "video"
+        if SkinTheme.current.paint("window", window, in: content, colors: [.display]) == .none {
             let enclosure = rounded(content.insetBy(dx: 0.45, dy: 0.45), corner(8.65))
             enclosure.metal([0x0d1f49, 0x163268, 0x132958], .display)
             enclosure.edge(NSColor(0x0a1326), 0.9)
@@ -622,7 +650,9 @@ final class ScopeView: Surface {
         titlebar("VISUALIZATION", "video")
         let area = R(9, 27, w - 18, h - 43)
         placeMilkdrop(area)
-        if milkdrop == nil { drawScope(R(14.5, 31, w - 29, h - 48)) }
+        if milkdrop == nil {
+            ornament("visualizer", in: area) { drawScope(R(14.5, 31, w - 29, h - 48)) }
+        }
         hit("visual", R(0, 21.5, w, h - 21.5))
         grip(R(w - 20.5, h - 20.5, 20.5, 20.5))
         hit("resize", R(w - 20.5, h - 20.5, 20.5, 20.5))

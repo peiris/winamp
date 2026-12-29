@@ -47,21 +47,24 @@ enum Hardware: Hashable {
     @discardableResult
     func draw(
         _ rect: R, _ id: String? = nil, as family: String? = nil, radius: Double = 100, down: Bool = false,
-        on: Bool = false, hot: Bool = false, material: SkinPart? = nil
+        on: Bool = false, hot: Bool = false, off: Bool = false, sunk: Bool = false, material: SkinPart? = nil,
+        state: @autoclosure () -> SkinTheme.State = [:]
     ) -> ArtMatch {
         guard rect.width > 0, rect.height > 0, let cg = NSGraphicsContext.current?.cgContext,
             cg.boundingBoxOfClipPath.intersects(rect)
         else { return .none }
         if let entry = entry(material) {
             let match = SkinTheme.current.paint(
-                family ?? entry.family, id, in: rect, down: down, on: on || self == .led(true), hot: hot,
-                colors: entry.colors)
-            if match != .none { return match }
+                family ?? entry.family, id, in: rect, down: down, on: on || self == .led(true), hot: hot, off: off,
+                colors: entry.colors, ink: entry.colors.contains(.keyInk) ? .keyInk : nil, state: state())
+            let fittings = ["lamp", "trim", "dimple", "socket", "capSocket", "tray", "casing"]
+            let isKept = match == .family && fittings.contains(entry.family) && SkinTheme.current.isScripted(entry.family)
+            if match != .none && !isKept { return match }
         }
         let key = Model(
             part: self, material: material, theme: SkinTheme.current.id, width: rect.width,
             height: rect.height,
-            radius: min(radius, rect.width / 2, rect.height / 2), down: down, hot: hot)
+            radius: min(radius, rect.width / 2, rect.height / 2), down: down || sunk, hot: hot)
         let document: CGPDFDocument
         if let existing = Self.cache[key] {
             document = existing
