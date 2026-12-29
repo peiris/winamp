@@ -66,7 +66,7 @@ extension Surface {
     }
 
     func footerKey(_ id: String, _ title: String, in face: R, enabled: Bool = true, active: Bool = false) {
-        let menu = id == "libraryMenu"
+        let menu = id == "libraryMenu" || id == "Manage"
         let down =
             pressed == id || (app.popup.owner === self && app.popup.lists.first?.accessibilityLabel() == id)
         let hot = enabled && hover == id
@@ -91,7 +91,7 @@ extension Surface {
         let font = skinFont(.buttons, "ArialMT", size)
         let width = ceil((title as NSString).size(withAttributes: [.font: font]).width)
         let plain = id == "any" || id == "find" || id.hasPrefix("Smart:")
-        let hasIcon = !plain && face.width >= width + (menu ? 30 : 19)
+        let hasIcon = !plain && face.width >= width + (menu ? 34 : 19)
         let extra: CGFloat = (hasIcon ? title.isEmpty ? 9.5 : 14.5 : 0) + (menu ? 11 : 0)
         let y = face.midY + (down || active ? 0.6 : 0)
         let start = face.midX - (width + extra) / 2

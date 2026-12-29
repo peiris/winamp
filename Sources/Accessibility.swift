@@ -30,6 +30,9 @@ final class SkinControl: NSAccessibilityElement {
         if let table = surface as? LibraryView, let i = table.suggestions.index(for: id) {
             return table.suggestions.items[i]
         }
+        if let table = surface as? LibraryView, let i = table.additions.index(for: id) {
+            return table.additions.items[i].title
+        }
         if let table = surface as? LibraryView, id.hasPrefix("row"), let i = Int(id.dropFirst(3)),
             table.rows.indices.contains(i)
         {

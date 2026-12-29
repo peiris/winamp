@@ -46,10 +46,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     var collapsed = Set<String>()
     let search = PlayerField(frame: .zero)
     let suggestions = SearchSuggestions()
+    let additions = PlaylistSearch()
     var searchBar: LibrarySearch {
+        let modes = !isQueue && section == "YouTube"
         var bar =
-            skinLayout?.part("search").map { LibrarySearch($0.frame, showsModes: section == "YouTube") }
-            ?? LibrarySearch(left: left, width: w, showsModes: section == "YouTube")
+            skinLayout?.part("search").map { LibrarySearch($0.frame, showsModes: modes) }
+            ?? LibrarySearch(left: isQueue ? 193 : left, width: w, showsModes: modes)
         if section == "Podcasts" { bar.prompt = "Search podcasts" }
         return bar
     }
@@ -86,39 +88,42 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     init(queue: Bool) {
         isQueue = queue
         super.init(frame: .zero)
-        if !queue {
-            search.delegate = self
-            search.target = self
-            search.action = #selector(submit)
-            search.setAccessibilityLabel(LibrarySearch.prompt)
-            search.setAccessibilityPlaceholderValue(LibrarySearch.prompt)
-            addSubview(search)
-        }
+        search.delegate = self
+        search.target = self
+        search.action = #selector(submit)
+        search.setAccessibilityLabel(LibrarySearch.prompt)
+        search.setAccessibilityPlaceholderValue(LibrarySearch.prompt)
+        addSubview(search)
     }
     required init?(coder: NSCoder) { fatalError() }
     override func layout() {
         super.layout()
-        guard !isQueue else { return }
-        search.isHidden = skinLayout != nil && skinLayout?.part("search") == nil
+        search.isHidden = expandedHeight != nil || skinLayout != nil && skinLayout?.part("search") == nil
         search.frame = searchBar.editor
     }
     func controlTextDidChange(_ notification: Notification) {
         setNeedsDisplay(searchBar.bounds)
-        if section != "Podcasts" { suggestions.update(in: self) }
+        if isQueue {
+            additions.update(in: self)
+        } else if section != "Podcasts" {
+            suggestions.update(in: self)
+        }
     }
     func controlTextDidEndEditing(_ notification: Notification) {
         setNeedsDisplay(searchBar.bounds)
-        guard !suggestions.items.isEmpty else {
+        guard !suggestions.items.isEmpty || additions.isOpen else {
             suggestions.dismiss(in: self)
+            additions.dismiss(in: self)
             return
         }
         // NSWindow ends editing before sending mouseDown. Let that event
         // identify a pressed suggestion before deciding whether to dismiss.
         DispatchQueue.main.async { [weak self] in
             guard let self, self.search.currentEditor() == nil,
-                self.suggestions.index(for: self.pressed) == nil
+                self.suggestions.index(for: self.pressed) == nil, self.additions.index(for: self.pressed) == nil
             else { return }
             self.suggestions.dismiss(in: self)
+            self.additions.dismiss(in: self)
         }
     }
     func controlTextDidBeginEditing(_ notification: Notification) {
@@ -130,6 +135,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         guard !textView.hasMarkedText() else { return false }
+        if isQueue { return additions.handle(selector, in: self) }
         if suggestions.handle(selector, in: self) { return true }
         // Return moves keyboard navigation to the results. AppKit's normal
         // single-line field action would select the query again after submission.
@@ -139,6 +145,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     private func clearSearch() {
         suggestions.dismiss(in: self)
+        additions.dismiss(in: self)
         search.stringValue = ""
         if section == "Podcasts" { findPodcasts("") }
         if showingResults {
@@ -151,6 +158,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         window?.makeFirstResponder(search)
     }
     @objc func submit() {
+        if isQueue {
+            window?.makeFirstResponder(search)
+            additions.submit(in: self)
+            return
+        }
         suggestions.dismiss(in: self)
         let text = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if section == "Podcasts" {
@@ -402,8 +414,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         menubar(isQueue ? ["File", "Playlist", "Sort", "Help"] : ["Library.File", "Library.View", "Help"])
         if !isQueue {
             paintSidebar()
-            paintSearch()
         }
+        if !search.isHidden { paintSearch() }
         let table = tableRect
         paintTable()
         if isQueue {
@@ -417,7 +429,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         hit("resize", R(w - 20.5, h - 20.5, 20.5, 20.5))
         paintOver()
     }
-    override func paintOver() { if !isQueue { suggestions.draw(in: self) } }
+    override func paintOver() {
+        if isQueue { additions.draw(in: self) } else { suggestions.draw(in: self) }
+    }
     func paintSearch() { searchBar.draw(in: self, filter: musicFilter) }
     func paintTable() {
         let table = tableRect
@@ -572,6 +586,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     override func scrollWheel(with event: NSEvent) {
         suggestions.dismiss(in: self)
+        additions.dismiss(in: self)
         if !isQueue && scrollPart(event) { return }
         let steps = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 8 : event.scrollingDeltaY
         if steps != 0 { offset = min(maxOffset, max(0, offset - Int(steps.rounded(.awayFromZero)))) }
@@ -581,18 +596,20 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     override func mouseMoved(with event: NSEvent) {
         super.mouseMoved(with: event)
         if !suggestions.items.isEmpty { suggestions.highlight(hover) }
+        if additions.isOpen { additions.highlight(hover) }
     }
     override func mouseDown(with event: NSEvent) {
         // The field's small inset leaves space for the top and bottom glass bevels.
-        if !isQueue {
+        if !search.isHidden {
             let p = point(event)
             let bar = searchBar
             let id = target(p)
-            if suggestions.index(for: id) != nil {
+            if suggestions.index(for: id) != nil || additions.index(for: id) != nil {
                 pressed = id
                 needsDisplay = true
                 return
             }
+            if id == "results" { return }
             if (id.isEmpty && bar.field.contains(p)) || (bar.clear.contains(p) && search.stringValue.isEmpty)
             {
                 pressed = "inactive"
@@ -600,6 +617,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 return
             }
             suggestions.dismiss(in: self)
+            if id != "searchSubmit" { additions.dismiss(in: self) }
         }
         super.mouseDown(with: event)
     }
@@ -692,6 +710,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             suggestions.submit(i, in: self, enqueue: event.modifierFlags.contains(.shift))
             return
         }
+        if let i = additions.index(for: id) {
+            additions.choose(i, in: self, play: event.clickCount == 2)
+            window?.makeFirstResponder(search)
+            search.currentEditor()?.selectedRange = NSRange(location: search.stringValue.utf16.count, length: 0)
+            return
+        }
         if id.hasPrefix("music:"), let kind = YouTubeMusic.Filter(rawValue: String(id.dropFirst(6))) {
             musicFilter = kind
             let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -749,6 +773,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     override func rightMouseDown(with event: NSEvent) {
         suggestions.dismiss(in: self)
+        additions.dismiss(in: self)
         window?.makeKey()
         let id = target(point(event))
         if id.hasPrefix("row"), let i = Int(id.dropFirst(3)) {

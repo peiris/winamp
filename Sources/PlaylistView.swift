@@ -38,13 +38,14 @@ extension LibraryView {
     }
 
     func paintPlaylistButtons() {
-        let footer = Footer(size, leftWidth: 194.5)
+        let roomy = size.width >= 520
+        let footer = Footer(size, leftWidth: roomy ? 268 : 194.5)
         footer.draw()
         footerBank(
             footer.left.insetBy(dx: 6, dy: 5),
             keys: [
-                ("Add", "Add", 42), ("Rem", "Rem", 45.5), ("Sel", "Sel", 37), ("Misc", "Misc", 47),
-            ])
+                ("Add", "Add", 60), ("Rem", "Rem", 62), ("Sel", "Sel", 58), ("Misc", "Misc", 66),
+            ], symbolsOnly: !roomy)
         let actions = footer.actions.insetBy(dx: 6, dy: 5)
         let manage = R(actions.maxX - 113, actions.minY, 113, actions.height)
         let lcd = R(actions.minX, actions.minY, min(134.5, manage.minX - actions.minX - 3.5), actions.height)

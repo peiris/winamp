@@ -24,6 +24,7 @@ extension App: NSMenuDelegate {
             "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
+            "Add": "Add", "Rem": "Remove", "Sel": "Select", "Misc": "Miscellaneous",
             "searchSubmit": "Search YouTube", "searchClear": "Clear search",
             "libraryMenu": "Library menu", "playSelection": "Play selection",
             "external": "Open on YouTube", "fullscreen": "Fullscreen", "normalVideo": "Video size 1×", "doubleVideo": "Video size 2×",

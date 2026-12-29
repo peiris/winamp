@@ -204,6 +204,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) { refresh() }
     func windowDidResignKey(_ notification: Notification) {
         if notification.object as? NSWindow === lib { library.suggestions.dismiss(in: library) }
+        if notification.object as? NSWindow === list { playlist.additions.dismiss(in: playlist) }
         refresh()
     }
     func applicationDidBecomeActive(_ notification: Notification) { refresh() }
