@@ -80,7 +80,7 @@ final class Catalog {
     func load() {
         guard !app.testing else { return }
         if let data = try? Data(contentsOf: file) {
-            if let saved = try? JSONDecoder().decode(Store.self, from: data) {
+            if let saved = try? JSONDecoder.saved.decode(Store.self, from: data) {
                 store = saved
             } else {
                 let copy = folder.appendingPathComponent("Catalog-unreadable.json")
@@ -96,9 +96,7 @@ final class Catalog {
     }
     func save() throws {
         guard changed else { return }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(store).write(to: file, options: .atomic)
+        try JSONEncoder.saved.encode(store).write(to: file, options: .atomic)
         changed = false
     }
 
@@ -160,7 +158,7 @@ final class Catalog {
                 DispatchQueue.main.async { self?.accept(ready) }
             }
             for url in files {
-                guard
+                guard url.isRegularFile,
                     let date = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date,
                     known[url.path] != date.timeIntervalSince1970
                 else { continue }
@@ -168,7 +166,9 @@ final class Catalog {
                 song.modified = date.timeIntervalSince1970
                 autoreleasepool {
                     if let file = try? TagFile(url) { song.tags = file.tags }
-                    if let audio = try? AVAudioFile(forReading: url), audio.length > 0 {
+                    if let audio = try? AVAudioFile(forReading: url), audio.length > 0,
+                        audio.processingFormat.sampleRate >= 1
+                    {
                         song.duration = Double(audio.length) / audio.processingFormat.sampleRate
                     }
                 }
@@ -277,7 +277,7 @@ final class Catalog {
             if data == nil, url.isFileURL {
                 data = (try? TagFile(url))?.art ?? Self.folderPicture(url)
             } else if data == nil, let remote {
-                data = try? await URLSession.shared.data(from: remote).0
+                data = try? await Download.data(from: remote, limit: 20_000_000)
                 if let found = data, NSImage(data: found) != nil {
                     try? FileManager.default.createDirectory(
                         at: saved.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -354,14 +354,14 @@ final class Catalog {
         if let small = item.artworkUrl100,
             let url = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb"))
         {
-            art = try? await URLSession.shared.data(from: url).0
+            art = try? await Download.data(from: url, limit: 20_000_000)
         }
         return (values, art)
     }
     func itunes<Reply: Decodable>(_ query: [String: String]) async throws -> Reply {
         var address = URLComponents(string: "https://itunes.apple.com/search")!
         address.queryItems = query.map { URLQueryItem(name: $0, value: $1) }
-        let (data, _) = try await URLSession.shared.data(from: address.url!)
+        let data = try await Download.data(from: address.url!, limit: 5_000_000)
         return try JSONDecoder().decode(Reply.self, from: data)
     }
 
@@ -542,7 +542,7 @@ struct SmartList: Codable {
         guard let value else { return false }
         switch rule.test {
         case .atMost: return value <= limit
-        case .equals: return rule.field == .minutes || rule.field == .added || rule.field == .played ? Int(value) == Int(limit) : value == limit
+        case .equals: return rule.field == .minutes || rule.field == .added || rule.field == .played ? value.rounded(.towardZero) == limit.rounded(.towardZero) : value == limit
         case .lacks: return value != limit
         default: return value >= limit
         }

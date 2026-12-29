@@ -60,7 +60,7 @@ struct SkinRow {
         for name in ["title", "artist", "song", "album", "year", "genre", "duration"] {
             result[name] = text(name[...]) ?? ""
         }
-        result["seconds"] = duration ?? 0
+        result["seconds"] = duration.flatMap { $0.isFinite ? $0 : nil } ?? 0
         result["cover"] = app.catalog.art(track) != nil
         return result
     }

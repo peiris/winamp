@@ -61,6 +61,13 @@ private func contrasting(_ surface: Int, _ preferred: Int? = nil) -> Int {
     return level > 0.179 ? 0x000000 : 0xffffff
 }
 
+extension String {
+    var oneLine: String {
+        components(separatedBy: .newlines.union(.controlCharacters)).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+    }
+}
+
 // A skin is a folder, or a zip of one, holding skin.json and the files it names.
 struct SkinFile {
     static let fileName = "skin.json"
@@ -125,12 +132,12 @@ struct SkinFile {
         if let format = root["format"] as? Int, format > 1 {
             throw SkinError("This skin needs a newer version of winamp")
         }
-        let title = (root["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (root["name"] as? String ?? "").oneLine
         guard !title.isEmpty, title.count <= 60 else {
             throw SkinError("skin.json: \"name\" must have 1 to 60 characters")
         }
         name = title
-        author = root["author"] as? String ?? ""
+        author = String((root["author"] as? String ?? "").oneLine.prefix(200))
         for key in root.keys.sorted()
         where ![
             "format", "name", "author", "colors", "corners", "art", "layout", "windows", "fonts", "sounds",
@@ -267,16 +274,22 @@ struct SkinFile {
             if let image = options["image"] as? String {
                 guard Self.isSafe(image, Self.imageTypes), !image.lowercased().hasSuffix(".svg"),
                     let rows = options["characters"] as? [String], !rows.isEmpty,
-                    let cell = options["cell"] as? [Double], cell.count == 2, min(cell[0], cell[1]) >= 1
+                    let cell = options["cell"] as? [Double], cell.count == 2, cell.allSatisfy({ (1...4800).contains($0) })
                 else { throw wrong("needs an image, its rows of characters and the cell as [width, height]") }
                 var face = Face(file: image)
+                func number(_ value: Double, _ range: ClosedRange<Double>, _ name: String) throws -> CGFloat {
+                    guard range.contains(value) else {
+                        throw wrong("needs \(name) from \(range.lowerBound) to \(range.upperBound)")
+                    }
+                    return value
+                }
                 face.rows = rows
                 face.cell = NSSize(width: cell[0], height: cell[1])
-                face.spacing = options["spacing"] as? Double ?? 0
+                face.spacing = try number(options["spacing"] as? Double ?? 0, -4800...4800, "spacing")
                 for (letter, width) in options["widths"] as? [String: Double] ?? [:] {
-                    if let c = letter.first { face.widths[c] = width }
+                    if let c = letter.first { face.widths[c] = try number(width, 0...4800, "widths") }
                 }
-                face.height = (options["height"] as? Double).map { max(1, $0) }
+                face.height = try (options["height"] as? Double).map { try number($0, 1...1200, "height") }
                 face.tint = options["tint"] as? Bool ?? false
                 fonts[key] = face
                 continue
@@ -353,8 +366,8 @@ struct SkinFile {
             }
             let scale = options["scale"] as? Double ?? 1
             let slice = options["slice"] as? [Double] ?? []
-            guard scale > 0, scale <= 16 else {
-                throw SkinError("skin.json: art \"\(key)\" needs a scale from 0 to 16")
+            guard (0.01...16).contains(scale) else {
+                throw SkinError("skin.json: art \"\(key)\" needs a scale from 0.01 to 16")
             }
             guard options["slice"] == nil || (slice.count == 4 && slice.allSatisfy { $0 >= 0 }) else {
                 throw SkinError("skin.json: art \"\(key)\" needs slice as [top, right, bottom, left]")
@@ -395,6 +408,7 @@ struct SkinFile {
             motion.fps = fps
         }
         motion.spin = options["spin"] as? Double ?? 0
+        guard abs(motion.spin) <= 36_000 else { throw wrong("needs spin from -36000 to 36000") }
         if let value = options["follow"] {
             guard let follow = value as? String, SkinMotion.values.contains(follow) else {
                 throw wrong("needs follow to be one of " + SkinMotion.values.joined(separator: ", "))
@@ -403,7 +417,9 @@ struct SkinFile {
         }
         func pair(_ name: String) throws -> [CGFloat] {
             guard let value = options[name] else { return [] }
-            guard let list = value as? [Double], list.count == 2, motion.follow != nil else {
+            guard let list = value as? [Double], list.count == 2, motion.follow != nil,
+                list.allSatisfy({ abs($0) <= 100_000 })
+            else {
                 throw wrong("needs \(name) as two numbers, together with follow")
             }
             return list.map { CGFloat($0) }
@@ -427,12 +443,15 @@ struct SkinFile {
     func theme(in folder: URL) throws -> SkinTheme {
         let base = folder.resolvingSymlinksInPath().path + "/"
         var contents = [String: Data]()
+        var total = 0
         for file in files {
             let url = folder.appendingPathComponent(file).resolvingSymlinksInPath()
-            guard url.path.hasPrefix(base),
+            guard url.path.hasPrefix(base), url.isRegularFile,
                 let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
             else { throw SkinError(file + " is missing from the skin folder") }
             guard size <= Self.fileLimit else { throw SkinError(file + " is larger than 16 MB") }
+            total += size
+            guard total <= SkinArchive.limit else { throw SkinError("The files of this skin are larger than 128 MB") }
             contents[file] = try Data(contentsOf: url)
         }
         func reading<T>(_ file: String, _ body: (Data) throws -> T) throws -> T {

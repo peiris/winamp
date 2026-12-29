@@ -9,7 +9,9 @@ final class ModernSkin {
         var children: [Node] = []
         subscript(_ key: String) -> String? { values[key] }
         func number(_ key: String) -> CGFloat? {
-            values[key].flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }.map { CGFloat($0) }
+            values[key].flatMap { Double($0.trimmingCharacters(in: .whitespaces)) }.flatMap {
+                $0.isFinite ? CGFloat(min(100_000, max(-100_000, $0))) : nil
+            }
         }
         func flag(_ key: String) -> Bool { values[key] == "1" || values[key]?.lowercased() == "true" }
     }
@@ -45,6 +47,9 @@ final class ModernSkin {
     private var cuts = [String: CGImage]()
     private var madeFonts = [String: String]()
     private var nodes = 0
+    private var remaining = 16 << 20
+    private var pixels = SkinBuilder.pixelLimit
+    private var visits = 0
     private var hidden = Set<String>()
     private var sent = [String: [String: String]]()
     private var scoped = [String: [String: [String: String]]]()
@@ -76,7 +81,7 @@ final class ModernSkin {
     }
 
     func convert(_ fallback: String) throws {
-        let tree = try load(root + "skin.xml", depth: 0)
+        let tree = try load(root + "skin.xml", level: 0, inside: [])
         var info = [String: String]()
         var themes: [Node] = []
         func collect(_ node: Node) {
@@ -152,59 +157,131 @@ final class ModernSkin {
         try out.finish(info["name"] ?? fallback, author: info["author"] ?? "")
     }
 
+    private struct Tag {
+        let range: Range<Int>
+        let isEnd: Bool
+        let name: String
+        let values: [String: String]
+        let isWhole: Bool
+    }
     // Winamp accepts XML that is not well formed, so read it one tag at a time.
-    private func load(_ path: String, depth: Int) throws -> [Node] {
-        guard depth < 12, let name = files[path.lowercased()] else { return [] }
-        let data = try archive.read(name, limit: 4 << 20)
-        var text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
-        while let start = text.range(of: "<!--") {
-            let end =
-                text.range(of: "-->", range: start.upperBound..<text.endIndex)?.upperBound ?? text.endIndex
-            text.removeSubrange(start.lowerBound..<end)
+    private static func tag(_ text: [UInt8], at start: Int) -> Tag? {
+        func isName(_ byte: UInt8) -> Bool {
+            switch byte {
+            case 48...58, 65...90, 95, 97...122, 45, 46, 128...: true
+            default: false
+            }
         }
+        func string(_ range: Range<Int>) -> String { String(decoding: text[range], as: UTF8.self) }
+        var at = start + 1
+        let isEnd = at < text.count && text[at] == 47
+        if isEnd { at += 1 }
+        guard at < text.count, (65...90).contains(text[at]) || (97...122).contains(text[at]) else { return nil }
+        let first = at
+        while at < text.count, isName(text[at]) { at += 1 }
+        let name = string(first..<at).lowercased()
+        var values = [String: String]()
+        var word: Range<Int>?
+        var assigns = false
+        let limit = min(text.count, start + 16_384)
+        while at < limit {
+            let byte = text[at]
+            if byte == 62 {
+                return Tag(range: start..<at + 1, isEnd: isEnd, name: name, values: values, isWhole: text[at - 1] == 47)
+            }
+            if byte == 34 || byte == 39 {
+                guard let end = text[(at + 1)..<limit].firstIndex(of: byte) else { return nil }
+                if assigns, let word { values[string(word).lowercased()] = string(at + 1..<end) }
+                (word, assigns) = (nil, false)
+                at = end + 1
+            } else if isName(byte) {
+                let begin = at
+                while at < limit, isName(text[at]) { at += 1 }
+                (word, assigns) = (begin..<at, false)
+            } else {
+                if byte == 61, word != nil, !assigns {
+                    assigns = true
+                } else if ![32, 9, 10, 13].contains(byte) {
+                    (word, assigns) = (nil, false)
+                }
+                at += 1
+            }
+        }
+        return nil
+    }
+    private static func withoutComments(_ data: Data) -> Data {
+        var result = Data()
+        var at = data.startIndex
+        while let start = data.range(of: Data("<!--".utf8), in: at..<data.endIndex) {
+            result += data[at..<start.lowerBound]
+            at = data.range(of: Data("-->".utf8), in: start.upperBound..<data.endIndex)?.upperBound ?? data.endIndex
+        }
+        return result + data[at...]
+    }
+    private func load(_ path: String, level: Int, inside: Set<String>) throws -> [Node] {
+        guard inside.count < 12, !inside.contains(path.lowercased()), let name = files[path.lowercased()] else {
+            return []
+        }
+        let inside = inside.union([path.lowercased()])
+        let data = Self.withoutComments(try archive.read(name, limit: min(remaining, 4 << 20)))
+        remaining -= max(1000, data.count)
+        guard remaining > 0 else { throw SkinError("The skin is too complex") }
+        let text = Array((String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? "").utf8)
         let folder = path.contains("/") ? String(path[...path.lastIndex(of: "/")!]) : ""
         var stack = [Node(name: "", values: [:])]
         func close() {
             let node = stack.removeLast()
             stack[stack.count - 1].children.append(node)
         }
-        var last = text.startIndex
-        for match in text.matches(of: /<(\/?)([A-Za-z][\w:.\-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/) {
+        var last = 0
+        var at = 0
+        var broken = 0
+        while let start = text[at...].firstIndex(of: 60) {
+            guard let tag = Self.tag(text, at: start) else {
+                broken += 1
+                guard broken < 5000 else { throw SkinError("The skin is too complex") }
+                at = start + 1
+                continue
+            }
+            at = tag.range.upperBound
             nodes += 1
             guard nodes < 200_000 else { throw SkinError("The skin is too complex") }
-            let tag = match.output.2.lowercased()
-            if match.output.1 == "/" {
-                let words = text[last..<match.range.lowerBound].trimmingCharacters(
-                    in: .whitespacesAndNewlines)
-                if let index = stack.lastIndex(where: { $0.name == tag }), index > 0 {
+            if tag.isEnd {
+                let words = String(decoding: text[last..<tag.range.lowerBound], as: UTF8.self)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if let index = stack.lastIndex(where: { $0.name == tag.name }), index > 0 {
                     if !words.isEmpty && stack[index].children.isEmpty {
                         stack[index].values["text"] = stack[index].values["text"] ?? words
                     }
                     while stack.count > index { close() }
                 }
-                last = match.range.upperBound
+                last = at
                 continue
             }
-            last = match.range.upperBound
-            var values = [String: String]()
-            for pair in match.output.3.matches(of: /([\w:.\-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/) {
-                values[pair.output.1.lowercased()] = String(pair.output.2 ?? pair.output.3 ?? "")
-            }
-            if tag == "include" {
-                if values["file"]?.lowercased().contains("classicpro") == true { addOn = true }
-                if let file = values["file"], let found = find(file, from: folder) {
-                    stack[stack.count - 1].children += try load(found, depth: depth + 1)
+            last = at
+            if tag.name == "include" {
+                if tag.values["file"]?.lowercased().contains("classicpro") == true { addOn = true }
+                if let file = tag.values["file"], let found = find(file, from: folder) {
+                    stack[stack.count - 1].children += try load(found, level: level + stack.count, inside: inside)
                 }
                 continue
             }
-            stack.append(Node(name: tag, values: values))
-            if match.output.3.hasSuffix("/") { close() }
+            while stack.count > 1, level + stack.count > 200 { close() }
+            stack.append(Node(name: tag.name, values: tag.values))
+            if tag.isWhole { close() }
         }
         while stack.count > 1 { close() }
         return stack[0].children
     }
+    private func spend(_ width: CGFloat, _ height: CGFloat) -> Bool {
+        let area = max(0, width) * max(0, height)
+        guard area <= CGFloat(pixels) else { return false }
+        pixels -= Int(area)
+        return true
+    }
     // Paths can use backslashes, any letter case, and the skin's own folder name.
     private func find(_ path: String, from folder: String) -> String? {
+        guard path.utf8.count < 1000 else { return nil }
         var pieces = path.replacingOccurrences(of: "\\", with: "/").lowercased().split(separator: "/")
             .map(String.init).filter { $0 != "." }
         let direct = (root + pieces.joined(separator: "/")).lowercased()
@@ -226,8 +303,10 @@ final class ModernSkin {
         guard let file = node?["file"] ?? (id.contains(".") ? id : nil), let found = find(file, from: root)
         else { return nil }
         if sheets[found] == nil {
-            sheets[found] = (try? archive.read(files[found]!, limit: SkinFile.fileLimit)).flatMap(
-                SkinBuilder.decode)
+            guard let sheet = (try? archive.read(files[found]!, limit: SkinFile.fileLimit)).flatMap(SkinBuilder.decode),
+                spend(CGFloat(sheet.width), CGFloat(sheet.height))
+            else { return nil }
+            sheets[found] = sheet
         }
         guard let sheet = sheets[found] else { return nil }
         let x = node?.number("x") ?? 0
@@ -258,8 +337,8 @@ final class ModernSkin {
         }
     }
     private func tinted(_ image: CGImage, _ group: String?) -> CGImage {
-        guard let tint = tint(group) else { return image }
         let size = NSSize(width: image.width, height: image.height)
+        guard let tint = tint(group), spend(size.width, size.height) else { return image }
         return SkinBuilder.compose(size) { context, draw in
             draw(image, R(origin: .zero, size: size))
             guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return }
@@ -364,15 +443,20 @@ final class ModernSkin {
     }
     private static func plays(_ node: Node) -> Bool { node["action"]?.lowercased() == "play" }
     private func carries(
-        _ node: Node, depth: Int = 0, skips: (Node) -> Bool = { _ in false }, _ test: (Node) -> Bool
+        _ node: Node, skips: (Node) -> Bool = { _ in false }, _ test: (Node) -> Bool
     ) -> Bool {
-        if test(node) { return true }
-        guard depth < 16, !skips(node) else { return false }
-        let ids = [
-            node.name == "group" ? node["id"]?.lowercased() : kinds[node.name], node["content"]?.lowercased(),
-        ]
-        let inner = node.children + ids.compactMap { $0.flatMap { groups[$0] } }
-        return inner.contains { carries($0, depth: depth + 1, skips: skips, test) }
+        var seen = Set<String>()
+        func search(_ node: Node, _ depth: Int) -> Bool {
+            visits += 1
+            if test(node) { return true }
+            guard depth < 200, visits < 2_000_000, !skips(node) else { return false }
+            let ids = [
+                node.name == "group" ? node["id"]?.lowercased() : kinds[node.name], node["content"]?.lowercased(),
+            ].compactMap { $0 }.filter { seen.insert($0).inserted }
+            return node.children.contains { search($0, depth + 1) }
+                || ids.contains { groups[$0].map { search($0, depth + 1) } ?? false }
+        }
+        return search(node, 0)
     }
 
     private func fill(_ window: SkinWindow, _ layout: Node, _ whole: Place) throws {
@@ -491,6 +575,9 @@ final class ModernSkin {
             if !hit.isEmpty && (picture.options.isEmpty || tiled) {
                 let tile = NSSize(width: picture.image.width, height: picture.image.height)
                 let size = tiled ? NSSize(width: ceil(r.width), height: ceil(r.height)) : tile
+                guard spend(size.width, size.height),
+                    size.width / tile.width * size.height / tile.height < 100_000
+                else { continue }
                 picture.options = [:]
                 picture.image =
                     SkinBuilder.compose(size) { context, draw in
@@ -566,7 +653,8 @@ final class ModernSkin {
     }
 
     private func walk(_ list: [Node], _ parent: Place, _ window: SkinWindow, depth: Int) throws {
-        guard depth < 24 else { return }
+        visits += list.count
+        guard depth < 24, visits < 2_000_000 else { return }
         for original in list where count < 6000 {
             var node = original
             let id = (node["id"] ?? "").lowercased()
@@ -643,6 +731,7 @@ final class ModernSkin {
                 let area = place(node, in: parent, nil)
                 let filled = node["filled"] == "1"
                 let size = filled ? NSSize(width: 4, height: 4) : area.frame.integral.size
+                guard spend(size.width, size.height) else { continue }
                 let box = SkinBuilder.compose(size) { context, _ in
                     let ink = NSColor(srgb: SkinFile.color(color)!).cgColor
                     context.setFillColor(ink)
@@ -819,7 +908,9 @@ final class ModernSkin {
         _ options: SkinBuilder.Options = [:], art: SkinBuilder.Options = [:]
     ) throws {
         guard var image else { return }
-        if let clip, node["sysregion"]?.lowercased() == "and", art.isEmpty {
+        if let clip, node["sysregion"]?.lowercased() == "and", art.isEmpty,
+            spend(place.frame.width, place.frame.height)
+        {
             let size = place.frame.integral.size
             image =
                 SkinBuilder.compose(size) { context, draw in
@@ -997,11 +1088,12 @@ final class ModernSkin {
             out.fonts[name] = ["file": target, "scale": 0.8]
         } else {
             guard let sheet = image(node["file"]), let width = node.number("charwidth"),
-                let height = node.number("charheight"), width >= 1, height >= 1
+                let height = node.number("charheight"), (3...1000).contains(width),
+                (3...1000).contains(height), CGFloat(sheet.width * sheet.height) / (width * height) < 4096
             else { return nil }
             out.fonts[name] = [
                 "image": try out.write(sheet), "cell": [width, height], "height": height,
-                "spacing": node.number("hspacing") ?? 0,
+                "spacing": max(-1000, min(1000, node.number("hspacing") ?? 0)),
                 "characters": [
                     SkinBuilder.letters, "0123456789….:()-'!_+\\/[]^&%,=$#", "ÅÖÄ?*",
                 ],

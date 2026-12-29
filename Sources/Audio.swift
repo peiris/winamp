@@ -30,6 +30,7 @@ final class Deck {
     }
     var finished: (() -> Void)?
     var interrupted: (() -> Void)?
+    static let rates = 1000.0...1_000_000
     static let frequencies: [Float] = [70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 
     private static let observe: AURenderCallback = { info, flags, time, _, frames, buffers in
@@ -42,9 +43,10 @@ final class Deck {
     }
 
     init(_ url: URL) throws {
+        guard url.isRegularFile else { throw CocoaError(.fileReadUnknown) }
         file = try AVAudioFile(forReading: url)
         rate = file.processingFormat.sampleRate
-        guard file.length > 0, rate > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        guard file.length > 0, Self.rates.contains(rate) else { throw CocoaError(.fileReadCorruptFile) }
         engine.attach(node)
         engine.attach(equalizer)
         engine.connect(node, to: equalizer, format: file.processingFormat)

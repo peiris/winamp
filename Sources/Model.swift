@@ -200,6 +200,7 @@ enum Playlist {
             if pair.count == 2 { names[String(pair[0])] = String(pair[1]) }
         }
         for var line in lines where !line.isEmpty {
+            if result.count == 100_000 { break }
             if line.hasPrefix("#EXTINF:") {
                 let fields = line.dropFirst(8).split(
                     separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
@@ -217,7 +218,7 @@ enum Playlist {
             }
             let start = result.count
             defer {
-                if result.count > start, let length, length.isFinite && length > 0 {
+                if result.count > start, let length, length > 0, length < 1e8 {
                     result[start].duration = length
                 }
                 title = nil
@@ -236,7 +237,7 @@ enum Playlist {
                     line.hasPrefix("file://")
                     ? URL(string: line)
                     : URL(fileURLWithPath: line, relativeTo: file.deletingLastPathComponent()).absoluteURL
-                if let url, url.isFileURL { result.append(Track(url, title: title)) }
+                if let url, url.isFileURL, isMedia(url) { result.append(Track(url, title: title)) }
             } else if let relative = URL(string: line, relativeTo: file)?.absoluteURL,
                 let link = Track.link(relative.absoluteString)
             {
@@ -259,9 +260,11 @@ enum Playlist {
             guard let data = try? Data(contentsOf: url) else { return [] }
             return parse(text(data), relativeTo: url)
         }
+        return isMedia(url) ? [Track(url)] : []
+    }
+    private static func isMedia(_ url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
-        let type = UTType(filenameExtension: ext)
-        return audio.contains(ext) || type?.conforms(to: .audiovisualContent) == true ? [Track(url)] : []
+        return audio.contains(ext) || UTType(filenameExtension: ext)?.conforms(to: .audiovisualContent) == true
     }
     // Winamp saves .m3u and .pls files in the Windows ANSI code page.
     static func text(_ data: Data) -> String {
@@ -271,17 +274,45 @@ enum Playlist {
     static func write(_ tracks: [Track]) -> String {
         "#EXTM3U\n"
             + tracks.map {
-                "#EXTINF:\(Int($0.duration ?? -1)),\($0.title.replacingOccurrences(of:"\n",with:" "))\n\($0.url.absoluteString)\n"
+                "#EXTINF:\($0.duration.map(wholeSeconds) ?? -1),"
+                    + $0.title.components(separatedBy: .newlines).joined(separator: " ") + "\n\($0.url.absoluteString)\n"
             }.joined()
     }
 }
+func wholeSeconds(_ seconds: Double) -> Int { seconds.isFinite ? Int(max(0, min(seconds, 1e8))) : 0 }
+
 func clockText(_ seconds: Double) -> String {
-    let t = seconds.isFinite ? Int(max(0, min(seconds, 1e8))) : 0
+    let t = wholeSeconds(seconds)
     return String(format: "%02d:%02d", t / 60, t % 60)
 }
 
 func trackTime(_ seconds: Double) -> String {
-    let time = seconds.isFinite ? Int(min(1e8, max(0, seconds))) : 0
+    let time = wholeSeconds(seconds)
     if time >= 3600 { return String(format: "%d:%02d:%02d", time / 3600, time / 60 % 60, time % 60) }
     return String(format: "%d:%02d", time / 60, time % 60)
+}
+
+extension URL {
+    var isRegularFile: Bool {
+        (try? resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+    }
+}
+
+extension JSONEncoder {
+    static var saved: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(
+            positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        return encoder
+    }
+}
+
+extension JSONDecoder {
+    static var saved: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        return decoder
+    }
 }

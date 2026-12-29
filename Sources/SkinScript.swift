@@ -53,6 +53,7 @@ final class SkinScript {
     private var epoch = 0
     private var updated = false
     private var failures = 0
+    private var slowDrawings = 0
     private var last = Date.distantPast
     private var began = Date()
     private var running = true
@@ -222,8 +223,8 @@ final class SkinScript {
             }
             change.x = number("x") ?? change.x
             change.y = number("y") ?? change.y
-            change.width = number("width").map { max(1, $0) } ?? change.width
-            change.height = number("height").map { max(1, $0) } ?? change.height
+            change.width = number("width").map { min(6000, max(1, $0)) } ?? change.width
+            change.height = number("height").map { min(6000, max(1, $0)) } ?? change.height
             change.opacity = number("opacity").map { min(1, max(0, $0)) } ?? change.opacity
             change.turn = number("turn") ?? change.turn
             change.frame = number("frame").map { Int($0) } ?? change.frame
@@ -238,7 +239,9 @@ final class SkinScript {
 
     @discardableResult
     func paint(_ name: String, in rect: R, state: [String: Any] = [:], track: Track? = nil) -> ArtMatch {
-        let data = try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys)
+        let data =
+            JSONSerialization.isValidJSONObject(state)
+            ? try? JSONSerialization.data(withJSONObject: state, options: .sortedKeys) : nil
         let state = data.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         let key = Self.key(name, rect.size, state)
         let kept = drawings[key].flatMap { $0.isLive || $0.epoch == epoch ? $0 : nil }
@@ -314,6 +317,8 @@ final class SkinScript {
         var reach: CGFloat?
         var width: CGFloat = 1
         var depth = 0
+        let start = CACurrentMediaTime()
+        defer { noteTime(CACurrentMediaTime() - start) }
         func paint(_ path: NSBezierPath) {
             guard let (colors, a, b) = ramp else {
                 path.paint(ink)
@@ -330,6 +335,7 @@ final class SkinScript {
         }
         for step in steps {
             guard let kind = step.first as? String else { continue }
+            if !SkinPreview.isRequested, CACurrentMediaTime() - start > Self.longest { break }
             let n = step.dropFirst().map { CGFloat(($0 as? Double) ?? 0) }
             func has(_ count: Int) -> Bool { n.count >= count && n.allSatisfy(\.isFinite) }
             func color(_ index: Int) -> NSColor? {
@@ -361,7 +367,7 @@ final class SkinScript {
             case "line" where has(4): line(n[0], n[1], n[2], n[3], ink, width)
             case "path" where step.count > 3:
                 let points = (step[1] as? [Double] ?? []).map { CGFloat($0) }
-                guard points.count >= 4 else { continue }
+                guard points.count >= 4, points.count <= 40_000 else { continue }
                 let path = NSBezierPath()
                 path.lineJoinStyle = .round
                 path.move(to: P(x: points[0], y: points[1]))
@@ -441,7 +447,20 @@ final class SkinScript {
         }
     }
 
+    // The engine's own time limit covers the script but not what it asks the player to draw.
+    private static let longest = 0.5
+    private func noteTime(_ time: Double) {
+        guard running, !SkinPreview.isRequested else { return }
+        if time > 0.1 { slowDrawings += 1 }
+        guard time > Self.longest || slowDrawings > 60 else { return }
+        report("its drawings take too long")
+        running = false
+        painters = []
+    }
+
     private static let prelude = """
+        delete globalThis.WebAssembly;
+        delete globalThis.SharedArrayBuffer;
         (() => {
           const act = __act, tracks = __tracks, measure = __measure;
           delete globalThis.__act; delete globalThis.__tracks; delete globalThis.__measure;

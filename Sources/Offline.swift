@@ -33,7 +33,9 @@ final class OfflineLibrary {
 
     // YouTube often has several uploads of one song, a few seconds apart in length.
     private func isSameSong(_ a: Track, _ b: Track) -> Bool {
-        guard let first = a.duration, let second = b.duration, abs(first - second) <= 15 else { return false }
+        guard a.youtube?.video != nil, b.youtube?.video != nil, let first = a.duration, let second = b.duration,
+            abs(first - second) <= 15
+        else { return false }
         return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedSame
     }
 
@@ -108,10 +110,10 @@ final class OfflineLibrary {
         var offset = 0
         var total = Int.max
         while offset < total {
-            let (data, response) = try await chunk(source, from: offset)
-            guard !data.isEmpty else { throw URLError(.zeroByteResource) }
-            try handle.write(contentsOf: data)
-            offset += data.count
+            let response = try await chunk(source, from: offset, to: handle)
+            let end = Int(try handle.offset())
+            guard end > offset else { throw URLError(.zeroByteResource) }
+            offset = end
             let range = response.value(forHTTPHeaderField: "Content-Range")
             total =
                 response.statusCode == 206
@@ -123,19 +125,21 @@ final class OfflineLibrary {
     }
 
     // YouTube slows whole-file requests to playback speed. Ranges of 10 MB arrive at full speed.
-    private nonisolated func chunk(_ source: URL, from offset: Int) async throws -> (Data, HTTPURLResponse) {
+    private nonisolated func chunk(_ source: URL, from offset: Int, to file: FileHandle) async throws -> HTTPURLResponse {
         var request = URLRequest(url: source, timeoutInterval: 30)
         request.setValue(YouTubeMusic.agent, forHTTPHeaderField: "User-Agent")
         request.setValue("bytes=\(offset)-\(offset + 9_999_999)", forHTTPHeaderField: "Range")
         var attempt = 1
         while true {
             do {
-                let (data, response) = try await session.data(for: request)
-                if (response as? HTTPURLResponse)?.statusCode == 403 { throw Refused() }
-                guard let http = response as? HTTPURLResponse,
-                    http.statusCode == 206 || (http.statusCode == 200 && offset == 0)
-                else { throw URLError(.badServerResponse) }
-                return (data, http)
+                try file.truncate(atOffset: UInt64(offset))
+                let (_, response) = try await Download.run(
+                    request, in: session, limit: 2_000_000_000 - offset, to: file)
+                if response.statusCode == 403 { throw Refused() }
+                guard response.statusCode == 206 || (response.statusCode == 200 && offset == 0) else {
+                    throw URLError(.badServerResponse)
+                }
+                return response
             } catch {
                 if attempt == 3 || error is Refused { throw error }
                 try await Task.sleep(for: .seconds(2 * attempt))

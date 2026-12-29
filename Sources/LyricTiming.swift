@@ -79,13 +79,14 @@ enum LyricTiming {
     static func parse(_ text: String) -> [LyricLine] {
         var shift = 0.0
         var lines: [(time: Double, text: String)] = []
-        for line in text.split(whereSeparator: \.isNewline) {
+        for line in text.split(whereSeparator: \.isNewline) where line.count < 1000 {
+            if lines.count > 2000 { break }
             if let offset = line.firstMatch(of: /^\[offset:\s*([+-]?\d+)\]/) {
-                shift = (Double(offset.1) ?? 0) / 1000
+                shift = max(-60, min(60, (Double(offset.1) ?? 0) / 1000))
             }
             var rest = line
             var times: [Double] = []
-            while let stamp = rest.prefixMatch(of: /\s*\[(\d+):(\d+(?:[.:]\d+)?)\]/) {
+            while let stamp = rest.prefixMatch(of: /\s*\[(\d{1,4}):(\d{1,4}(?:[.:]\d+)?)\]/) {
                 let seconds = Double(stamp.2.replacing(":", with: ".")) ?? 0
                 times.append((Double(stamp.1) ?? 0) * 60 + seconds)
                 rest = rest[stamp.range.upperBound...]
@@ -153,6 +154,7 @@ enum LyricTiming {
 
     // The longest run of words both agree on, never pairing a word with a repeat of it elsewhere in the song.
     private static func match(_ tokens: [Token], _ heard: [Heard]) -> [(Int, Int)] {
+        guard tokens.count * heard.count < 50_000_000 else { return [] }
         let width = heard.count + 1
         var score = [Float](repeating: 0, count: (tokens.count + 1) * width)
         var step = [UInt8](repeating: 0, count: score.count)

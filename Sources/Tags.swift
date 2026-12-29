@@ -91,6 +91,7 @@ struct TagFile {
 
     init(_ url: URL) throws {
         self.url = url
+        guard url.isRegularFile else { throw CocoaError(.fileReadUnknown) }
         data = try Data(contentsOf: url, options: .mappedIfSafe)
         let start = data.id3Length(at: 0)
         if data.word(start) == "fLaC" {
@@ -191,11 +192,14 @@ struct TagFile {
     private mutating func readGain(_ name: String, _ value: String) {
         let number = value.lowercased().replacingOccurrences(of: "db", with: "")
             .trimmingCharacters(in: .whitespaces)
+        guard let number = Double(number) else { return }
+        let gain: Double
         switch name.uppercased() {
-        case "REPLAYGAIN_TRACK_GAIN": tags.gain = Double(number) ?? tags.gain
-        case "R128_TRACK_GAIN": tags.gain = Double(number).map { $0 / 256 + 5 } ?? tags.gain
-        default: break
+        case "REPLAYGAIN_TRACK_GAIN": gain = number
+        case "R128_TRACK_GAIN": gain = number / 256 + 5
+        default: return
         }
+        if (-60...60).contains(gain) { tags.gain = gain }
     }
 
     private mutating func read(_ id3: ID3) {
@@ -245,7 +249,7 @@ struct TagFile {
     private func id3Pieces(_ changes: [TagField: String]) throws -> [Piece] {
         let start = data.id3Length(at: 0)
         let tag = try ID3(data).changed(changes)
-        guard let v1 = id3v1 else { return [.new(tag), .old(start..<data.count)] }
+        guard let v1 = id3v1, v1 >= start else { return [.new(tag), .old(start..<data.count)] }
         var old = Data(data.piece(v1..<data.count))
         func put(_ field: TagField, _ from: Int, _ length: Int) {
             guard let value = changes[field] else { return }
@@ -351,7 +355,7 @@ struct TagFile {
     private func flacPieces(_ changes: [TagField: String]) throws -> [Piece] {
         let start = data.id3Length(at: 0)
         let blocks = flacBlocks(start)
-        guard blocks.last?.last == true else { throw TagFailure("This FLAC file is damaged.") }
+        guard blocks.last?.last == true, blocks[0].type == 0 else { throw TagFailure("This FLAC file is damaged.") }
         let old = blocks.first { $0.type == 4 }
         let body = Comments(old.map { data.piece($0.body) } ?? Data()).changed(changes)
         guard body.count < 0xffffff else { throw TagFailure("The details are too long for this file.") }
@@ -437,7 +441,9 @@ struct TagFile {
             pages += 1
             at = next.range.upperBound
         }
-        guard packets.count == (opus ? 1 : 2), part.isEmpty else { return nil }
+        guard packets.count == (opus ? 1 : 2), part.isEmpty,
+            packets[0].starts(with: opus ? Data("OpusTags".utf8) : Data([3] + "vorbis".utf8))
+        else { return nil }
         return (packets, at, first.serial, pages, opus)
     }
     private mutating func readOgg() {
@@ -522,14 +528,16 @@ struct TagFile {
             } else if size == 0 {
                 size = range.upperBound - at
             }
-            guard size >= head, at + size <= range.upperBound else { break }
+            guard size >= head, size <= range.upperBound - at else { break }
             result.append(Atom(id: data.word(at + 4), range: at..<at + size, body: at + head..<at + size))
             at += size
         }
         return result
     }
     private func find(_ path: [String], _ range: Range<Int>) -> Atom? {
-        guard let atom = atoms(range, in: data).first(where: { $0.id == path[0] }) else { return nil }
+        guard let atom = atoms(range, in: data).first(where: { $0.id == path[0] }),
+            path[0] != "meta" || atom.body.count >= 4
+        else { return nil }
         guard path.count > 1 else { return atom }
         return find(Array(path.dropFirst()), atom.body.lowerBound + (path[0] == "meta" ? 4 : 0)..<atom.body.upperBound)
     }
@@ -614,10 +622,11 @@ struct TagFile {
         ]
     }
     private func shiftOffsets(in moov: inout Data, by shift: Int, after limit: Int) {
-        func walk(_ range: Range<Int>, _ body: inout Data) {
+        func walk(_ range: Range<Int>, _ body: inout Data, depth: Int = 0) {
+            guard depth < 8 else { return }
             for atom in atoms(range, in: body) {
                 switch atom.id {
-                case "trak", "mdia", "minf", "stbl": walk(atom.body, &body)
+                case "trak", "mdia", "minf", "stbl": walk(atom.body, &body, depth: depth + 1)
                 case "stco", "co64":
                     let wide = atom.id == "co64"
                     let start = atom.body.lowerBound + 8
@@ -625,7 +634,7 @@ struct TagFile {
                         let at = start + i * (wide ? 8 : 4)
                         guard at + (wide ? 8 : 4) <= atom.body.upperBound else { break }
                         let old = wide ? body.big(at) << 32 | body.big(at + 4) : body.big(at)
-                        guard old >= limit else { continue }
+                        guard old >= limit, old <= data.count else { continue }
                         let new = old + shift
                         body.replaceSubrange(
                             at..<at + (wide ? 8 : 4), with: (wide ? Data(big: new >> 32) : Data()) + Data(big: new & 0xffff_ffff))

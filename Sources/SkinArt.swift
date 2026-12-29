@@ -67,7 +67,14 @@ final class SkinArt {
         var pixels = image.size
         var source: CGImageSource?
         var delays = [Double]()
-        if !svg {
+        if svg {
+            guard !image.representations.contains(where: { $0 is NSBitmapImageRep || $0 is NSPDFImageRep }) else {
+                throw SkinError("is not an SVG drawing")
+            }
+            guard (1...16384).contains(pixels.width), (1...16384).contains(pixels.height) else {
+                throw SkinError("needs a size from 1 to 16384")
+            }
+        } else {
             guard let file = CGImageSourceCreateWithData(data as CFData, nil),
                 let info = CGImageSourceCopyPropertiesAtIndex(file, 0, nil) as? [CFString: Any],
                 let width = info[kCGImagePropertyPixelWidth] as? Int,
@@ -178,9 +185,10 @@ final class SkinArt {
         if isAnimated, let view = Surface.painting { view.animate(view.placed(rect), self) }
         let rect = cg.snapped(rect)
         let matrix = cg.deviceMatrix
-        let width = Int((rect.width * hypot(matrix.a, matrix.b)).rounded())
-        let height = Int((rect.height * hypot(matrix.c, matrix.d)).rounded())
-        guard width > 0, height > 0, max(width, height) <= 16384 else { return }
+        let across = (rect.width * hypot(matrix.a, matrix.b)).rounded()
+        let down = (rect.height * hypot(matrix.c, matrix.d)).rounded()
+        guard (1...16384).contains(across), (1...16384).contains(down), across * down <= 40_000_000 else { return }
+        let (width, height) = (Int(across), Int(down))
         let index = change?.frame.map { min(count - 1, max(0, $0)) } ?? frame(value)
         let key = "\(id) \(index) \(width) \(height)" as NSString
         guard let picture = Self.cache.object(forKey: key) ?? compose(rect.size, width, height, index) else {
@@ -233,6 +241,7 @@ final class SkinArt {
 
     private func compose(_ size: NSSize, _ width: Int, _ height: Int, _ index: Int) -> CGImage? {
         let isPlain = !tile && slice.isEmpty
+        guard !tile || size.width / units.width * size.height / units.height < 100_000 else { return nil }
         let across = isPlain ? CGFloat(width) : units.width * CGFloat(width) / size.width
         let down = isPlain ? CGFloat(height) : units.height * CGFloat(height) / size.height
         guard let image = picture(index, fitting: NSSize(width: across, height: down)),
@@ -275,10 +284,12 @@ final class SkinArt {
             {
                 let fit = min(1, target / max(1, low + high))
                 let a = (low * fit * scale).rounded()
-                let b = ((target - high * fit) * scale).rounded()
+                let b = max(a, ((target - high * fit) * scale).rounded())
+                // Dividing by the scale can round the edges past each other.
+                let inner = max(low, source - high)
                 return [
-                    (0...low, 0...a), (low...(source - high), a...max(a, b)),
-                    ((source - high)...source, max(a, b)...(target * scale).rounded()),
+                    (0...low, 0...a), (low...inner, a...b),
+                    (inner...max(inner, source), b...max(b, (target * scale).rounded())),
                 ].filter { $0.0.upperBound > $0.0.lowerBound && $0.1.upperBound > $0.1.lowerBound }
             }
             for (fromX, toX) in spans(slice[3], slice[1], units.width, size.width, sx) {
@@ -320,8 +331,8 @@ extension CGImage {
     // Core Graphics spreads each edge over several pixels when it shrinks an image. Averaging the
     // area under each new pixel keeps an edge sharp wherever the two grids meet.
     func shrunk(to size: NSSize) -> CGImage {
-        let toWidth = min(width, max(1, Int(size.width.rounded())))
-        let toHeight = min(height, max(1, Int(size.height.rounded())))
+        let toWidth = Int(min(CGFloat(width), max(1, size.width.rounded())))
+        let toHeight = Int(min(CGFloat(height), max(1, size.height.rounded())))
         func context(_ width: Int, _ height: Int) -> CGContext? {
             CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,

@@ -142,9 +142,9 @@ struct SkinLayout {
             warnings.append("\(place) has an unknown setting \"\(key)\"")
         }
         func pair(_ value: Any?) -> NSSize? {
-            guard let list = value as? [Double], list.count == 2, min(list[0], list[1]) > 0 else {
-                return nil
-            }
+            guard let list = value as? [Double], list.count == 2,
+                list.allSatisfy({ $0 > 0 && $0 * zoom <= 10_000 })
+            else { return nil }
             return NSSize(width: list[0] * zoom, height: list[1] * zoom)
         }
         size = NSSize(width: base[0] * zoom, height: base[1] * zoom)
@@ -177,7 +177,7 @@ struct SkinLayout {
             wide = way != "height"
             tall = way != "width"
         }
-        least = pair(root["min"]) ?? size
+        least = pair(root["min"]).map { NSSize(width: min(1600, $0.width), height: min(1200, $0.height)) } ?? size
         most = pair(root["max"]) ?? most
         let bounds = R(0, 0, size.width, size.height + drawer).insetBy(dx: -0.01, dy: -0.01)
         guard let entries = root["parts"] as? [String: Any] else { throw wrong("needs parts") }
@@ -237,7 +237,7 @@ struct SkinLayout {
         part.down = anchor("top", "bottom")
         if let value = options["thumb"] {
             guard let thumb = (value as? [Double])?.map({ $0 * zoom }), thumb.count == 2,
-                min(thumb[0], thumb[1]) >= 1,
+                thumb.allSatisfy({ (1...1600).contains($0) }),
                 thumb[0] <= box[2] || options["vertical"] != nil || part.family == "band"
             else { throw wrong("needs thumb as [width, height]") }
             part.thumb = NSSize(width: thumb[0], height: thumb[1])

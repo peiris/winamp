@@ -20,9 +20,9 @@ final class SkinGlyphs {
         _ data: Data, rows: [String], cell: NSSize, spacing: CGFloat, widths: [Character: CGFloat],
         height: CGFloat?, tint: Bool
     ) throws {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { throw SkinError("is not a readable image") }
+        guard let sheet = SkinBuilder.decode(data) else {
+            throw SkinError("is not a readable image or has too many pixels")
+        }
         self.sheet = sheet
         self.cell = cell
         self.spacing = spacing
@@ -95,7 +95,9 @@ enum SkinFont {
     }
     func sized(_ size: CGFloat) -> NSFont? {
         guard case .letters(let font, let scale) = self else { return nil }
-        return font.withSize(size * scale)
+        // AppKit sometimes returns nothing here for a font that came from data.
+        let sized: NSFont? = font.withSize(size * scale)
+        return sized ?? CTFontCreateWithFontDescriptor(font.fontDescriptor, size * scale, nil) as NSFont
     }
 }
 

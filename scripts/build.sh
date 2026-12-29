@@ -24,5 +24,11 @@ for arch in arm64 x86_64; do
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/winamp"
-codesign --force --sign - "$app"
+identity=$(security find-identity -v -p codesigning | grep -o 'Developer ID Application: .*(2DRA3464QW)' | head -1 || true)
+if [ -n "$identity" ]; then
+  codesign --force --options runtime --timestamp --sign "$identity" "$app"
+else
+  echo "No Developer ID certificate, so this build is ad hoc signed"
+  codesign --force --options runtime --sign - "$app"
+fi
 codesign --verify --strict "$app"

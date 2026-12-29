@@ -70,7 +70,7 @@ final class SkinInspector {
         if !mark.colors.isEmpty {
             lines.append("Colors: " + mark.colors.map { "\"" + $0.entry.name + "\"" }.joined(separator: ", "))
         }
-        if let folder = SkinTheme.current.folder { lines.append("Skin folder: " + folder.path) }
+        if let folder = SkinTheme.current.folder { lines.append("Skin folder: " + folder.path.oneLine) }
         return lines.joined(separator: "\n") + "\n"
     }
 

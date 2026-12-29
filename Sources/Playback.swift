@@ -143,25 +143,21 @@ extension App {
         guard let saved else {
             if ["pls", "m3u"].contains(track.url.pathExtension.lowercased()) {
                 let ticket = generation
-                URLSession.shared.dataTask(with: track.url) { data, _, _ in
-                    let items =
-                        data.map { Playlist.parse(Playlist.text($0), relativeTo: track.url) } ?? []
-                    DispatchQueue.main.async {
-                        guard self.generation == ticket else { return }
-                        guard !items.isEmpty,
-                            !items.contains(where: {
-                                ["m3u", "pls"].contains($0.url.pathExtension.lowercased())
-                            })
-                        else {
-                            self.failed("Could not open this playlist.")
-                            return
-                        }
-                        let slot = self.prefs.queue.index
-                        guard self.current?.url == track.url else { return }
-                        self.prefs.queue.tracks.replaceSubrange(slot...slot, with: items)
-                        self.playAt(slot)
+                resolution = Task { @MainActor in
+                    let data = try? await Download.data(from: track.url, limit: 1_000_000)
+                    let items = data.map { Playlist.parse(Playlist.text($0), relativeTo: track.url) } ?? []
+                    guard generation == ticket, !Task.isCancelled else { return }
+                    guard !items.isEmpty,
+                        !items.contains(where: { ["m3u", "pls"].contains($0.url.pathExtension.lowercased()) })
+                    else {
+                        failed("Could not open this playlist.")
+                        return
                     }
-                }.resume()
+                    let slot = prefs.queue.index
+                    guard current?.url == track.url else { return }
+                    prefs.queue.tracks.replaceSubrange(slot...slot, with: items)
+                    playAt(slot)
+                }
                 return
             }
             startStream(track.url, start: position ?? 0)

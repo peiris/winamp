@@ -12,7 +12,7 @@ struct SkinArchive {
 
     init(_ url: URL) throws {
         let damaged = SkinError("The skin file is damaged or incomplete")
-        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= Self.limit else {
+        guard url.isRegularFile, let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= Self.limit else {
             throw SkinError("The skin file is larger than 128 MB")
         }
         data = Data(try Data(contentsOf: url))
@@ -47,9 +47,13 @@ struct SkinArchive {
             throw SkinError("The skin file is damaged or incomplete")
         }
         let packed = data.subdata(in: start..<start + entry.packed)
-        if entry.method == 0 { return packed }
+        if entry.method == 0 {
+            guard entry.packed == entry.size else { throw SkinError("The skin file is damaged or incomplete") }
+            return packed
+        }
         guard entry.method == 8 else { throw SkinError("The skin uses an unknown kind of compression") }
         if entry.size == 0 { return Data() }
+        guard !packed.isEmpty else { throw SkinError("The skin file is damaged or incomplete") }
         var result = Data(count: entry.size)
         let count = result.withUnsafeMutableBytes { target in
             packed.withUnsafeBytes { source in
@@ -103,6 +107,8 @@ final class SkinBuilder {
     private var labels = [SkinLettering.Label]()
     private var outlines = [ObjectIdentifier: CGPath]()
     private var clear = [ObjectIdentifier: [Bool]]()
+    static let pixelLimit = 128 << 20
+    private var pixels = SkinBuilder.pixelLimit
 
     init(_ folder: URL, scale: Double, density: Int = 1) throws {
         self.folder = folder
@@ -123,6 +129,7 @@ final class SkinBuilder {
     static func compose(
         _ size: NSSize, density: Int = 1, _ body: (CGContext, (CGImage, R) -> Void) -> Void
     ) -> CGImage? {
+        guard (1...16384).contains(size.width), (1...16384).contains(size.height) else { return nil }
         let (width, height) = (Int(size.width) * density, Int(size.height) * density)
         guard min(width, height) >= 1, SkinFile.fits(width, height),
             let context = CGContext(
@@ -159,6 +166,8 @@ final class SkinBuilder {
 
     func write(_ image: CGImage) throws -> String {
         if let name = written[ObjectIdentifier(image)] { return name }
+        pixels -= image.width * image.height
+        guard pixels >= 0 else { throw SkinError("The pictures in this skin are too large") }
         let name = "images/\(images.count + 1).png"
         images[name] = image
         written[ObjectIdentifier(image)] = name
@@ -296,20 +305,45 @@ final class SkinBuilder {
                 width: max(1, image.width / (across ? frames : 1)),
                 height: max(1, image.height / (across ? 1 : frames)))
         }
-        let labelled = Set(labels.flatMap(\.files))
+        // Redrawing takes hundreds of bytes for each old pixel, so the largest pictures stay as they are.
+        var plain = Set<String>()
+        var budget = 16_000_000
+        for (file, image) in images.sorted(by: { $0.value.width * $0.value.height < $1.value.width * $1.value.height }) {
+            let area = image.width * image.height
+            let count =
+                cells[file].map { max(1, image.width / Int($0.width)) * max(1, image.height / Int($0.height)) } ?? 1
+            if area > 2_500_000 || area > budget || count > 4096 { plain.insert(file) } else { budget -= area }
+        }
+        let labelled = Set(labels.flatMap(\.files)).subtracting(plain)
         let (marks, isRendered) = SkinLettering.read(
             labels, images.filter { labelled.contains($0.key) }.mapValues { SkinPixels($0) })
-        let backdrops = backdrops()
+        let backdrops = backdrops().filter { !plain.contains($0.key) && !plain.contains($0.value.file) }
         let border = 8
         var pictures = [String: SkinPixels]()
-        for (file, image) in images where isRendered && (cells[file] == nil || backdrops[file] != nil) && !letters.contains(file) {
+        for (file, image) in images where isRendered && !plain.contains(file) && (cells[file] == nil || backdrops[file] != nil) && !letters.contains(file) {
             var pixels = SkinPixels(image)
             for mark in marks[file] ?? [] { mark.erase(&pixels) }
             pictures[file] = pixels
         }
         let bolts = SkinBolts(pictures, backdrops: backdrops, frames: cells.mapValues { Int($0.height) })
         var factors = [String: Double]()
-        var rest = images.sorted { $0.value.width * $0.value.height < $1.value.width * $1.value.height }[...]
+        for file in plain {
+            guard let image = images[file] else { continue }
+            var picture = SkinPixels(1, 1)
+            let outline = outlines[ObjectIdentifier(image)], clear = clear[ObjectIdentifier(image)]
+            if outline != nil || clear != nil {
+                picture = SkinPixels(image)
+                if let outline { picture.cut(outline, factor: 1) }
+                if let clear { picture.hide(clear, factor: 1) }
+            }
+            guard let result = outline != nil || clear != nil ? picture.image : image,
+                let data = NSBitmapImageRep(cgImage: result).representation(using: .png, properties: [:]),
+                data.count <= SkinFile.fileLimit
+            else { throw SkinError("Couldn’t convert an image in the skin") }
+            try data.write(to: folder.appendingPathComponent(file))
+            factors[file] = 1
+        }
+        var rest = images.filter { !plain.contains($0.key) }.sorted { $0.value.width * $0.value.height < $1.value.width * $1.value.height }[...]
         let total = Double(rest.reduce(1) { $0 + $1.value.width * $1.value.height })
         var finished = 0.0
         while !rest.isEmpty {
@@ -462,6 +496,7 @@ final class SkinBuilder {
             if window == .player { root["layout"] = layout } else { others[window.rawValue] = layout }
         }
         root["windows"] = others
+        guard JSONSerialization.isValidJSONObject(root) else { throw SkinError("The skin has a number that is not valid") }
         let data = try JSONSerialization.data(
             withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         try data.write(to: folder.appendingPathComponent(SkinFile.fileName))
@@ -476,21 +511,28 @@ struct ClassicSkin {
     private let out: SkinBuilder
     private var sheets = [String: CGImage]()
     private var regions = [String: CGPath]()
+    private var outlines = [String: CGPath]()
 
     init(_ archive: SkinArchive, to folder: URL, isLarge: Bool = false, progress: ((Double) -> Void)? = nil)
         throws
     {
         var files = [String: Data]()
+        var remaining = SkinArchive.limit
         for name in archive.names {
             let file = (name as NSString).lastPathComponent.lowercased()
             // Winamp unpacks everything into one folder, so the last of several files with one name wins.
             guard ["bmp", "png", "webp", "txt"].contains((file as NSString).pathExtension), !name.hasPrefix("__MACOSX")
             else { continue }
-            files[file] = try archive.read(name, limit: SkinFile.fileLimit)
+            let data = try archive.read(name, limit: min(remaining, SkinFile.fileLimit))
+            remaining -= data.count
+            files[file] = data
         }
         self.files = files
+        var pixels = SkinBuilder.pixelLimit
         for (file, data) in files where !file.hasSuffix(".txt") {
             guard let sheet = SkinBuilder.decode(data) else { continue }
+            pixels -= sheet.width * sheet.height
+            guard pixels >= 0 else { throw SkinError("The pictures in this skin are too large") }
             // Every cut of a picture that is still packed would unpack all of it again.
             sheets[(file as NSString).deletingPathExtension] =
                 isLarge
@@ -543,8 +585,10 @@ struct ClassicSkin {
                 }
             }
         }
-        for (section, counts) in counts {
-            let list = points[section] ?? []
+        for section in ["normal", "windowshade", "equalizer", "equalizerws"] {
+            guard let counts = counts[section], let list = points[section], list.count <= 20_000,
+                list.allSatisfy({ abs($0) <= 10_000 })
+            else { continue }
             let path = CGMutablePath()
             var at = 0
             for count in counts where count > 2 && count < 10_000 && at + count * 2 <= list.count {
@@ -552,7 +596,10 @@ struct ClassicSkin {
                 path.closeSubpath()
                 at += count * 2
             }
-            if !path.isEmpty { regions[section] = path }
+            if !path.isEmpty {
+                regions[section] = path
+                outlines[section] = SkinOutline.smooth(path)
+            }
         }
     }
     // Cut one picture from a sheet. A place in the window also cuts it to the window's outline.
@@ -569,7 +616,8 @@ struct ClassicSkin {
             var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -place!.x, ty: height + place!.y)
             return path.copy(using: &flip)!
         }
-        let outline = mask.map { move(out.density > 1 ? SkinOutline.smooth($0) : $0) }
+        let smooth = mask == nil ? nil : outlines[region]
+        let outline = (out.density > 1 ? smooth : mask).map(move)
         let image = compose(NSSize(width: width, height: height)) { context, draw in
             if let outline {
                 context.setShouldAntialias(out.density > 1)
@@ -578,7 +626,7 @@ struct ClassicSkin {
             }
             draw(part, R(origin: .zero, size: extent(part)))
         }
-        if let image, let mask, out.density == 1 { out.shape(image, move(SkinOutline.smooth(mask))) }
+        if let image, let smooth, out.density == 1 { out.shape(image, move(smooth)) }
         return image
     }
     private func compose(_ size: NSSize, _ body: (CGContext, (CGImage, R) -> Void) -> Void) -> CGImage? {
@@ -1025,6 +1073,7 @@ struct ClassicSkin {
         guard let sheet = sheets["gen"], extent(sheet).height >= y + 7 else { return nil }
         let line = pixels(crop("gen", R(0, y, extent(sheet).width, 1))).prefix(sheet.width)
         let row = stride(from: 0, to: line.count, by: out.density).map { line[$0] }
+        guard row.count > 1 else { return nil }
         var cells: [R] = []
         var start = 1
         for x in 1..<row.count where row[x] == row[0] {

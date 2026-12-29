@@ -101,11 +101,22 @@ extension App {
         let panel = FileDialog(.equalizer)
         guard panel.run() else { return }
         do {
+            var taken = presets
             for file in panel.urls {
+                guard file.isRegularFile, try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0 < 256_000 else {
+                    throw TagFailure("This isn’t a Winamp equalizer file.")
+                }
                 let entries = try EqualizerFile.read(Data(contentsOf: file))
                 for (i, entry) in entries.enumerated() {
                     let plain = entry.name.isEmpty || entry.name == "Entry1"
-                    let name = plain ? file.deletingPathExtension().lastPathComponent + (i > 0 ? " \(i + 1)" : "") : entry.name
+                    let base = plain ? file.deletingPathExtension().lastPathComponent + (i > 0 ? " \(i + 1)" : "") : entry.name
+                    var name = base
+                    var copy = 2
+                    while let old = taken[name], old != entry.gains {
+                        name = base + " \(copy)"
+                        copy += 1
+                    }
+                    taken[name] = entry.gains
                     prefs.presets[name] = entry.gains
                 }
                 prefs.gains = entries[0].gains

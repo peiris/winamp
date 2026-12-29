@@ -32,7 +32,7 @@ enum SkinPreview {
             sample()
             app.script = SkinScript(theme)
             let output = URL(fileURLWithPath: arguments[start + 2])
-            for visual in theme.visualizers { _ = try SkinShader.load(visual).get() }
+            for visual in theme.visualizers { _ = try SkinShader.compile(visual).get() }
             try render().write(to: output, options: .atomic)
             print("Wrote " + output.path)
             if let sheet = try partSheet() {

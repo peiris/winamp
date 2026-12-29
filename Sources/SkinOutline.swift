@@ -7,8 +7,8 @@ enum SkinOutline {
 
     static func smooth(_ path: CGPath) -> CGPath {
         let box = path.boundingBoxOfPath.integral
+        guard (1...2048).contains(box.width), (1...2048).contains(box.height) else { return path }
         let (width, height) = (Int(box.width), Int(box.height))
-        guard (1...2048).contains(width), (1...2048).contains(height) else { return path }
         var cells = [UInt8](repeating: 0, count: width * height)
         cells.withUnsafeMutableBytes { bytes in
             guard

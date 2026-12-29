@@ -558,11 +558,12 @@ struct SkinLettering {
         var words = Set<String>()
         for text in texts {
             var lines = [""]
-            for word in text.split(separator: " ") {
+            for word in text.split(separator: " ").prefix(12) {
                 let choices = corrections(String(word))
-                lines = lines.flatMap { line in choices.map { line.isEmpty ? $0 : line + " " + $0 } }
+                lines = Array(
+                    lines.flatMap { line in choices.map { line.isEmpty ? $0 : line + " " + $0 } }.prefix(24))
             }
-            words.formUnion(lines.filter { !$0.isEmpty }.prefix(24))
+            words.formUnion(lines.filter { !$0.isEmpty })
         }
         let (w, h) = (CGFloat(patch.w), CGFloat(patch.h))
         return (

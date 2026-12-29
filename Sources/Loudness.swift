@@ -7,6 +7,7 @@ enum Loudness {
         guard let file = try? AVAudioFile(forReading: url), file.length > 0 else { return nil }
         let format = file.processingFormat
         let rate = format.sampleRate
+        guard Deck.rates.contains(rate) else { return nil }
         let step = Int(rate / 10)
         let channels = min(2, Int(format.channelCount))
         guard step > 0, channels > 0,
@@ -42,7 +43,8 @@ enum Loudness {
         let heard = blocks.filter { level($0) > -70 }
         guard !heard.isEmpty else { return nil }
         let gate = level(average(heard)) - 10
-        return (level(average(heard.filter { level($0) > gate })), Double(peak))
+        let loudness = level(average(heard.filter { level($0) > gate }))
+        return loudness.isFinite && peak.isFinite ? (loudness, Double(peak)) : nil
     }
 
     private static func weighting(_ rate: Double) -> [Double] {

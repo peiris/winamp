@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import Carbon
 
+Lockdown.begin()
 LyricSheet.matchIfRequested()
 let application = NSApplication.shared
 let app = App()
@@ -94,7 +95,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if SkinPreview.isRequested { exit(SkinPreview.run()) }
         if !testing { moveOldFolder() }
         if !testing, let data = try? Data(contentsOf: settingsURL),
-            let restored = try? JSONDecoder().decode(Settings.self, from: data)
+            let restored = try? JSONDecoder.saved.decode(Settings.self, from: data)
         {
             prefs = restored
             prefs.migratePlayerScale()
@@ -246,9 +247,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         do {
             try FileManager.default.createDirectory(
                 at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            let data = try encoder.encode(prefs)
+            let data = try JSONEncoder.saved.encode(prefs)
             if (try? Data(contentsOf: settingsURL)) != data {
                 try data.write(to: settingsURL, options: .atomic)
             }

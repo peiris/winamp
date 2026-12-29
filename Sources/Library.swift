@@ -376,14 +376,6 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         loading = "Loading the station directory…"
         needsDisplay = true
         Task { @MainActor in
-            struct Station: Decodable {
-                let name: String
-                let resolvedURL: String
-                enum CodingKeys: String, CodingKey {
-                    case name
-                    case resolvedURL = "url_resolved"
-                }
-            }
             for server in ["de1", "de2", "at1"] {
                 var request = URLRequest(
                     url: URL(
@@ -392,19 +384,26 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     )!)
                 request.setValue("winamp/1.0", forHTTPHeaderField: "User-Agent")
                 request.timeoutInterval = 8
-                guard let (data, _) = try? await URLSession.shared.data(for: request),
-                    let decoded = try? JSONDecoder().decode([Station].self, from: data)
-                else { continue }
-                stations = decoded.compactMap { station in
-                    guard let t = Track.link(station.resolvedURL), t.url.scheme == "https" else {
-                        return nil
-                    }
-                    return Track(t.url, title: station.name.trimmingCharacters(in: .whitespaces))
-                }
+                stations = (try? await Self.readStations(request)) ?? []
                 if !stations.isEmpty { break }
             }
             loading = stations.isEmpty ? "Couldn’t load stations. Click Reload to try again." : ""
             rebuild()
+        }
+    }
+    private nonisolated static func readStations(_ request: URLRequest) async throws -> [Track] {
+        struct Station: Decodable {
+            let name: String
+            let resolvedURL: String
+            enum CodingKeys: String, CodingKey {
+                case name
+                case resolvedURL = "url_resolved"
+            }
+        }
+        let (data, _) = try await Download.run(request, limit: 5_000_000)
+        return try JSONDecoder().decode([Station].self, from: data).prefix(500).compactMap { station in
+            guard let t = Track.link(station.resolvedURL), t.url.scheme == "https" else { return nil }
+            return Track(t.url, title: String(station.name.trimmingCharacters(in: .whitespaces).prefix(200)))
         }
     }
     override func doubleTitle() { toggleShade() }

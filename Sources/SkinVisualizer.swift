@@ -12,24 +12,54 @@ final class SkinShader {
     static let device = MTLCreateSystemDefaultDevice()
     let picture, show: MTLRenderPipelineState
     private(set) var isBroken = false
+    private static var waiting = Set<String>()
+    private static let queue = DispatchQueue(label: "shaders", qos: .userInitiated)
 
-    static func load(_ visual: SkinVisualizer) -> Result<SkinShader, SkinError> {
+    // Returns nothing until the shader is ready, because a hard one can take the compiler minutes.
+    static func load(_ visual: SkinVisualizer) -> Result<SkinShader, SkinError>? {
+        if app.testing || cache[visual.source] != nil { return compile(visual) }
+        guard waiting.insert(visual.source).inserted else { return nil }
+        queue.async {
+            let result = make(visual)
+            DispatchQueue.main.async {
+                waiting.remove(visual.source)
+                keep(result, for: visual)
+                guard SkinTheme.current.visualizers.contains(where: { $0.source == visual.source }) else { return }
+                if case .failure(let error) = result { app.flash("Skin: " + error.localizedDescription, seconds: 8) }
+                app.scope.needsDisplay = true
+            }
+        }
+        return nil
+    }
+    static func compile(_ visual: SkinVisualizer) -> Result<SkinShader, SkinError> {
         if let result = cache[visual.source] { return result }
-        let result = Result { try SkinShader(visual) }.mapError {
+        let result = make(visual)
+        keep(result, for: visual)
+        return result
+    }
+    private static func make(_ visual: SkinVisualizer) -> Result<SkinShader, SkinError> {
+        Result { try SkinShader(visual) }.mapError {
             $0 as? SkinError ?? SkinError(visual.file + ": " + $0.localizedDescription)
         }
+    }
+    private static func keep(_ result: Result<SkinShader, SkinError>, for visual: SkinVisualizer) {
         if cache.count > 60 { cache = [:] }
         cache[visual.source] = result
-        return result
+    }
+    // The compiler can read any file these words name. A line that ends in a backslash continues on the next.
+    private static func reachesFiles(_ source: String) -> Bool {
+        let joined = source.replacingOccurrences(of: "\r", with: "\n", options: .literal)
+            .replacingOccurrences(of: #"(\\|\?\?/)[ \t\x0B\f]*\n+"#, with: "", options: .regularExpression)
+        return joined.range(
+            of: #"\b(include|include_next|import|embed|module|__has_include|__has_include_next|__has_embed)\b|(#|%:|\?\?=)\s*line\b"#,
+            options: .regularExpression) != nil
     }
 
     private init(_ visual: SkinVisualizer) throws {
         guard let device = Self.device else { throw SkinError("Visualizers need a Mac with Metal") }
-        for line in visual.source.split(separator: "\n") {
-            let text = line.filter { !$0.isWhitespace }
-            if text.hasPrefix("#include") || text.hasPrefix("#import") || text.hasPrefix("#line") {
-                throw SkinError(visual.file + " can’t use #include, #import or #line")
-            }
+        guard !Self.reachesFiles(visual.source) else {
+            throw SkinError(
+                visual.file + " can’t use #include, #import, #embed or #line, or those words in a comment")
         }
         let library: MTLLibrary
         do {
@@ -92,7 +122,7 @@ final class SkinShader {
     func fail() { isBroken = true }
 
     static func still(_ visual: SkinVisualizer, _ size: NSSize) throws -> CGImage {
-        let shader = try load(visual).get()
+        let shader = try compile(visual).get()
         let (width, height) = (Int(size.width), Int(size.height))
         func texture(_ format: MTLPixelFormat, shared: Bool) -> MTLTexture? {
             let plan = MTLTextureDescriptor.texture2DDescriptor(

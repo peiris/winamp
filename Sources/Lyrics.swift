@@ -156,12 +156,13 @@ final class Lyrics {
             var address = URLComponents(string: "https://lrclib.net/api/search")!
             address.queryItems = query.map { URLQueryItem(name: $0, value: $1) }
             let request = URLRequest(url: address.url!, timeoutInterval: 20)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let (data, response) = try await Download.run(request, limit: 5_000_000)
+            guard response.statusCode == 200 else { throw URLError(.badServerResponse) }
             // Another recording of the same song has other timings, so the length must agree.
             let found = try JSONDecoder().decode([Match].self, from: data).filter {
                 guard let name = $0.trackName, let singer = $0.artistName, let time = $0.duration,
-                    $0.syncedLyrics?.isEmpty == false, abs(time - length) <= 3
+                    let text = $0.syncedLyrics, !text.isEmpty, text.utf8.count < 100_000,
+                    name.utf8.count < 1000, singer.utf8.count < 1000, abs(time - length) <= 3
                 else { return false }
                 let lead = singer.components(separatedBy: CharacterSet(charactersIn: ",&;")).first ?? singer
                 return whole.contains(words(plain(name))) && whole.contains(words(plain(lead)))
@@ -169,7 +170,7 @@ final class Lyrics {
             var versions: [String] = []
             for case let text? in found.map(\.syncedLyrics)
             where !versions.contains(text) && !LyricTiming.parse(text).isEmpty { versions.append(text) }
-            if !versions.isEmpty { return versions }
+            if !versions.isEmpty { return Array(versions.prefix(20)) }
         }
         return []
     }

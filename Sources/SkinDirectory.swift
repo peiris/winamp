@@ -13,7 +13,9 @@ enum SkinDirectory {
 
     // Returns nothing when this skin has not been redrawn or there is no connection.
     static func download(_ skin: URL, to folder: URL, progress: @escaping (Double) -> Void) -> URL? {
-        guard let data = try? Data(contentsOf: skin) else { return nil }
+        guard skin.isRegularFile, let size = try? skin.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+            size <= SkinArchive.limit, let data = try? Data(contentsOf: skin)
+        else { return nil }
         let name = skin.deletingPathExtension().lastPathComponent + "." + ClassicSkin.largeType
         let target = folder.appendingPathComponent(name)
         var request = URLRequest(url: address(of: data))

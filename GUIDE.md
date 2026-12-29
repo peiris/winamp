@@ -109,7 +109,7 @@ scripts/check.sh
 scripts/check.sh --online
 ```
 
-The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and ad hoc signs the app for local use. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
+The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and signs the app. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
 
 To regenerate the zoomable previews, run `scripts/check.sh --previews` and then `python3 scripts/previews.py` with pypdf 7 installed. The second step preserves the original triangle meshes during PDF export. Building and running the app requires no Python packages.
 
@@ -122,9 +122,12 @@ To preview the page with a fresh build, install [pipx](https://pipx.pypa.io/) an
 ```sh
 SWIFT_FLAGS="-O -whole-module-optimization" scripts/build.sh
 pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp dist/winamp.dmg
+scripts/notarize.sh
 scripts/site.sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/website/winamp
 ```
+
+`scripts/build.sh` signs with the Developer ID certificate of team 2DRA3464QW when it is in the keychain, and ad hoc otherwise. `scripts/notarize.sh` needs that certificate and an app-specific password, stored once with `xcrun notarytool store-credentials winamp --team-id 2DRA3464QW`.
 
 The staging script checks the signature, version, build number and architectures of the app in the disk image. Build 21 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The disk image and app stay out of Git.
 

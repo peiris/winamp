@@ -504,7 +504,7 @@ extension Surface {
         guard app.prefs.visual != 2 else { return }
         let ramp = spectrumRamp()
         let step = r.width / CGFloat(Spectrum.bands)
-        let rows = max(3, Int(r.height / step))
+        let rows = max(3, Int(min(64, r.height / step)))
         for column in 0..<Spectrum.bands {
             let level = CGFloat(app.spectrum.levels[column]) * CGFloat(rows)
             for row in 0..<rows where CGFloat(row) < level {

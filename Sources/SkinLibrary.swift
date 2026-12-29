@@ -69,7 +69,7 @@ final class SkinLibrary {
     }
 
     private func destination(for name: String) -> URL {
-        let safe = name.replacing(/[\/:]/, with: "-").trimmingCharacters(
+        let safe = name.oneLine.replacing(/[\/:]/, with: "-").trimmingCharacters(
             in: CharacterSet(charactersIn: ". "))
         return folder.appendingPathComponent(safe.isEmpty ? "Skin" : safe, isDirectory: true)
     }
@@ -164,7 +164,7 @@ final class SkinLibrary {
 
 extension App {
     func receive(_ urls: [URL], replace: Bool) {
-        let packages = urls.filter { SkinLibrary.packageTypes.contains($0.pathExtension.lowercased()) }
+        let packages = urls.filter { $0.isFileURL && SkinLibrary.packageTypes.contains($0.pathExtension.lowercased()) }
         for package in packages { installSkin(package) }
         let media = urls.filter { !packages.contains($0) }
         if !media.isEmpty { add(media.flatMap(Playlist.read), replace: replace) }

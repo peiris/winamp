@@ -532,7 +532,7 @@ The file holds this one function and any helpers it needs. `uv` runs from 0, 0 a
 | `position`, `duration` | Of the song, in seconds |
 | `levels[20]`, `peaks[20]`, `wave[256]` | Bands from low to high, their peaks, and the waveform from -1 to 1 |
 
-`band(sound, x)` and `wave(sound, x)` read the bands and the waveform smoothly for `x` from 0 to 1. `color(sound, x)` is the skin's `spectrum` color from top to bottom, and `hue(x)` runs through the rainbow. These names, `smooth` and `Sound` are taken. `#include` is not allowed. The preview shows each visualizer after a second and a half of a test tone, and prints shader errors with their line.
+`band(sound, x)` and `wave(sound, x)` read the bands and the waveform smoothly for `x` from 0 to 1. `color(sound, x)` is the skin's `spectrum` color from top to bottom, and `hue(x)` runs through the rainbow. These names, `smooth` and `Sound` are taken. `#include`, `#import`, `#embed` and `#line` are not allowed, and neither are the words include, import, embed and module in comments. The preview shows each visualizer after a second and a half of a test tone, and prints shader errors with their line.
 
 ## Old Winamp skins
 

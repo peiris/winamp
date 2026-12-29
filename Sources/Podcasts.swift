@@ -49,7 +49,7 @@ private final class FeedReader: NSObject, XMLParserDelegate {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         text = ""
         guard inItem else {
-            if name == "title", podcast.title.isEmpty { podcast.title = value }
+            if name == "title", podcast.title.isEmpty { podcast.title = String(value.prefix(1000)) }
             return
         }
         switch name {
@@ -58,10 +58,10 @@ private final class FeedReader: NSObject, XMLParserDelegate {
         case "pubDate": date = value
         case "item":
             inItem = false
-            guard let audio, ["http", "https"].contains(audio.scheme?.lowercased()) else { return }
-            var track = Track(audio, title: title.isEmpty ? "Episode" : title)
+            guard podcast.episodes.count < 1000, let audio, ["http", "https"].contains(audio.scheme?.lowercased()) else { return }
+            var track = Track(audio, title: title.isEmpty ? "Episode" : String(title.prefix(1000)))
             let seconds = length.split(separator: ":").reduce(0.0) { $0 * 60 + (Double($1) ?? 0) }
-            if seconds > 0 { track.duration = seconds }
+            if seconds > 0, seconds < 1e8 { track.duration = seconds }
             for format in ["EEE, d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm Z", "d MMM yyyy HH:mm:ss Z"] {
                 formatter.dateFormat = format
                 if let day = formatter.date(from: date) {
@@ -84,7 +84,7 @@ extension Catalog {
     private static func read(_ feed: URL) async throws -> Podcast {
         var request = URLRequest(url: feed, timeoutInterval: 30)
         request.setValue("winamp/1.0", forHTTPHeaderField: "User-Agent")
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, _) = try await Download.run(request, limit: 50_000_000)
         let reader = FeedReader(feed)
         let parser = XMLParser(data: data)
         parser.shouldResolveExternalEntities = false
@@ -92,7 +92,6 @@ extension Catalog {
         guard parser.parse() || !reader.podcast.episodes.isEmpty, !reader.podcast.title.isEmpty else {
             throw TagFailure("This address is not a podcast feed.")
         }
-        reader.podcast.episodes = Array(reader.podcast.episodes.prefix(1000))
         return reader.podcast
     }
 
