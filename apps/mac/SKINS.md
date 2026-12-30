@@ -350,6 +350,22 @@ The player still handles selecting, dragging, double-clicking and scrolling. `ro
 
 `row` and `separator` are heights, `edge` is the margin around the items, `text` is where the words start and `width` is the smallest width. Make room for `menuIcon` pictures by keeping `text` above 20. The typeface is the `menu` [font](#fonts).
 
+Without `menuRow` or `menuItem`, the items are plain words with a flat highlight. Give them the material of the skin's own buttons instead, such as keys, labels, tickets or lit glass. This turns every item into a raised key that lights up under the pointer:
+
+```js
+draw("menuRow", (g, s) => {
+  const w = s.width - 4, h = s.height - 4;
+  g.shadow("#000000", 2, 0, 1, 0.6);
+  g.color(s.hover ? "selection" : "menu").round(2, 2, w, h, 5);
+  g.shadow();
+  g.gradient(["#FFFFFF", "#808080", "#000000"], 0, 2, 0, 2 + h).alpha(s.disabled ? 0.1 : 0.3).round(2, 2, w, h, 5);
+  g.alpha(1);
+  g.content();
+});
+```
+
+`g.content()` keeps the words, shortcut, check mark, icon and submenu arrow. Leave it out to draw them yourself from `s.text`, `s.shortcut`, `s.on`, `s.command` and `s.submenu`. `s.index` counts the items from 0, for a different look on each one. With pictures instead of code, use `menuRow`, `menuRow:hover`, `menuRow:on` and `menuRow:disabled` with `slice`, since menus have different widths. On a checked item `:on` wins over `:hover`, so draw the highlight as `menuItem` if the skin has a `menuRow:on` picture.
+
 `draw("menuIcon", …)` draws all of them, with the command in `s.id`. These are the commands:
 
 - **Files:** `open`, `folder`, `url`, `load`, `save`, `saveWeb`, `addFiles`, `addFolder`, `addURL`, `close`, `quit`, `hide`
