@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44" stroke-linejoin="round" stroke-linecap="round"><defs>
+<linearGradient id="silver" x2="1" y2="1"><stop offset="0" stop-color="#19232a" stop-opacity="1"/><stop offset="0.125" stop-color="#98a6ad" stop-opacity="1"/><stop offset="0.25" stop-color="#ffffff" stop-opacity="1"/><stop offset="0.375" stop-color="#7e8c95" stop-opacity="1"/><stop offset="0.5" stop-color="#3a4751" stop-opacity="1"/><stop offset="0.625" stop-color="#e1e7e7" stop-opacity="1"/><stop offset="0.75" stop-color="#778692" stop-opacity="1"/><stop offset="0.875" stop-color="#19232c" stop-opacity="1"/><stop offset="1" stop-color="#b6cacc" stop-opacity="1"/></linearGradient>
+<linearGradient id="black" x2="0" y2="1"><stop offset="0" stop-color="#48585c" stop-opacity="1"/><stop offset="0.25" stop-color="#293538" stop-opacity="1"/><stop offset="0.5" stop-color="#111a20" stop-opacity="1"/><stop offset="0.75" stop-color="#050a0d" stop-opacity="1"/><stop offset="1" stop-color="#152027" stop-opacity="1"/></linearGradient>
+<linearGradient id="lit" x2="0" y2="1"><stop offset="0" stop-color="#dcffea" stop-opacity="1"/><stop offset="0.2" stop-color="#a3ffd4" stop-opacity="1"/><stop offset="0.4" stop-color="#78eeb2" stop-opacity="1"/><stop offset="0.6" stop-color="#46c997" stop-opacity="1"/><stop offset="0.8" stop-color="#2c8e68" stop-opacity="1"/><stop offset="1" stop-color="#52c88e" stop-opacity="1"/></linearGradient>
+</defs>
+<circle cx="22" cy="22" r="21.8" fill="url(#silver)" stroke="#00080a" stroke-width="0.45"/>
+<circle cx="22" cy="22" r="20" fill="url(#black)" stroke="#03080a" stroke-width="1.25"/>
+<circle cx="22" cy="22" r="18.3" fill="url(#lit)" stroke="#c2ffdf" stroke-width="0.85"/>
+<circle cx="22" cy="22" r="16.5" fill="none" stroke="#035f43" stroke-width="0.65" opacity="0.92"/>
+<path d="M9 15 A15 15 0 0 1 35 15" fill="none" stroke="#ffffff" stroke-width="1.05" opacity="0.75"/>
+<path d="M11 33 Q22 42 33 33" fill="none" stroke="#222c32" stroke-width="1.1" opacity="0.73"/>
+</svg>

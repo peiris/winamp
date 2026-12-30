@@ -1,0 +1,1221 @@
+{
+  "format": 1,
+  "name": "Matcha Bar",
+  "corners": 8,
+  "colors": {
+    "case": [
+      "#6e4420",
+      "#c8935a",
+      "#f0cd9c"
+    ],
+    "shelf": "#b9834b",
+    "titlebar": [
+      "#6e4420",
+      "#c8935a",
+      "#f0cd9c"
+    ],
+    "titlebarText": [
+      "#4a2c12",
+      "#2c1806",
+      "#000000"
+    ],
+    "trim": "#b9834b",
+    "menu": "#f6f0df",
+    "menuText": "#26301a",
+    "buttons": [
+      "#a89d84",
+      "#ede4cd",
+      "#ffffff"
+    ],
+    "buttonsHover": "#fbf5e6",
+    "buttonText": "#26301a",
+    "scrollbar": "#e2d8be",
+    "caseText": "#2c1806",
+    "equalizerText": "#f6f0df",
+    "shelfText": "#2c1806",
+    "display": "#e6dec4",
+    "displayText": "#303a22",
+    "ticker": "#e6dec4",
+    "tickerText": "#303a22",
+    "windowshadeText": "#26301a",
+    "list": "#f6f0df",
+    "listText": "#303a22",
+    "listPlayingText": "#4f7a1e",
+    "selection": "#557f22",
+    "selectionText": "#ffffff",
+    "progress": "#93b83f",
+    "lamp": "#93b83f",
+    "lampGlow": "#c6ea5e",
+    "activeIcon": "#4f7a1e",
+    "logo": "#93b83f",
+    "spectrum": [
+      "#eef7c9",
+      "#b7d765",
+      "#7fa52f"
+    ]
+  },
+  "fonts": {
+    "text": "art/FigtreeVF-600.ttf",
+    "list": "art/FigtreeVF-600.ttf",
+    "buttons": "art/FigtreeVF-700.ttf",
+    "menu": "art/FigtreeVF-600.ttf",
+    "strong": "art/FigtreeVF-700.ttf",
+    "ink": "art/BaskervilleVF-700.ttf"
+  },
+  "script": "skin.js",
+  "art": {
+    "player": "none",
+    "picture.base": "art/picture-base.webp",
+    "picture.teaShade": "art/picture-teaShade.webp",
+    "picture.whisk": "art/picture-whisk.webp",
+    "picture.stoneShade": "art/picture-stoneShade.webp",
+    "transport.previous": "art/transport-previous.webp",
+    "transport.previous:pressed": "art/transport-previous-pressed.webp",
+    "transport.next": "art/transport-next.webp",
+    "transport.next:pressed": "art/transport-next-pressed.webp",
+    "transport.play": "art/transport-play.webp",
+    "transport.play:pressed": "art/transport-play-pressed.webp",
+    "transport.pause": "art/transport-pause.webp",
+    "transport.pause:pressed": "art/transport-pause-pressed.webp",
+    "groove.seek": {
+      "image": "art/groove-seek.webp",
+      "frames": 60,
+      "follow": "seek"
+    },
+    "thumb.seek": "art/thumb-seek.webp",
+    "thumb.seek:pressed": "art/thumb-seek-pressed.webp",
+    "groove.volume": {
+      "image": "art/groove-volume.webp",
+      "frames": 40,
+      "follow": "volume"
+    },
+    "thumb.volume": "art/thumb-volume.webp",
+    "thumb.volume:pressed": "art/thumb-volume-pressed.webp",
+    "key.mute": "art/key-mute.webp",
+    "key.mute:pressed": "art/key-mute-pressed.webp",
+    "key.mute:on": "art/key-mute-on.webp",
+    "panelKey.shuffle": "art/panelKey-shuffle.webp",
+    "panelKey.shuffle:pressed": "art/panelKey-shuffle-pressed.webp",
+    "panelKey.shuffle:on": "art/panelKey-shuffle-on.webp",
+    "panelKey.repeat": "art/panelKey-repeat.webp",
+    "panelKey.repeat:pressed": "art/panelKey-repeat-pressed.webp",
+    "panelKey.repeat:on": "art/panelKey-repeat-on.webp",
+    "cap.open": "art/cap-open.webp",
+    "cap.open:pressed": "art/cap-open-pressed.webp",
+    "cap.playlist": "art/cap-playlist.webp",
+    "cap.playlist:pressed": "art/cap-playlist-pressed.webp",
+    "cap.playlist:on": "art/cap-playlist-on.webp",
+    "cap.library": "art/cap-library.webp",
+    "cap.library:pressed": "art/cap-library-pressed.webp",
+    "cap.library:on": "art/cap-library-on.webp",
+    "key.config": "art/key-config.webp",
+    "key.config:pressed": "art/key-config-pressed.webp",
+    "key.config:on": "art/key-config-on.webp",
+    "windowKey.menu": "art/windowKey-menu.webp",
+    "windowKey.menu:pressed": "art/windowKey-menu-pressed.webp",
+    "windowKey.minimize": "art/windowKey-minimize.webp",
+    "windowKey.minimize:pressed": "art/windowKey-minimize-pressed.webp",
+    "windowKey.shade": "art/windowKey-shade.webp",
+    "windowKey.shade:pressed": "art/windowKey-shade-pressed.webp",
+    "windowKey.close": "art/windowKey-close.webp",
+    "windowKey.close:pressed": "art/windowKey-close-pressed.webp",
+    "picture.drawer": "art/picture-drawer.webp",
+    "key.eq": "art/key-eq.webp",
+    "key.eq:pressed": "art/key-eq-pressed.webp",
+    "key.eq:on": "art/key-eq-on.webp",
+    "key.autoEQ": "art/key-autoEQ.webp",
+    "key.autoEQ:pressed": "art/key-autoEQ-pressed.webp",
+    "key.autoEQ:on": "art/key-autoEQ-on.webp",
+    "key.presets": "art/key-presets.webp",
+    "key.presets:pressed": "art/key-presets-pressed.webp",
+    "key.presets:on": "art/key-presets-on.webp",
+    "groove.balance": "art/groove-balance.webp",
+    "thumb.balance": "art/thumb-balance.webp",
+    "thumb.balance:pressed": "art/thumb-balance-pressed.webp",
+    "groove.band": "art/groove-band.webp",
+    "thumb.band": "art/thumb-band.webp",
+    "thumb.band:pressed": "art/thumb-band-pressed.webp",
+    "window": {
+      "image": "art/window.webp",
+      "slice": [
+        176,
+        120,
+        160,
+        120
+      ],
+      "scale": 4
+    },
+    "titlebar": {
+      "image": "art/titlebar.webp",
+      "slice": [
+        24,
+        80,
+        24,
+        80
+      ],
+      "scale": 4
+    },
+    "menubar": {
+      "image": "art/menubar.webp",
+      "slice": [
+        16,
+        40,
+        16,
+        40
+      ],
+      "scale": 4
+    },
+    "cap": {
+      "image": "art/cap.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "cap:pressed": {
+      "image": "art/cap-pressed.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "cap:on": {
+      "image": "art/cap-on.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "tray": "none",
+    "capSocket": "none",
+    "trim": "none",
+    "casing": "none",
+    "socket": "none",
+    "miniDisplay": {
+      "image": "art/miniDisplay.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "scrollKey": {
+      "image": "art/scrollKey.webp",
+      "slice": [
+        20,
+        20,
+        20,
+        20
+      ],
+      "scale": 4
+    },
+    "scrollKey:pressed": {
+      "image": "art/scrollKey-pressed.webp",
+      "slice": [
+        20,
+        20,
+        20,
+        20
+      ],
+      "scale": 4
+    },
+    "scrollKey.thumb": {
+      "image": "art/scrollKey-thumb.webp",
+      "slice": [
+        32,
+        20,
+        32,
+        20
+      ],
+      "scale": 4
+    },
+    "scrollKey.thumb:pressed": {
+      "image": "art/scrollKey-thumb-pressed.webp",
+      "slice": [
+        32,
+        20,
+        32,
+        20
+      ],
+      "scale": 4
+    },
+    "scrollKey.thumbAcross": {
+      "image": "art/scrollKey-thumbAcross.webp",
+      "slice": [
+        20,
+        32,
+        20,
+        32
+      ],
+      "scale": 4
+    },
+    "scrollKey.thumbAcross:pressed": {
+      "image": "art/scrollKey-thumbAcross-pressed.webp",
+      "slice": [
+        20,
+        32,
+        20,
+        32
+      ],
+      "scale": 4
+    },
+    "menu": {
+      "image": "art/menu.webp",
+      "slice": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "scale": 4
+    },
+    "window.playlist": {
+      "image": "art/window-playlist.webp",
+      "slice": [
+        188,
+        160,
+        204,
+        160
+      ],
+      "scale": 4
+    },
+    "picture.well": {
+      "image": "art/picture-well.webp",
+      "slice": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistAdd": {
+      "image": "art/cap.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistAdd:pressed": {
+      "image": "art/cap-pressed.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistRemove": {
+      "image": "art/cap.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistRemove:pressed": {
+      "image": "art/cap-pressed.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistSelect": {
+      "image": "art/cap.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistSelect:pressed": {
+      "image": "art/cap-pressed.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistMisc": {
+      "image": "art/cap.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-playlistMisc:pressed": {
+      "image": "art/cap-pressed.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-manage": {
+      "image": "art/cap.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "button.pl-manage:pressed": {
+      "image": "art/cap-pressed.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    },
+    "window.video": {
+      "image": "art/window-video.webp",
+      "slice": [
+        188,
+        160,
+        204,
+        160
+      ],
+      "scale": 4
+    },
+    "windowshade.player": "art/windowshade-player.webp",
+    "windowshade.playlist": {
+      "image": "art/windowshade-playlist.webp",
+      "slice": [
+        32,
+        120,
+        32,
+        120
+      ],
+      "scale": 4
+    },
+    "button.mini-previous": "art/button-mini-previous.webp",
+    "button.mini-previous:pressed": "art/button-mini-previous-pressed.webp",
+    "button.mini-play": "art/button-mini-play.webp",
+    "button.mini-play:pressed": "art/button-mini-play-pressed.webp",
+    "button.mini-pause": "art/button-mini-pause.webp",
+    "button.mini-pause:pressed": "art/button-mini-pause-pressed.webp",
+    "button.mini-next": "art/button-mini-next.webp",
+    "button.mini-next:pressed": "art/button-mini-next-pressed.webp",
+    "picture.miniWell": {
+      "image": "art/picture-miniWell.webp",
+      "slice": [
+        24,
+        32,
+        24,
+        32
+      ],
+      "scale": 4
+    }
+  },
+  "layout": {
+    "size": [
+      480,
+      340
+    ],
+    "drawer": 140,
+    "parts": {
+      "picture.base": {
+        "frame": [
+          0,
+          0,
+          480,
+          340
+        ],
+        "layer": -20
+      },
+      "canvas.tea": {
+        "frame": [
+          36,
+          73,
+          228,
+          60
+        ],
+        "layer": -12
+      },
+      "picture.teaShade": {
+        "frame": [
+          26,
+          60,
+          248,
+          76
+        ],
+        "layer": -11
+      },
+      "canvas.whisk": {
+        "frame": [
+          110,
+          0,
+          180,
+          136
+        ],
+        "layer": -10
+      },
+      "text.title": {
+        "frame": [
+          66,
+          152,
+          168,
+          24
+        ],
+        "text": "{title}",
+        "size": 19,
+        "color": "#1f2814",
+        "align": "center",
+        "scroll": true,
+        "font": "ink"
+      },
+      "text.artist": {
+        "frame": [
+          74,
+          175,
+          152,
+          16
+        ],
+        "text": "{artist}",
+        "size": 12,
+        "color": "#3d5a1c",
+        "align": "center",
+        "scroll": true,
+        "font": "strong"
+      },
+      "text.time": {
+        "frame": [
+          90,
+          191,
+          120,
+          16
+        ],
+        "text": "{elapsed} / {duration}",
+        "size": 12,
+        "color": "#3a2a14",
+        "align": "center",
+        "font": "strong"
+      },
+      "picture.stoneShade": {
+        "frame": [
+          272,
+          200,
+          194,
+          48
+        ],
+        "layer": -6
+      },
+      "transport.previous": [
+        283,
+        207,
+        50,
+        34
+      ],
+      "transport.next": [
+        405,
+        207,
+        50,
+        34
+      ],
+      "transport.play": {
+        "frame": [
+          336,
+          201,
+          66,
+          45
+        ],
+        "when": "!playing"
+      },
+      "transport.pause": {
+        "frame": [
+          336,
+          201,
+          66,
+          45
+        ],
+        "when": "playing"
+      },
+      "seek": {
+        "frame": [
+          22,
+          262,
+          296,
+          18
+        ],
+        "thumb": [
+          17,
+          17
+        ],
+        "track": 8
+      },
+      "volume": {
+        "frame": [
+          356,
+          262,
+          104,
+          18
+        ],
+        "thumb": [
+          17,
+          17
+        ],
+        "track": 8
+      },
+      "key.mute": [
+        326,
+        259,
+        25,
+        24
+      ],
+      "panelKey.shuffle": [
+        20,
+        291,
+        32,
+        27
+      ],
+      "panelKey.repeat": [
+        56,
+        291,
+        32,
+        27
+      ],
+      "cap.open": [
+        98,
+        291,
+        54,
+        27
+      ],
+      "cap.playlist": [
+        156,
+        291,
+        62,
+        27
+      ],
+      "cap.library": [
+        222,
+        291,
+        60,
+        27
+      ],
+      "key.config": [
+        286,
+        291,
+        44,
+        27
+      ],
+      "windowKey.menu": [
+        340,
+        291,
+        27,
+        27
+      ],
+      "windowKey.minimize": [
+        371,
+        291,
+        27,
+        27
+      ],
+      "windowKey.shade": [
+        402,
+        291,
+        27,
+        27
+      ],
+      "windowKey.close": [
+        433,
+        291,
+        27,
+        27
+      ],
+      "picture.drawer": {
+        "frame": [
+          0,
+          320,
+          480,
+          160
+        ],
+        "layer": -30,
+        "when": "drawer"
+      },
+      "key.eq": [
+        50,
+        349,
+        68,
+        20
+      ],
+      "key.autoEQ": [
+        123,
+        349,
+        84,
+        20
+      ],
+      "key.presets": [
+        212,
+        349,
+        122,
+        20
+      ],
+      "balance": {
+        "frame": [
+          342,
+          354,
+          85,
+          10
+        ],
+        "thumb": [
+          8,
+          10
+        ],
+        "track": 3
+      },
+      "preamp": {
+        "frame": [
+          50,
+          376,
+          34,
+          50
+        ],
+        "thumb": [
+          18,
+          13
+        ],
+        "track": 5
+      },
+      "equalizer": {
+        "frame": [
+          92,
+          376,
+          338,
+          50
+        ],
+        "thumb": [
+          18,
+          13
+        ],
+        "track": 5
+      },
+      "text.hz0": {
+        "frame": [
+          90,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "70",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz1": {
+        "frame": [
+          123.8,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "180",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz2": {
+        "frame": [
+          157.6,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "320",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz3": {
+        "frame": [
+          191.39999999999998,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "600",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz4": {
+        "frame": [
+          225.2,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "1K",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz5": {
+        "frame": [
+          259,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "3K",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz6": {
+        "frame": [
+          292.79999999999995,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "6K",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz7": {
+        "frame": [
+          326.59999999999997,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "12K",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz8": {
+        "frame": [
+          360.4,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "14K",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.hz9": {
+        "frame": [
+          394.2,
+          426.5,
+          37.8,
+          8.5
+        ],
+        "text": "16K",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      },
+      "text.preLabel": {
+        "frame": [
+          46,
+          426.5,
+          42,
+          8.5
+        ],
+        "text": "Pre",
+        "size": 7,
+        "color": "#f6f0df",
+        "align": "center",
+        "font": "strong"
+      }
+    }
+  },
+  "windows": {
+    "playlist": {
+      "size": [
+        420,
+        260
+      ],
+      "resize": "both",
+      "min": [
+        260,
+        160
+      ],
+      "parts": {
+        "picture.well": {
+          "frame": [
+            13,
+            34,
+            394,
+            186
+          ],
+          "layer": -5,
+          "anchor": "left right top bottom"
+        },
+        "list": {
+          "frame": [
+            16,
+            37,
+            388,
+            180
+          ],
+          "row": 19,
+          "scrollbar": 11,
+          "arrows": false,
+          "anchor": "left right top bottom"
+        },
+        "text.head": {
+          "frame": [
+            15,
+            10,
+            210,
+            14
+          ],
+          "text": "Playlist",
+          "size": 13.5,
+          "color": "#2c1806",
+          "font": "strong"
+        },
+        "text.count": {
+          "frame": [
+            315,
+            11,
+            58,
+            12
+          ],
+          "text": "{index} / {count}",
+          "size": 8.5,
+          "color": "#2c1806",
+          "align": "right",
+          "opacity": 0.75,
+          "anchor": "right top",
+          "font": "strong"
+        },
+        "windowKey.shade": {
+          "frame": [
+            377,
+            10,
+            14,
+            14
+          ],
+          "anchor": "right top"
+        },
+        "windowKey.close": {
+          "frame": [
+            392,
+            10,
+            14,
+            14
+          ],
+          "anchor": "right top"
+        },
+        "button.pl-playlistAdd": {
+          "frame": [
+            13,
+            231.5,
+            48,
+            18
+          ],
+          "action": "playlistAdd",
+          "label": "Add",
+          "size": 10,
+          "anchor": "left bottom",
+          "color": "#26301a"
+        },
+        "button.pl-playlistRemove": {
+          "frame": [
+            64,
+            231.5,
+            48,
+            18
+          ],
+          "action": "playlistRemove",
+          "label": "Remove",
+          "size": 10,
+          "anchor": "left bottom",
+          "color": "#26301a"
+        },
+        "button.pl-playlistSelect": {
+          "frame": [
+            115,
+            231.5,
+            48,
+            18
+          ],
+          "action": "playlistSelect",
+          "label": "Select",
+          "size": 10,
+          "anchor": "left bottom",
+          "color": "#26301a"
+        },
+        "button.pl-playlistMisc": {
+          "frame": [
+            166,
+            231.5,
+            48,
+            18
+          ],
+          "action": "playlistMisc",
+          "label": "Misc",
+          "size": 10,
+          "anchor": "left bottom",
+          "color": "#26301a"
+        },
+        "button.pl-manage": {
+          "frame": [
+            357,
+            231.5,
+            50,
+            18
+          ],
+          "action": "playlistManage",
+          "label": "Manage",
+          "size": 10,
+          "anchor": "right bottom",
+          "color": "#26301a"
+        }
+      }
+    },
+    "video": {
+      "size": [
+        480,
+        340
+      ],
+      "resize": "both",
+      "min": [
+        400,
+        240
+      ],
+      "parts": {
+        "screen": {
+          "frame": [
+            13,
+            34,
+            454,
+            266
+          ],
+          "anchor": "left right top bottom"
+        },
+        "text.videoTitle": {
+          "frame": [
+            15,
+            10,
+            400,
+            14
+          ],
+          "text": "{title}",
+          "size": 13.5,
+          "color": "#2c1806",
+          "scroll": true,
+          "anchor": "left right",
+          "font": "strong"
+        },
+        "windowKey.close": {
+          "frame": [
+            452,
+            10,
+            14,
+            14
+          ],
+          "anchor": "right top"
+        },
+        "cap.play": {
+          "frame": [
+            13,
+            311.5,
+            60,
+            18
+          ],
+          "anchor": "left bottom"
+        },
+        "text.videoTime": {
+          "frame": [
+            79,
+            313.5,
+            70,
+            14
+          ],
+          "text": "{elapsed} / {duration}",
+          "size": 8.5,
+          "color": "#2c1806",
+          "anchor": "left bottom",
+          "font": "strong"
+        },
+        "seek": {
+          "frame": [
+            155,
+            315.5,
+            122,
+            10
+          ],
+          "thumb": [
+            8,
+            10
+          ],
+          "track": 4,
+          "anchor": "left right bottom"
+        },
+        "cap.normalVideo": {
+          "frame": [
+            285,
+            311.5,
+            34,
+            18
+          ],
+          "anchor": "right bottom"
+        },
+        "cap.doubleVideo": {
+          "frame": [
+            321,
+            311.5,
+            34,
+            18
+          ],
+          "anchor": "right bottom"
+        },
+        "cap.external": {
+          "frame": [
+            357,
+            311.5,
+            110,
+            18
+          ],
+          "anchor": "right bottom"
+        }
+      }
+    },
+    "windowshade": {
+      "size": [
+        440,
+        34
+      ],
+      "parts": {
+        "button.mini-previous": {
+          "frame": [
+            12,
+            8,
+            22,
+            18
+          ],
+          "action": "previous"
+        },
+        "button.mini-play": {
+          "frame": [
+            36,
+            8,
+            22,
+            18
+          ],
+          "action": "play",
+          "when": "!playing"
+        },
+        "button.mini-pause": {
+          "frame": [
+            36,
+            8,
+            22,
+            18
+          ],
+          "action": "pause",
+          "when": "playing"
+        },
+        "button.mini-next": {
+          "frame": [
+            60,
+            8,
+            22,
+            18
+          ],
+          "action": "next"
+        },
+        "picture.miniWell": [
+          90,
+          8,
+          288,
+          18
+        ],
+        "text.miniTitle": {
+          "frame": [
+            96,
+            10,
+            238,
+            14
+          ],
+          "text": "{song}",
+          "size": 9,
+          "color": "#303a22",
+          "scroll": true,
+          "font": "strong"
+        },
+        "text.miniTime": {
+          "frame": [
+            336,
+            10,
+            37,
+            14
+          ],
+          "text": "{elapsed}",
+          "size": 9,
+          "color": "#303a22",
+          "align": "right",
+          "font": "strong"
+        },
+        "windowKey.menu": [
+          382,
+          10,
+          14,
+          14
+        ],
+        "windowKey.shade": [
+          398,
+          10,
+          14,
+          14
+        ],
+        "windowKey.close": [
+          414,
+          10,
+          14,
+          14
+        ]
+      }
+    }
+  }
+}
