@@ -12,10 +12,10 @@ function requested() {
 }
 
 export function Player() {
-  const { player, current, pending, wear } = usePlayer(requested)
+  const { player, current, pending, wear, warm, prepare } = usePlayer(requested)
   return (
     <>
-      <Carousel current={current} pending={pending} onPick={wear} />
+      <Carousel current={current} pending={pending} onPick={wear} onSee={warm} onNear={prepare} />
       {player}
     </>
   )

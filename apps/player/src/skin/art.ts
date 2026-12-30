@@ -127,7 +127,7 @@ export class SkinArt {
     scale: 1, slice: [], tile: false, whole: false, tint: false, motion: still(),
   })
   private readonly id = ++count
-  private readonly started = performance.now()
+  private started = performance.now()
   private readonly units: Size
   private readonly slice: number[]
   readonly motion: Motion
@@ -181,6 +181,9 @@ export class SkinArt {
     return new SkinArt(frames, delays, pixels, svg, look)
   }
 
+  restart() {
+    this.started = performance.now()
+  }
   // The length of a scroll handle that keeps the proportions of its picture.
   handleLength(width: number) {
     const { w, h } = this.pixels

@@ -155,13 +155,15 @@ scripts/site.sh
 
 When releasing a new build, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/app/page.tsx` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
 
-Deploy the page to the Vercel project `peiris/winamp` from `apps/web`. Building it here includes the disk image and feed, which Git ignores.
+Then deploy the site from `apps/web`:
 
 ```sh
-vercel pull --environment production
-vercel build --prod
-vercel deploy --prebuilt --prod
+pnpm run deploy
 ```
+
+It builds the site, uploads new and changed assets to the Cloudflare R2 bucket `winamp`, which is public at `assets.winampformac.com`, and deploys the pages to the Vercel project `peiris/winamp`. The assets are the skins, pictures, fonts, disk image, update feed and everything in the web player except its code. It needs the Cloudflare CLI, `cf`, signed in with `cf auth login`, and Vercel signed in with `npx vercel login`. The old addresses of the assets on `winampformac.com` lead to the new ones. DNS for the domain is on Cloudflare too.
+
+The skins on the site also come in a light version at half the resolution, which `apps/web/scripts/skins.ts` makes. The web player downloads those first and gets the full ones when someone makes it larger on a Retina screen.
 
 ### App icon
 

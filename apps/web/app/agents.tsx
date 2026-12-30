@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { asset } from './assets'
 
 interface IconProps {
   size: number
@@ -39,7 +40,7 @@ export function Agents() {
       <div className="flex flex-col items-center gap-5 text-center">
         <div className="flex flex-col gap-1 w-full">
           <h2 className="text-base font-semibold">Install the App</h2>
-          <h3 className="text-xl font-semibold">Then, Ask your AI agent for a skin</h3>
+          <h3 className="text-2xl leading-9 font-semibold">Then, Ask your AI agent for a skin</h3>
         </div>
         <p className="max-w-130 text-md text-balance text-muted">
           Winamp teaches Claude Code, Codex and other agents on your Mac how to make skins. Describe an idea or add a
@@ -76,7 +77,7 @@ export function Agents() {
             <div className="flex w-full flex-col items-center gap-4">
               <div className="flex w-160 max-w-[calc(100%-32px)] flex-col gap-3 rounded-[12px] pt-4 pr-3 pb-3 pl-4 shadow-composer">
                 <span className="relative block w-16">
-                  <img className="rounded-sm" src="/assets/agents/photo.webp" width="64" height="64" alt="" loading="lazy" />
+                  <img className="rounded-sm" src={asset('/assets/agents/photo.webp')} width="64" height="64" alt="" loading="lazy" />
                   <b className="absolute -top-[5px] -right-[5px] grid size-4.5 place-items-center rounded-full border-[1.5px] border-white bg-chat text-white">
                     <Icon size={11} className="stroke-3">
                       <path d="M18 6 6 18M6 6l12 12" />
@@ -125,7 +126,7 @@ export function Agents() {
             <img
               key={file}
               className={`min-w-0 flex-1 ${fit}`}
-              src={`/assets/agents/${file}.webp`}
+              src={asset(`/assets/agents/${file}.webp`)}
               width={width}
               height={height}
               alt={`${name} skin`}

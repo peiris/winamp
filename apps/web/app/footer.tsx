@@ -1,3 +1,4 @@
+import { asset } from './assets'
 export function Footer() {
   return (
     <footer className="bg-panel py-6 text-xs text-muted [&_a]:text-ink-soft [&_a]:hover:underline">
@@ -14,7 +15,7 @@ export function Footer() {
           Presets from <a href="https://github.com/WACUP/Winamp-Modern-Skin" target="_blank" rel="noopener">Winamp Modern++</a>. Bolt adapted from
           the <a href="https://commons.wikimedia.org/wiki/File:Winamp-logo.svg" target="_blank" rel="noopener">Winamp logo</a> by Emrrans and
           Pduive23 (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>).{' '}
-          <a href="/fonts/LICENSE.txt">Geist typeface</a>.
+          <a href={asset('/fonts/LICENSE.txt')}>Geist typeface</a>.
         </p>
       </div>
     </footer>

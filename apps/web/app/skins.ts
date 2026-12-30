@@ -1,4 +1,5 @@
 import { themes } from './themes'
+import { asset } from './assets'
 
 const generated = [
   'Severance',
@@ -43,7 +44,7 @@ const generated = [
   'Xerox Alto',
 ]
 
-const named = (name: string) => ({ name, picture: `/assets/skins/${encodeURIComponent(name)}.webp` })
+const named = (name: string) => ({ name, picture: asset(`/assets/skins/${encodeURIComponent(name)}.webp`) })
 export const madeWithAI = generated.length
 const [modern, ...colors] = themes.map(theme => named(theme.name))
 
@@ -56,7 +57,7 @@ export const groups: { title: string; skins: Skin[] }[] = [
   { title: 'Built in', skins: [modern, named('Winamp Classic')] },
   {
     title: 'New skins',
-    skins: generated.map(name => ({ ...named(name), file: `/skins/${encodeURIComponent(name)}.wampskin` })),
+    skins: generated.map(name => ({ ...named(name), file: asset(`/skins/${encodeURIComponent(name)}.wampskin`) })),
   },
   { title: 'Winamp Modern colors', skins: colors },
 ]

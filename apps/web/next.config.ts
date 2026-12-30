@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next'
 
 const image = '/winamp-1.0.dmg'
+const assets = 'https://assets.winampformac.com'
 const visual0Port = process.env.VISUAL0_PORT ?? 4577
 const visual0 = `http://localhost:${visual0Port} http://127.0.0.1:${visual0Port}`
 
@@ -25,6 +26,7 @@ const site = (
         "object-src 'none'",
         "style-src 'self' 'unsafe-inline'",
         "script-src 'self' 'unsafe-inline'",
+        `img-src 'self' ${assets}`,
       ]
 ).join('; ')
 
@@ -46,12 +48,18 @@ const player = [
 const config: NextConfig = {
   poweredByHeader: false,
   turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
-  redirects: async () =>
-    ['/WinAmp-mac-1.0.zip', '/winamp-mac-1.0.zip', '/winamp-mac-1.0.dmg'].map(source => ({
-      source,
-      destination: image,
-      permanent: true,
-    })),
+  redirects: async () => {
+    if (process.env.NODE_ENV === 'development') return []
+    const old = ['/WinAmp-mac-1.0.zip', '/winamp-mac-1.0.zip', '/winamp-mac-1.0.dmg', image]
+    return [
+      ...old.map(source => ({ source, destination: assets + image, permanent: false })),
+      ...['/assets/:path+', '/skins/:path+', '/appcast.xml'].map(source => ({
+        source,
+        destination: assets + source,
+        permanent: false,
+      })),
+    ]
+  },
   headers: async () => [
     {
       source: '/(.*)',
@@ -63,8 +71,8 @@ const config: NextConfig = {
     },
     { source: '/player/:path*', headers: [{ key: 'Content-Security-Policy', value: player }] },
     {
-      source: image,
-      headers: [{ key: 'Content-Disposition', value: 'attachment; filename="Winamp-1.0.dmg"' }],
+      source: '/player/assets/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     },
   ],
 }

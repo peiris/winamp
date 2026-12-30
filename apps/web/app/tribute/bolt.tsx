@@ -1,11 +1,12 @@
 import { official } from './official'
+import { asset } from '../assets'
 
 export function Bolt() {
   return (
     <div className="relative isolate flex flex-col gap-15 overflow-hidden rounded-md bg-ink p-6 text-white sm:rounded-lg sm:p-15">
       <img
         className="absolute -top-24 -right-30 -z-1 w-100 max-w-none max-md:opacity-35 sm:-top-40 sm:-right-28 sm:w-170"
-        src="/assets/bolt.svg"
+        src={asset('/assets/bolt.svg')}
         width="1254"
         height="1254"
         alt=""
@@ -16,7 +17,7 @@ export function Bolt() {
           A tribute to the original Winamp.
         </h2>
         <p className="max-w-110 text-pretty text-white/70 [&_a]:text-white [&_a]:hover:underline">
-          Winamp for Mac is an independent player, built from scratch. It’s inspired by the one that{' '}
+          Winamp for Mac is an independent player, built from scratch. It’s inspired by the original that{' '}
           <a href="https://www.1014.org/" target="_blank" rel="noopener">Justin Frankel</a> and Dmitry Boldyrev created at{' '}
           <a href="https://en.wikipedia.org/wiki/Nullsoft" target="_blank" rel="noopener">Nullsoft</a> in 1997.
         </p>

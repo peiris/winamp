@@ -421,7 +421,7 @@ export class App extends Playback {
   get themeIndex() {
     return Math.max(0, themes.findIndex(one => one === theme || (theme.key !== undefined && one.key === theme.key)))
   }
-  async selectTheme(next: SkinTheme) {
+  async selectTheme(next: SkinTheme, isRefresh = false) {
     const ticket = ++this.wanted
     let ready: SkinTheme
     try {
@@ -435,6 +435,7 @@ export class App extends Playback {
     if (this.playlist.expandedHeight !== null && ready !== theme) this.playlist.toggleShade()
     this.script?.dispose()
     this.script = null
+    for (const art of ready.content.art.values()) art.restart()
     setTheme(ready)
     this.relayout()
     await this.adoptScript()
@@ -443,8 +444,15 @@ export class App extends Playback {
     this.player.themes.select(this.themeIndex)
     this.refresh()
     for (const view of this.surfaces) view.invalidate()
-    this.playSound('start')
+    if (!isRefresh) this.playSound('start')
     this.save()
+    void this.sharpen()
+  }
+  private async sharpen() {
+    const { key } = theme
+    if (!key || this.player.zoom * devicePixelRatio < 2.4) return
+    const next = await this.skins.sharpen(key)
+    if (next && theme.key === key) await this.selectTheme(next, true)
   }
   private async adoptScript() {
     if (!theme.content.script) return
@@ -1110,6 +1118,7 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         if (id.startsWith('scale') && scales[place]) {
           prefs.scale = scales[place]
           this.relayout()
+          void this.sharpen()
         } else if (/^vis\d$/.test(id)) {
           this.choosePlain(place)
         }

@@ -394,43 +394,75 @@ export function shrunk(source: CanvasImageSource, x: number, y: number, w: numbe
   context.drawImage(source, x, y, w, h, 0, 0, w, h)
   if (toWidth === w && toHeight === h) return from
   const input = context.getImageData(0, 0, w, h).data
-  const wide = new Float32Array(toWidth * h * 4)
-  spread(w, toWidth, (to, at, share) => {
-    for (let row = 0; row < h; row++) {
-      const i = (row * w + at) * 4
-      const o = (row * toWidth + to) * 4
-      const alpha = input[i + 3] * share
-      wide[o] += (input[i] * alpha) / 255
-      wide[o + 1] += (input[i + 1] * alpha) / 255
-      wide[o + 2] += (input[i + 2] * alpha) / 255
-      wide[o + 3] += alpha
-    }
-  })
-  const sums = new Float32Array(toWidth * toHeight * 4)
-  spread(h, toHeight, (to, at, share) => {
-    const i = at * toWidth * 4
-    const o = to * toWidth * 4
-    for (let k = 0; k < toWidth * 4; k++) sums[o + k] += wide[i + k] * share
-  })
+  const across = spread(w, toWidth)
+  const down = spread(h, toHeight)
+  const line = new Float32Array(toWidth * 4)
+  const sums = new Float32Array(toWidth * 4)
   const canvas = makeCanvas(toWidth, toHeight)
   const result = canvas.getContext('2d')!
   const image = result.createImageData(toWidth, toHeight)
-  for (let i = 0; i < sums.length; i += 4) {
-    const alpha = sums[i + 3]
-    if (alpha < 0.5) continue
-    for (let c = 0; c < 3; c++) image.data[i + c] = (sums[i + c] * 255) / alpha + 0.5
-    image.data[i + 3] = alpha + 0.5
+  const output = image.data
+  let known = -1
+  for (let y = 0, share = 0; y < toHeight; y++) {
+    sums.fill(0)
+    for (let row = down.first[y]; row <= down.last[y]; row++) {
+      if (row !== known) {
+        squeeze(input, row * w * 4, across, line)
+        known = row
+      }
+      const amount = down.shares[share++]
+      for (let k = 0; k < sums.length; k++) sums[k] += line[k] * amount
+    }
+    for (let k = 0, o = y * toWidth * 4; k < sums.length; k += 4, o += 4) {
+      const alpha = sums[k + 3]
+      if (alpha < 0.5) continue
+      for (let c = 0; c < 3; c++) output[o + c] = (sums[k + c] * 255) / alpha + 0.5
+      output[o + 3] = alpha + 0.5
+    }
   }
   result.putImageData(image, 0, 0)
   return canvas
 }
 
-function spread(from: number, to: number, add: (to: number, at: number, share: number) => void) {
+interface Spread {
+  first: Int32Array
+  last: Int32Array
+  shares: Float32Array
+}
+
+function squeeze(input: Uint8ClampedArray, start: number, { first, last, shares }: Spread, line: Float32Array) {
+  let share = 0
+  for (let x = 0; x < first.length; x++) {
+    let [red, green, blue, all] = [0, 0, 0, 0]
+    for (let i = start + first[x] * 4; i <= start + last[x] * 4; i += 4) {
+      const alpha = input[i + 3] * shares[share++]
+      if (!alpha) continue
+      red += input[i] * alpha
+      green += input[i + 1] * alpha
+      blue += input[i + 2] * alpha
+      all += alpha
+    }
+    const o = x * 4
+    line[o] = red / 255
+    line[o + 1] = green / 255
+    line[o + 2] = blue / 255
+    line[o + 3] = all
+  }
+}
+
+function spread(from: number, to: number): Spread {
+  const first = new Int32Array(to)
+  const last = new Int32Array(to)
+  const shares = new Float32Array(from + to)
+  let count = 0
   for (let i = 0; i < to; i++) {
     const start = i * from
-    const end = (i + 1) * from
-    for (let j = Math.floor(start / to); j <= Math.floor((end - 1) / to); j++) {
-      add(i, j, (Math.min(end, (j + 1) * to) - Math.max(start, j * to)) / from)
+    const end = start + from
+    first[i] = Math.floor(start / to)
+    last[i] = Math.floor((end - 1) / to)
+    for (let j = first[i]; j <= last[i]; j++) {
+      shares[count++] = (Math.min(end, (j + 1) * to) - Math.max(start, j * to)) / from
     }
   }
+  return { first, last, shares }
 }

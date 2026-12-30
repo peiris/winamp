@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import type { ReactNode } from 'react'
 import './globals.css'
 import { Visual0 } from 'visual0/host'
+import { asset } from './assets'
 
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
     description: 'The classic player, rebuilt for Mac. Play your music, YouTube and internet radio for free.',
     images: [
       {
-        url: '/assets/winamp.png',
+        url: asset('/assets/winamp.png'),
         width: 1200,
         height: 630,
         alt: 'Winamp for Mac player with the equalizer, playlist and media library',
@@ -29,8 +30,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image' },
   icons: {
-    icon: { url: '/assets/bolt.svg', type: 'image/svg+xml' },
-    apple: '/assets/icon.png',
+    icon: { url: asset('/assets/bolt.svg'), type: 'image/svg+xml' },
+    apple: asset('/assets/icon.png'),
   },
 }
 
@@ -42,6 +43,12 @@ export default function Layout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} bg-canvas text-ink antialiased has-[dialog[open]]:overflow-hidden **:focus-visible:outline-3 **:focus-visible:outline-offset-3 **:focus-visible:outline-accent`}
     >
+      {process.env.NODE_ENV === 'production' && (
+        <head>
+          <link rel="preconnect" href={asset('')} />
+          <link rel="preconnect" href={asset('')} crossOrigin="anonymous" />
+        </head>
+      )}
       <body className="relative text-base">
         {process.env.NODE_ENV === 'development' && <Visual0 />}
         {children}

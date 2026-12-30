@@ -306,8 +306,12 @@
   },
   "visualizers": [
     {
-      "name": "Seidr",
-      "shader": "seidr.metal"
+      "name": "Yggdrasil",
+      "shader": "yggdrasil.metal",
+      "images": ["art/helm.webp"],
+      "points": 73080,
+      "shape": "triangles",
+      "blend": "add"
     }
   ],
   "layout": {

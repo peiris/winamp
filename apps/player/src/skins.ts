@@ -4,6 +4,7 @@ import { extension, nameOf, stem } from './model'
 import { Archive } from './skin/archive'
 import { SkinError } from './skin/art'
 import { SkinFile, type Reader } from './skin/file'
+import { scriptEngine } from './skin/script'
 import { app } from './state'
 import { builtIn, installed, setInstalled, themes, type SkinTheme } from './theme'
 
@@ -14,10 +15,16 @@ interface Saved {
   files: Map<string, Blob>
   // The version on the site. Null for a skin from someone's own file.
   stamp?: string | null
+  isLight?: boolean
 }
 interface Source {
   json: string
   read: Reader
+  isLight?: boolean
+}
+interface Decoded {
+  source: Source
+  theme: Promise<SkinTheme>
 }
 
 const root = '../../mac/Skins/'
@@ -40,10 +47,20 @@ const bundled: [string, Source][] = Object.entries(texts).map(([path, json]) => 
   ]
 })
 
+const addressOf = (key: string, isLight: boolean) =>
+  `${import.meta.env.VITE_ASSETS ?? ''}/skins/${isLight ? 'light/' : ''}${encodeURIComponent(key)}.wampskin`
+const mostDecoded = 14
+
 const stampOf = ({ headers }: Response) => headers.get('etag') ?? headers.get('last-modified') ?? ''
 
 export class Skins {
   private readonly sources = new Map<string, Source>(bundled)
+  private readonly coming = new Map<string, Promise<Saved>>()
+  private readonly decoded = new Map<string, Decoded>()
+  private readonly checked = new Set<string>()
+  private soon: string[] = []
+  private fetching = 0
+
   isOwn(theme: SkinTheme) {
     return !!theme.key && !bundled.some(([key]) => key === theme.key)
   }
@@ -58,9 +75,9 @@ export class Skins {
       }
     }))
   }
-  private source({ json, files }: Saved): Source {
+  private source({ json, files, isLight }: Saved): Source {
     return {
-      json,
+      json, isLight,
       read: async path => {
         const blob = files.get(path)
         if (!blob) throw new Error()
@@ -74,12 +91,26 @@ export class Skins {
   // Reads the skin that is about to be shown and lets go of the last one.
   async open(theme: SkinTheme): Promise<SkinTheme> {
     if (theme.isLoaded || !theme.key) return theme
-    const { json, read } = this.sources.get(theme.key)!
-    const file = new SkinFile(json)
-    const fresh = await file.theme(theme.key, read)
+    const source = this.sources.get(theme.key)!
+    const fresh = await this.decode(theme.key, source)
     this.replace(fresh)
-    if (file.warnings[0]) app.flash('Skin: ' + file.warnings[0], 8)
+    const { warnings } = new SkinFile(source.json)
+    if (warnings[0]) app.flash('Skin: ' + warnings[0], 8)
     return fresh
+  }
+  private decode(key: string, source: Source) {
+    let entry = this.decoded.get(key)
+    if (entry?.source !== source) entry = { source, theme: new SkinFile(source.json).theme(key, source.read) }
+    this.decoded.delete(key)
+    this.decoded.set(key, entry)
+    for (const old of this.decoded.keys()) {
+      if (this.decoded.size <= mostDecoded) break
+      this.decoded.delete(old)
+    }
+    entry.theme.catch(() => {
+      if (this.decoded.get(key) === entry) this.decoded.delete(key)
+    })
+    return entry.theme
   }
   private replace(fresh: SkinTheme) {
     const others = installed.filter(skin => skin.key !== fresh.key).map(skin => {
@@ -92,6 +123,7 @@ export class Skins {
     if (!this.isOwn(theme) || !(await confirm('Remove Skin', `Remove “${theme.name}” from this browser?`, 'Remove'))) return
     await app.selectTheme(builtIn[0])
     this.sources.delete(theme.key!)
+    this.decoded.delete(theme.key!)
     setInstalled(installed.filter(skin => skin.key !== theme.key))
     await files.delete('skins', theme.key!)
     app.player.themes.select(app.themeIndex)
@@ -124,25 +156,84 @@ export class Skins {
     return { json, files: contents, note: null }
   }
 
-  async download(key: string, url: string) {
-    const reply = await fetch(url)
+  private async fetch(key: string, isLight: boolean, options?: RequestInit): Promise<Saved> {
+    const reply = await fetch(addressOf(key, isLight), options)
     if (!reply.ok) throw new Error()
     const { note, ...unpacked } = await this.unpack(new File([await reply.blob()], key + '.wampskin'), () => {})
-    const saved: Saved = { ...unpacked, stamp: stampOf(reply) }
+    return { ...unpacked, stamp: stampOf(reply), isLight }
+  }
+  private keep(key: string, saved: Saved) {
     this.sources.set(key, this.source(saved))
     const outline = new SkinFile(saved.json).outline(key)
     this.replace(outline)
-    await files.put('skins', key, saved)
+    void files.put('skins', key, saved)
+    return outline
+  }
+  private incoming(key: string, priority: RequestPriority = 'high') {
+    let coming = this.coming.get(key)
+    if (!coming) {
+      coming = this.fetch(key, true, { priority })
+      this.coming.set(key, coming)
+      coming.catch(() => this.coming.delete(key))
+    }
+    return coming
+  }
+  async download(key: string) {
+    const saved = await this.incoming(key)
+    const outline = this.keep(key, saved)
+    const ready = this.decoded.get(key)
+    if (ready) ready.source = this.sources.get(key)!
+    this.coming.delete(key)
+    this.checked.add(key)
     return outline
   }
 
+  // Downloads skins before someone picks them.
+  warm(first: string[], later: string[] = []) {
+    this.soon = [...new Set([...first, ...this.soon, ...later])]
+    void scriptEngine().catch(() => null)
+    while (this.fetching < 4 && this.soon.length) void this.fetchSoon()
+  }
+  private async fetchSoon() {
+    this.fetching++
+    for (let key = this.soon.shift(); key !== undefined; key = this.soon.shift()) {
+      if (!this.sources.has(key)) await this.incoming(key, 'low').catch(() => null)
+    }
+    this.fetching--
+  }
+  // Reads the pictures of skins that someone may pick next.
+  async prepare(keys: string[]) {
+    for (const key of keys) await this.prepareOne(key)
+  }
+  private async prepareOne(key: string) {
+    try {
+      let source = this.sources.get(key) ?? this.decoded.get(key)?.source
+      if (!source) {
+        const saved = await this.incoming(key)
+        source = this.sources.get(key) ?? this.decoded.get(key)?.source ?? this.source(saved)
+      }
+      const { content } = await this.decode(key, source)
+      if (content.visualizers.length) app.scope.ready(content.visualizers[0])
+    } catch {}
+  }
+
   // Downloads a saved skin again when the site has another version of it.
-  async update(key: string, url: string) {
+  async update(key: string) {
+    if (this.checked.has(key)) return null
+    this.checked.add(key)
     const saved = await files.get<Saved>('skins', key)
     if (!saved || saved.stamp === null) return null
-    const reply = await fetch(url, { method: 'HEAD', cache: 'no-cache' }).catch(() => null)
+    const isLight = saved.isLight ?? true
+    const reply = await fetch(addressOf(key, isLight), { method: 'HEAD', cache: 'no-cache' }).catch(() => null)
     if (!reply?.ok || stampOf(reply) === saved.stamp) return null
-    return this.download(key, url).catch(() => null)
+    const fresh = await this.fetch(key, isLight, { cache: 'reload' }).catch(() => null)
+    return fresh && this.keep(key, fresh)
+  }
+  // Light skins have two pixels per point, which looks soft on a player that shows more.
+  async sharpen(key: string) {
+    if (!this.sources.get(key)?.isLight) return null
+    const full = await this.fetch(key, false).catch(() => null)
+    return full && this.sources.get(key)?.isLight ? this.keep(key, full) : null
   }
 
   // Redrawing the pictures of an old skin takes a few seconds, so the player keeps going meanwhile.

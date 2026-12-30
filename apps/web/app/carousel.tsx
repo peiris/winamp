@@ -1,18 +1,20 @@
 'use client'
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { skins } from './skins'
+import { skins, type Skin } from './skins'
 
 interface Props {
   current: string | null
   pending: string | null
-  onPick: (skin: (typeof skins)[number]) => void
+  onPick: (skin: Skin) => void
+  onSee: (skins: Skin[], later?: Skin[]) => void
+  onNear: (skins: Skin[]) => void
 }
 
 function Chevron({ label, path, disabled, onClick }: { label: string; path: string; disabled: boolean; onClick: () => void }) {
   return (
     <button
-      className="mb-6 grid size-9 cursor-pointer place-items-center rounded-full bg-panel disabled:cursor-default disabled:opacity-35"
+      className="mb-11 grid size-9 cursor-pointer place-items-center rounded-full bg-panel disabled:cursor-default disabled:opacity-35"
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
@@ -29,7 +31,7 @@ function Chevron({ label, path, disabled, onClick }: { label: string; path: stri
   )
 }
 
-export function Carousel({ current, pending, onPick }: Props) {
+export function Carousel({ current, pending, onPick, onSee, onNear }: Props) {
   const strip = useRef<HTMLUListElement>(null)
   const [atStart, setAtStart] = useState(true)
   const [atEnd, setAtEnd] = useState(false)
@@ -68,6 +70,27 @@ export function Carousel({ current, pending, onPick }: Props) {
   }, [])
 
   useEffect(() => {
+    const items = [...strip.current!.children]
+    const watch = (rootMargin: string, tell: (skins: Skin[]) => void) => {
+      const observer = new IntersectionObserver(entries => {
+        const seen = entries.filter(entry => entry.isIntersecting).map(({ target }) => skins[items.indexOf(target)])
+        if (seen.length) tell(seen)
+      }, { root: strip.current, rootMargin })
+      for (const item of items) observer.observe(item)
+      return observer
+    }
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+    const observers = [watch('0px 100% 0px 100%', onSee), watch('0px', onNear)]
+    if (!connection?.saveData) onSee([], skins)
+    return () => observers.forEach(observer => observer.disconnect())
+  }, [onSee, onNear])
+
+  useEffect(() => {
+    const index = skins.findIndex(skin => skin.name === current)
+    if (index >= 0) onNear([skins[index + 1], skins[index - 1]].filter(Boolean))
+  }, [current, onNear])
+
+  useEffect(() => {
     const list = strip.current!
     const chosen = list.children[skins.findIndex(skin => skin.name === current)]
     if (!chosen) return
@@ -85,11 +108,13 @@ export function Carousel({ current, pending, onPick }: Props) {
         onScroll={measure}
       >
         {skins.map((skin, index) => (
-          <li key={skin.name} className="flex-none">
+          <li key={skin.name} className="flex flex-none flex-col items-center gap-1">
             <button
               className="group flex w-34 flex-col gap-2 cursor-pointer rounded-sm outline-none!"
               aria-pressed={skin.name === current}
               aria-busy={skin.name === pending}
+              onPointerEnter={() => onNear([skin])}
+              onPointerDown={() => onNear([skin])}
               onClick={() => onPick(skin)}
               onKeyDown={event => step(event, index)}
             >
@@ -102,6 +127,18 @@ export function Carousel({ current, pending, onPick }: Props) {
               />
               <span className="truncate text-xs text-muted group-aria-pressed:text-ink">{skin.name}</span>
             </button>
+            {skin.file ? (
+              <a
+                className="rounded-sm text-xs text-link hover:underline"
+                href={skin.file}
+                download
+                aria-label={`Download ${skin.name}`}
+              >
+                Download
+              </a>
+            ) : (
+              <span className="text-xs text-muted">Built in</span>
+            )}
           </li>
         ))}
       </ul>

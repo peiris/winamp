@@ -485,8 +485,8 @@
   },
   "visualizers": [
     {
-      "name": "Six Strings",
-      "shader": "six-strings.metal"
+      "name": "Hot Tubes",
+      "shader": "tubes.metal"
     }
   ],
   "layout": {

@@ -186,6 +186,11 @@ export class VisualView {
     this.onProblem(message)
   }
 
+  // Compiles a visualizer that may be shown soon.
+  ready(visual: SkinVisualizer) {
+    const key = keyOf(visual)
+    if (this.gpu && !this.failures.has(key)) this.compile(this.gpu, visual, key)
+  }
   private load() {
     const { gpu, visual, key } = this
     if (!visual || !gpu) return null
@@ -193,6 +198,9 @@ export class VisualView {
       this.tell()
       return null
     }
+    return this.compile(gpu, visual, key)
+  }
+  private compile(gpu: Gpu, visual: SkinVisualizer, key: string) {
     const known = this.shaders.get(key)
     if (known) return known
     if (this.shaders.size > 20) {

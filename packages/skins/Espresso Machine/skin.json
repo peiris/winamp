@@ -458,8 +458,8 @@
   },
   "visualizers": [
     {
-      "name": "Latte Art",
-      "shader": "latte.metal"
+      "name": "Espresso Shot",
+      "shader": "espresso.metal"
     }
   ],
   "layout": {

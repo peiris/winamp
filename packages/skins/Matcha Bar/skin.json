@@ -442,8 +442,9 @@
   },
   "visualizers": [
     {
-      "name": "Zen Garden",
-      "shader": "zen-garden.metal"
+      "name": "Whisked Matcha",
+      "shader": "matcha.metal",
+      "images": ["art/picture-whisk.webp"]
     }
   ],
   "layout": {

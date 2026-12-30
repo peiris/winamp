@@ -10,6 +10,7 @@ import { app } from './state'
 import { Surface } from './surface'
 import { skin, theme } from './theme'
 import type { Press } from './view'
+import type { SkinVisualizer } from './visual/shader'
 import { VisualView, type VisualHost } from './visual/view'
 
 export const normalSize = { w: 614, h: 378 }
@@ -18,6 +19,7 @@ export const leastVideo = { w: 586, h: 369 }
 export const leastVisual = { w: 220, h: 120 }
 
 const bolt = new Image()
+bolt.crossOrigin = 'anonymous'
 bolt.src = icon
 
 export const visualHost = (): VisualHost => {
@@ -122,6 +124,9 @@ export class ScopeView extends Surface {
     const { skinVisual } = app
     this.visual.show(skinVisual ? { visual: skinVisual } : { scene: app.prefs.scene })
     this.visual.draw(now)
+  }
+  ready(visual: SkinVisualizer) {
+    this.visual?.ready(visual)
   }
   protected paintOver() {
     this.area = this.hits.findLast(([id]) => id === 'visual')?.[1] ?? null

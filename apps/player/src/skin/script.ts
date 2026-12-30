@@ -14,6 +14,21 @@ import { fontFor, sized } from './font'
 import { actions, color as hex, skinWindows, type SkinChange, type SkinWindow } from './layout'
 import { prelude } from './prelude'
 
+let engine: ReturnType<typeof startEngine> | null = null
+async function startEngine() {
+  const [{ newQuickJSWASMModuleFromVariant }, { default: variant }] = await Promise.all([
+    import('quickjs-emscripten-core'), import('@jitl/quickjs-wasmfile-release-sync'),
+  ])
+  return newQuickJSWASMModuleFromVariant(variant)
+}
+export function scriptEngine() {
+  engine ??= startEngine().catch(error => {
+    engine = null
+    throw error
+  })
+  return engine
+}
+
 const allowed = [
   'previous', 'play', 'pause', 'stop', 'playPause', 'next', 'back', 'forward', 'shuffle', 'repeat', 'mute', 'playlist', 'library',
   'video', 'drawer', 'shade', 'eq', 'autoEQ', 'time', 'visualization', 'nextScene',
@@ -74,11 +89,7 @@ export class SkinScript {
   static async load(theme: SkinTheme) {
     const text = theme.content.script
     if (!text) return null
-    const [{ newQuickJSWASMModuleFromVariant }, { default: variant }] = await Promise.all([
-      import('quickjs-emscripten-core'), import('@jitl/quickjs-wasmfile-release-sync'),
-    ])
-    const engine = await newQuickJSWASMModuleFromVariant(variant)
-    const runtime = engine.newRuntime()
+    const runtime = (await scriptEngine()).newRuntime()
     runtime.setMemoryLimit(128 << 20)
     runtime.setMaxStackSize(1 << 20)
     return new SkinScript(theme, runtime, runtime.newContext(), text)

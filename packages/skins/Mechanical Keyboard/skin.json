@@ -476,8 +476,9 @@
   },
   "visualizers": [
     {
-      "name": "RGB Ripple",
-      "shader": "ripple.metal"
+      "name": "Switches",
+      "shader": "switches.metal",
+      "images": ["art/legends.webp"]
     }
   ],
   "layout": {

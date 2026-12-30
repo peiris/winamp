@@ -2,10 +2,11 @@
   "name": "web",
   "private": true,
   "scripts": {
-    "player": "pnpm --filter player build --outDir ../web/public/player --emptyOutDir && rm -rf public/skins && mkdir public/skins && cp ../../packages/skins/*.wampskin public/skins/",
+    "player": "pnpm --filter player build --outDir ../web/public/player --emptyOutDir && node scripts/skins.ts",
     "dev": "pnpm player && visual0 -- next dev",
-    "build": "pnpm player && next build",
+    "build": "VITE_ASSETS=https://assets.winampformac.com pnpm player && next build",
     "start": "next start",
+    "deploy": "node scripts/deploy.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "visual0": "0.1.0-alpha.39"

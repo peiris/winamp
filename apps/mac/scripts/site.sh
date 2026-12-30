@@ -18,7 +18,7 @@ test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$bui
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
 lipo "$app/Contents/MacOS/Winamp" -verify_arch arm64 x86_64
 cp "$image" "$release/winamp-$version.dmg"
-.build/sparkle/bin/generate_appcast --maximum-deltas 0 --download-url-prefix https://winampformac.com/ \
+.build/sparkle/bin/generate_appcast --maximum-deltas 0 --download-url-prefix https://assets.winampformac.com/ \
   --link https://winampformac.com/ -o "$release/appcast.xml" "$release"
 grep -q 'sparkle:edSignature=' "$release/appcast.xml"
 cp "$release/winamp-$version.dmg" "$release/appcast.xml" "$site/"

@@ -25,9 +25,15 @@ const functions: Plugin = {
   },
 }
 
+// Everything but the code comes from here on the public site. A browser starts workers from its own site only.
+const assets = process.env.VITE_ASSETS
+
 export default defineConfig({
   base: './',
   plugins: [functions],
   build: { assetsInlineLimit: 0, target: 'es2022' },
+  experimental: {
+    renderBuiltUrl: file => (assets && !/\.(js|css|html)$/.test(file) ? `${assets}/player/${file}` : { relative: true }),
+  },
   server: { port: 3001 },
 })

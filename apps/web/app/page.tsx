@@ -6,8 +6,9 @@ import { Header } from './header'
 import { Player } from './preview'
 import { madeWithAI } from './skins'
 import { Bolt } from './tribute/bolt'
+import { asset } from './assets'
 
-const picture = (skin: string) => `/assets/skins/${encodeURIComponent(skin)}.webp`
+const picture = (skin: string) => asset(`/assets/skins/${encodeURIComponent(skin)}.webp`)
 
 export default function Page() {
   return (
@@ -23,25 +24,25 @@ export default function Page() {
             </h1>
             <p className="flex flex-wrap justify-center gap-x-3 text-lead text-muted *:flex *:items-center *:gap-1 *:whitespace-nowrap">
               <span>
-                <img src="/assets/bolt.svg" width="20" height="20" alt="Winamp" />
+                <img src={asset('/assets/bolt.svg')} width="20" height="20" alt="Winamp" />
                 Skins,
               </span>
               <span>
-                <img src="/assets/music.svg" width="14" height="20" alt="" />
+                <img src={asset('/assets/music.svg')} width="14" height="20" alt="" />
                 Local Music,
               </span>
               <span>
-                <img className="brightness-0" src="/assets/apple.svg" width="17" height="20" alt="Apple" />
+                <img className="brightness-0" src={asset('/assets/apple.svg')} width="17" height="20" alt="Apple" />
                 Music,
               </span>
               <span>
-                <img src="/assets/youtube.svg" width="25" height="18" alt="" />
+                <img src={asset('/assets/youtube.svg')} width="25" height="18" alt="" />
                 YouTube,
               </span>
               <span className="gap-3!">
                 and
                 <span className="flex items-center gap-1">
-                  <img src="/assets/radio.svg" width="20" height="20" alt="" />
+                  <img src={asset('/assets/radio.svg')} width="20" height="20" alt="" />
                   Internet Radio.
                 </span>
               </span>
@@ -50,10 +51,10 @@ export default function Page() {
           <div className="flex flex-col items-center gap-3">
             <a
               className="flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-white transition-[scale,background-color] duration-150 ease-out hover:bg-accent-hover active:scale-98 motion-reduce:transition-none"
-              href="/winamp-1.0.dmg"
+              href={asset('/winamp-1.0.dmg')}
               download
             >
-              <img className="-mt-[3px]" src="/assets/apple.svg" width="18" height="21" alt="" />
+              <img className="-mt-[3px]" src={asset('/assets/apple.svg')} width="18" height="21" alt="" />
               Download for Free
             </a>
             <p className="text-[13px]/5 tracking-[-.01em] text-muted">Supports macOS 14 or later, Apple silicon or Intel</p>
@@ -70,7 +71,7 @@ export default function Page() {
         <div className="flex flex-col gap-20 py-20">
         <section className="container flex flex-col gap-15" aria-labelledby="skins-title">
           <div className="flex flex-col gap-6">
-            <h2 className="text-title leading-[1.3] font-semibold text-balance" id="skins-title">
+            <h2 className="text-title leading-[48px] font-semibold text-balance" id="skins-title">
               Any original skin, <br/>or new skins with AI
             </h2>
             <p className="text-pretty text-muted">
@@ -96,7 +97,7 @@ export default function Page() {
                 </div>
                 <div className="flex flex-col items-start gap-6">
                   <div className="flex flex-col gap-4">
-                    <h3 className="text-lg font-semibold">Your old Winamp skins</h3>
+                    <h3 className="text-2xl leading-9 font-semibold">Your old Winamp skins</h3>
                     <p className="text-md text-pretty text-muted">
                       Double click and open the <code className="text-[13px] leading-none tracking-normal text-ink">.wsz</code> and <code className="text-[13px] leading-none tracking-normal text-ink">.wal</code> skins you saved years ago. Classic skins are sharpened for Retina
                       displays as they install.
@@ -122,7 +123,7 @@ export default function Page() {
                 </div>
                 <div className="flex flex-col items-start gap-6">
                   <div className="flex flex-col gap-4">
-                    <h3 className="text-lg font-semibold">New skins gallery</h3>
+                    <h3 className="text-2xl leading-9 font-semibold">New skins gallery</h3>
                     <p className="text-md text-pretty text-muted">
                       Try {madeWithAI} of them in the player above. A new skin can change the shape of every window, and bring its own
                       buttons, motion, sounds and visualizers.

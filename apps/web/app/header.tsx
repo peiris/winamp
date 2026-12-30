@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { asset } from './assets'
 
 async function countStars() {
   try {
@@ -17,7 +18,7 @@ export async function Header() {
     <header className="sticky top-0 z-3 bg-canvas/82 py-4 backdrop-blur-[20px] backdrop-saturate-180">
       <div className="container flex items-center justify-between">
         <Link className="flex items-center gap-2 font-semibold" href="/">
-          <img src="/assets/icon.png" alt="" width="44" height="44" />
+          <img src={asset('/assets/icon.png')} alt="" width="44" height="44" />
           Winamp for Mac
         </Link>
         <nav className="flex items-center gap-4 sm:gap-6">
@@ -28,7 +29,7 @@ export async function Header() {
             rel="noopener"
           >
             <span className="flex items-center gap-2">
-              <img src="/assets/github.svg" width="18" height="18" alt="" />
+              <img src={asset('/assets/github.svg')} width="18" height="18" alt="" />
               <span className="sr-only sm:not-sr-only">GitHub</span>
             </span>
             {stars && (
@@ -43,10 +44,10 @@ export async function Header() {
           </a>
           <a
             className="flex min-h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm text-white hover:bg-ink-soft"
-            href="/winamp-1.0.dmg"
+            href={asset('/winamp-1.0.dmg')}
             download
           >
-            <img className="-mt-[3px]" src="/assets/apple.svg" width="15" height="18" alt="" />
+            <img className="-mt-[3px]" src={asset('/assets/apple.svg')} width="15" height="18" alt="" />
             <span className="sr-only sm:not-sr-only">Download</span>
           </a>
         </nav>

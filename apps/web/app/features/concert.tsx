@@ -1,3 +1,4 @@
+import { asset } from '../assets'
 const beams = [
   { x: 40, color: '#ff3b6b', angle: -14 },
   { x: 100, color: '#ffb020', angle: 9 },
@@ -53,7 +54,7 @@ export function Concert() {
             <path d="M0 140H260V170H0Z" />
           </g>
         </svg>
-        <img className="absolute top-1/2 left-1/2 w-17 -translate-1/2 drop-shadow-[0_4px_10px_#00000080]" src="/assets/youtube.svg" width="28" height="20" alt="" />
+        <img className="absolute top-1/2 left-1/2 w-17 -translate-1/2 drop-shadow-[0_4px_10px_#00000080]" src={asset('/assets/youtube.svg')} width="28" height="20" alt="" />
         <i className="absolute inset-x-3 bottom-3 h-1 overflow-hidden rounded-full bg-white/35">
           <i className="block size-full origin-left animate-[concert-progress_14s_linear_infinite] bg-[#f00] motion-reduce:animate-none" style={{ transform: 'scaleX(.4)' }} />
         </i>

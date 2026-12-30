@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePlayer } from '../player-frame'
 import { groups, type Skin } from '../skins'
+import { asset } from '../assets'
 
 function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -34,10 +35,10 @@ function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
           )}
           <a
             className="flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm/6 whitespace-nowrap sm:flex-initial sm:px-4 bg-accent text-white hover:bg-accent-hover"
-            href="/winamp-1.0.dmg"
+            href={asset('/winamp-1.0.dmg')}
             download
           >
-            <img className="-mt-0.5" src="/assets/apple.svg" width="13" height="15" alt="" />
+            <img className="-mt-0.5" src={asset('/assets/apple.svg')} width="13" height="15" alt="" />
             Download App
           </a>
         </p>

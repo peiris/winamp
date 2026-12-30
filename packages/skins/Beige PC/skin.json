@@ -453,8 +453,11 @@
   },
   "visualizers": [
     {
-      "name": "Disk Defragmenter",
-      "shader": "defrag.metal"
+      "name": "3D Pipes",
+      "shader": "pipes.metal",
+      "points": 181440,
+      "shape": "triangles",
+      "blend": "solid"
     }
   ],
   "layout": {
