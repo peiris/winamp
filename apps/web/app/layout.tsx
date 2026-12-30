@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from 'next'
+import { Geist, Geist_Mono } from 'next/font/google'
 import type { ReactNode } from 'react'
 import './globals.css'
 import { Visual0 } from 'visual0/host'
+
+const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://winamp-mac.vercel.app'),
@@ -36,7 +40,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className="bg-canvas text-ink antialiased has-[dialog[open]]:overflow-hidden **:focus-visible:outline-3 **:focus-visible:outline-offset-3 **:focus-visible:outline-accent"
+      className={`${geistSans.variable} ${geistMono.variable} bg-canvas text-ink antialiased has-[dialog[open]]:overflow-hidden **:focus-visible:outline-3 **:focus-visible:outline-offset-3 **:focus-visible:outline-accent`}
     >
       <body className="relative text-base">
         {process.env.NODE_ENV === 'development' && <Visual0 />}

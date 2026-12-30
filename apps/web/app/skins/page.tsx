@@ -20,9 +20,9 @@ export default function Skins() {
       <Header />
 
       <main className="pb-16 sm:pb-24">
-        <div className="container pt-16 pb-12 text-center">
+        <div className="container flex flex-col gap-6 pt-16 pb-15 text-center">
           <h1 className="text-display font-semibold">Skins</h1>
-          <p className="mt-6 text-lead text-balance text-muted">
+          <p className="text-lead text-balance text-muted">
             Click a skin to try it here. Download one and drop it on Winamp to install it.
           </p>
         </div>

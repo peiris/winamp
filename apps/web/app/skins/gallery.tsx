@@ -59,42 +59,44 @@ export function Gallery() {
   const [chosen, setChosen] = useState<Skin | null>(null)
   return (
     <>
-      {groups.map(({ title, skins }) => (
-        <section key={title} className="container [section+&]:mt-16" aria-label={title}>
-          <h2 className="text-2xl font-semibold text-balance">
-            {title} <small className="ml-1 text-base/8 font-normal text-muted">{skins.length}</small>
-          </h2>
-          <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(50%_-_8px,200px),1fr))] gap-x-4 gap-y-8">
-            {skins.map(skin => (
-              <li key={skin.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-sm">
-                <button
-                  className="group col-span-full row-start-1 grid cursor-pointer grid-cols-subgrid grid-rows-[auto_auto] gap-y-2 rounded-md text-left"
-                  aria-haspopup="dialog"
-                  onClick={() => setChosen(skin)}
-                >
-                  <img
-                    className="col-span-full h-32 w-full rounded-md bg-panel object-contain p-3 transition-colors duration-160 ease-[ease] group-hover:bg-panel-hover motion-reduce:transition-none sm:h-42 sm:p-4"
-                    src={skin.picture}
-                    alt=""
-                    loading="lazy"
-                  />
-                  <span className="truncate">{skin.name}</span>
-                </button>
-                {skin.file && (
-                  <a
-                    className="col-start-2 row-start-1 self-end text-link hover:underline"
-                    href={skin.file}
-                    download
-                    aria-label={`Download ${skin.name}`}
+      <div className="flex flex-col gap-16">
+        {groups.map(({ title, skins }) => (
+          <section key={title} className="container flex flex-col gap-6" aria-label={title}>
+            <h2 className="flex items-baseline gap-2.5 text-2xl font-semibold text-balance">
+              {title} <small className="text-base/8 font-normal text-muted">{skins.length}</small>
+            </h2>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(50%_-_8px,200px),1fr))] gap-x-4 gap-y-8">
+              {skins.map(skin => (
+                <li key={skin.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-sm">
+                  <button
+                    className="group col-span-full row-start-1 grid cursor-pointer grid-cols-subgrid grid-rows-[auto_auto] gap-y-2 rounded-md text-left"
+                    aria-haspopup="dialog"
+                    onClick={() => setChosen(skin)}
                   >
-                    Download
-                  </a>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+                    <img
+                      className="col-span-full h-32 w-full rounded-md bg-panel object-contain p-3 transition-colors duration-160 ease-[ease] group-hover:bg-panel-hover motion-reduce:transition-none sm:h-42 sm:p-4"
+                      src={skin.picture}
+                      alt=""
+                      loading="lazy"
+                    />
+                    <span className="truncate">{skin.name}</span>
+                  </button>
+                  {skin.file && (
+                    <a
+                      className="col-start-2 row-start-1 self-end text-link hover:underline"
+                      href={skin.file}
+                      download
+                      aria-label={`Download ${skin.name}`}
+                    >
+                      Download
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
       {chosen && <PlayerDialog skin={chosen} onClose={() => setChosen(null)} />}
     </>
   )

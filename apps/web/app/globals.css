@@ -1,10 +1,8 @@
 @import "tailwindcss" source(".");
 
-@font-face {
-  font-family: Inter;
-  src: url("/fonts/inter.woff2") format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 @theme {
@@ -30,7 +28,6 @@
   --color-chat: #0d0d0d;
   --color-chat-muted: #5d5d5d;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, Inter, "Segoe UI", sans-serif;
   --text-xs: 12px;
   --text-xs--line-height: 16px;
   --text-xs--letter-spacing: -.01em;

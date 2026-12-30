@@ -22,15 +22,17 @@ export async function Header() {
         </Link>
         <nav className="flex items-center gap-4 sm:gap-6">
           <a
-            className="flex min-h-11 items-center gap-2 text-sm hover:text-link"
+            className="flex min-h-11 items-center gap-3 text-sm hover:text-link"
             href="https://github.com/peiris/winamp"
             target="_blank"
             rel="noopener"
           >
-            <img src="/assets/github.svg" width="18" height="18" alt="" />
-            <span className="sr-only sm:not-sr-only">GitHub</span>
+            <span className="flex items-center gap-2">
+              <img src="/assets/github.svg" width="18" height="18" alt="" />
+              <span className="sr-only sm:not-sr-only">GitHub</span>
+            </span>
             {stars && (
-              <span className="relative ml-1 flex items-center gap-1 text-muted tabular-nums">
+              <span className="relative flex items-center gap-1 text-muted tabular-nums">
                 <svg className="size-3.5 fill-current" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="m8 1.2 2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7Z" />
                 </svg>

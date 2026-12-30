@@ -50,6 +50,6 @@ Looking for the official Winamp? Visit [winamp.com](https://winamp.com/), get th
 
 Made by Kasun Peiris / [@khpeiris](https://x.com/khpeiris). An independent player with 38 themes and a 10-band EQ, not affiliated with or endorsed by Winamp or YouTube.
 
-Presets from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). Bolt adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23 ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). [Inter typeface](apps/web/public/fonts/LICENSE.txt).
+Presets from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). Bolt adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23 ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). [Geist typeface](apps/web/public/fonts/LICENSE.txt).
 
 [Website](https://winamp-mac.vercel.app/), [player and build guide](apps/mac/GUIDE.md)

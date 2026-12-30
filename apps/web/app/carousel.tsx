@@ -70,19 +70,19 @@ export function Carousel({ current, pending, onPick }: Props) {
         {skins.map(skin => (
           <li key={skin.name} className="flex-none">
             <button
-              className="group block w-34 cursor-pointer rounded-sm"
+              className="group flex w-34 flex-col gap-2 cursor-pointer rounded-sm"
               aria-pressed={skin.name === current}
               aria-busy={skin.name === pending}
               onClick={() => onPick(skin)}
             >
               <img
-                className="h-24 w-full rounded-sm bg-panel object-contain p-2 transition-opacity duration-160 ease-[ease] group-aria-busy:opacity-40 group-aria-pressed:ring-2 group-aria-pressed:ring-accent motion-reduce:transition-none"
+                className="h-24 w-full rounded-sm object-contain p-2 transition-opacity duration-160 ease-[ease] group-aria-busy:opacity-40 group-aria-pressed:ring-2 group-aria-pressed:ring-accent motion-reduce:transition-none"
                 src={skin.picture}
                 alt=""
                 loading="lazy"
                 draggable={false}
               />
-              <span className="mt-2 block truncate text-xs text-muted group-aria-pressed:text-ink">{skin.name}</span>
+              <span className="truncate text-xs text-muted group-aria-pressed:text-ink">{skin.name}</span>
             </button>
           </li>
         ))}
