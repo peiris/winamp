@@ -506,11 +506,12 @@ extension App {
                 prefs.scale = zoom
                 resizeMain(width: 425 * zoom)
                 let suffix = "-" + String(Settings.scalePercentages[index])
+                library.treeOffset = 0
                 capture(library, "library" + suffix)
                 let navigation = library.hits.map(\.0).filter { $0.hasPrefix("nav:") }
                 precondition(
-                    navigation.prefix(4) == [
-                        "nav:Online Media", "nav:YouTube", "nav:Radio Browser", "nav:Local Library",
+                    navigation.prefix(5) == [
+                        "nav:Online Media", "nav:YouTube", "nav:Radio Browser", "nav:SHOUTcast", "nav:Local Library",
                     ])
                 checkSearchField(suffix)
                 capture(scope, "scope" + suffix)

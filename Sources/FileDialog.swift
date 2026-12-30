@@ -15,7 +15,7 @@ final class FileDialog: DialogSurface {
             case .save: return ["m3u", "m3u8"].contains(ext)
             case .equalizer, .saveEqualizer: return ["eqf", "q1"].contains(ext)
             case .saveWebPage: return ["html", "htm"].contains(ext)
-            case .playlists: return ["m3u", "m3u8", "pls"].contains(ext)
+            case .playlists: return Playlist.lists.contains(ext)
             case .audio: return Playlist.audio.contains(ext) || Mode.playlists.accepts(url)
             }
         }

@@ -24,7 +24,7 @@ extension LibraryView {
         let keys: [(String, String, CGFloat)] = [
             ("playSelection", "Play", 61), ("enqueue", "Enqueue", 81.5),
             section == "Bookmarks" ? ("edit", "Edit", 92.5) : ("bookmark", "Bookmark", 92.5),
-            section == "Radio Browser" ? ("reload", "Reload", 79) : ("remove", "Remove", 79),
+            isDirectory ? ("reload", "Reload", 79) : ("remove", "Remove", 79),
         ]
         footerBank(bank, keys: keys, symbolsOnly: bank.width < 288) {
             $0 == "reload" || !selected.isEmpty

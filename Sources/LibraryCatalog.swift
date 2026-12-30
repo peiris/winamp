@@ -10,8 +10,9 @@ func starPath(_ center: P, _ radius: CGFloat) -> NSBezierPath {
 }
 
 extension LibraryView {
-    static let lists = ["Online Media", "YouTube", "Radio Browser", "Bookmarks", "Playlists", "Podcasts"]
+    static let lists = ["Online Media", "YouTube", "Radio Browser", "SHOUTcast", "Bookmarks", "Playlists", "Podcasts"]
     var isCatalog: Bool { !isQueue && !Self.lists.contains(section) }
+    var isDirectory: Bool { !isQueue && ["Radio Browser", "SHOUTcast"].contains(section) }
     var savedPlaylist: Int? {
         guard section.hasPrefix("playlist:") else { return nil }
         return app.catalog.store.playlists.firstIndex { "playlist:" + $0.id == section }
@@ -32,7 +33,7 @@ extension LibraryView {
             "Audio", "Offline", "Most Played", "Recently Added", "Recently Played", "Never Played", "Top Rated",
         ].map { (id: $0, name: $0) }
         return [
-            ("Online Media", "Online Media", ["YouTube", "Radio Browser"].map { (id: $0, name: $0) }),
+            ("Online Media", "Online Media", ["YouTube", "Radio Browser", "SHOUTcast"].map { (id: $0, name: $0) }),
             ("Local Library", "Local Library", local + store.smart.map { (id: "smart:" + $0.id, name: $0.name) }),
             ("Playlists", "Playlists", store.playlists.map { (id: "playlist:" + $0.id, name: $0.name) }),
             ("Podcasts", "Podcasts", store.podcasts.map { (id: "podcast:" + $0.feed.absoluteString, name: $0.title) }),

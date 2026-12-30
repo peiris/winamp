@@ -75,6 +75,9 @@ extension App {
             catalog.update(t) { $0.played = Date().timeIntervalSince1970 }
             playingTrack = t
             notifier.announce(t)
+            if deck?.isLive == false, deck?.media?.hasPictures == false, !t.url.isFileURL, t.youtube == nil {
+                offline.save(t, from: t.url)
+            }
             if visualsBehindVideo, !video.isVisible { showVideo() }
             refresh()
         }
@@ -141,14 +144,23 @@ extension App {
             return
         }
         guard let saved else {
-            if ["pls", "m3u"].contains(track.url.pathExtension.lowercased()) {
+            if Shoutcast.owns(track.url) {
+                let ticket = generation
+                resolution = Task { @MainActor in
+                    let servers = (try? await Shoutcast.servers(of: track.url)) ?? []
+                    guard generation == ticket, !Task.isCancelled else { return }
+                    openRemote(servers, for: track)
+                }
+                return
+            }
+            if ["pls", "m3u", "xspf"].contains(track.url.pathExtension.lowercased()) {
                 let ticket = generation
                 resolution = Task { @MainActor in
                     let data = try? await Download.data(from: track.url, limit: 1_000_000)
                     let items = data.map { Playlist.parse(Playlist.text($0), relativeTo: track.url) } ?? []
                     guard generation == ticket, !Task.isCancelled else { return }
                     guard !items.isEmpty,
-                        !items.contains(where: { ["m3u", "pls"].contains($0.url.pathExtension.lowercased()) })
+                        !items.contains(where: { ["m3u", "pls", "xspf"].contains($0.url.pathExtension.lowercased()) })
                     else {
                         failed("Could not open this playlist.")
                         return
@@ -160,35 +172,90 @@ extension App {
                 }
                 return
             }
-            startStream(track.url, start: position ?? 0)
+            if Self.streamed.contains(track.url.pathExtension.lowercased()) {
+                startStream(track.url, start: position ?? 0)
+            } else {
+                openRemote([track.url], for: track, from: position)
+            }
             return
         }
         do {
-            let audio = try Deck(saved)
-            deck = audio
-            duration = audio.duration
-            if prefs.autoEQ, let gains = prefs.byTrack[track.location] {
-                prefs.gains = gains
-                prefs.eq = true
-            }
-            audio.configure(prefs, level: catalog.levelling(track))
-            audio.node.volume = crossfade ? 0 : gain
-            audio.finished = { [weak self] in self?.next(1, automatic: true) }
-            audio.interrupted = { [weak self, weak audio] in
-                guard let self, let audio, self.deck === audio, !audio.engine.isRunning else { return }
-                do {
-                    try audio.restart()
-                    self.seek(self.elapsed)
-                } catch { self.failed(error.localizedDescription) }
-            }
-            audio.seek(
-                min(position ?? Double(track.youtube?.start ?? 0), max(0, duration - 0.1)), playing: true)
-            let known = prefs.recent.first {
-                $0.youtube?.video != nil && $0.youtube?.video == track.youtube?.video
-            }
-            metadata(track.title.hasPrefix("YouTube • ") ? known?.title ?? track.title : track.title)
-            playing()
+            begin(try Deck(saved, pictures: !testing), track, from: position, crossfade: crossfade)
         } catch { failed(error.localizedDescription) }
+    }
+    // The system player is best at these. The decoders open every other address.
+    private static let streamed: Set = [
+        "mp3", "m4a", "aac", "wav", "flac", "aif", "aiff", "mp4", "m4v", "mov", "m3u8",
+    ]
+
+    private func begin(_ audio: Deck, _ track: Track, from position: Double?, crossfade: Bool = false) {
+        deck = audio
+        duration = audio.duration
+        if prefs.autoEQ, let gains = prefs.byTrack[track.location] {
+            prefs.gains = gains
+            prefs.eq = true
+        }
+        audio.configure(prefs, level: catalog.levelling(track))
+        audio.node.volume = crossfade ? 0 : gain
+        audio.finished = { [weak self] in self?.next(1, automatic: true) }
+        audio.titled = { [weak self, weak audio] title in
+            guard let self, let audio, self.deck === audio else { return }
+            self.announce(title)
+        }
+        audio.interrupted = { [weak self, weak audio] in
+            guard let self, let audio, self.deck === audio, !audio.engine.isRunning else { return }
+            do {
+                try audio.restart()
+                if audio.isSeekable {
+                    self.seek(self.elapsed)
+                } else {
+                    audio.seek(self.elapsed, playing: self.status == .playing)
+                }
+            } catch { self.failed(error.localizedDescription) }
+        }
+        if audio.media?.hasPictures == true, !testing, videoWanted || prefs.closedVideo != true {
+            showVideo(movie: true)
+        }
+        let waiting = status == .paused
+        audio.seek(min(position ?? Double(track.youtube?.start ?? 0), max(0, duration - 0.1)), playing: !waiting)
+        let known = prefs.recent.first {
+            $0.youtube?.video != nil && $0.youtube?.video == track.youtube?.video
+        }
+        metadata(track.title.hasPrefix("YouTube • ") ? known?.title ?? track.title : track.title)
+        if !waiting { playing() }
+    }
+
+    // Tries each address in turn. The system player is the last resort for a single one.
+    private func openRemote(_ addresses: [URL], for track: Track, from position: Double? = nil) {
+        guard let url = addresses.first else {
+            failed("This station is not on the air.")
+            return
+        }
+        triedDecoders = true
+        let ticket = generation
+        let media = MediaFile()
+        opening = media
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try media.open(url, pictures: true) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.generation == ticket, self.opening === media else { return }
+                self.opening = nil
+                if case .success = result, let audio = try? Deck(nil, media) {
+                    self.begin(audio, track, from: position)
+                } else if addresses.count == 1, !Shoutcast.owns(track.url) {
+                    self.startStream(url, start: position ?? 0)
+                } else {
+                    self.openRemote(Array(addresses.dropFirst()), for: track, from: position)
+                }
+            }
+        }
+    }
+
+    func announce(_ title: String) {
+        guard title != onAir else { return }
+        onAir = title
+        player.needsDisplay = true
+        redrawLayouts()
     }
     private func resolve(_ link: YouTube, from position: Double?, saved: Bool) {
         let ticket = generation
@@ -242,6 +309,11 @@ extension App {
             videoWanted = true
             return
         }
+        if let deck, deck.media?.hasPictures == true {
+            showVideo(movie: true)
+            if deck.isSeekable { seek(elapsed) }
+            return
+        }
         guard deck != nil, let id = current?.youtube?.video else {
             showVideo(movie: source?.hls != nil)
             return
@@ -272,6 +344,7 @@ extension App {
         stream?.pause()
         stream?.replaceCurrentItem(with: nil)
         stream = nil
+        streamTitles = nil
         streamSamples = nil
     }
 
@@ -312,6 +385,13 @@ extension App {
         samples.equalizer.configure(prefs)
         samples.attach(to: item, track: audio)
         streamSamples = samples
+        if source == nil {
+            let titles = StreamTitles { [weak self] in self?.announce($0) }
+            let output = AVPlayerItemMetadataOutput(identifiers: [AVMetadataIdentifier.icyMetadataStreamTitle.rawValue])
+            output.setDelegate(titles, queue: .main)
+            item.add(output)
+            streamTitles = titles
+        }
         let p = AVPlayer(playerItem: item)
         stream = p
         setStreamVolume(streamGain)
@@ -368,14 +448,16 @@ extension App {
         switch status {
         case .paused where restored:
             playAt(prefs.queue.index, keepOrder: true, from: elapsed)
+        case .paused where deck?.isLive == true:
+            playAt(prefs.queue.index, keepOrder: true)
         case .paused:
-            deck?.node.play()
-            outgoing?.node.play()
+            deck?.play()
+            outgoing?.play()
             stream?.play()
-            status = deck == nil && stream == nil ? .loading : .playing
+            if deck != nil { playing() } else { status = stream == nil ? .loading : .playing }
         case .playing, .loading:
-            deck?.node.pause()
-            outgoing?.node.pause()
+            deck?.pause()
+            outgoing?.pause()
             stream?.pause()
             status = .paused
             spectrum.reset()
@@ -426,6 +508,10 @@ extension App {
         resolution?.cancel()
         resolution = nil
         source = nil
+        opening?.cancel()
+        opening = nil
+        triedDecoders = false
+        onAir = nil
         videoWanted = false
         usingHLS = false
         detachStream()
@@ -463,7 +549,7 @@ extension App {
         }
     }
     func seek(_ time: Double) {
-        guard duration > 0, time.isFinite else { return }
+        guard duration > 0, time.isFinite, deck?.isSeekable != false else { return }
         let value = min(duration, max(time, 0))
         outgoing?.stop()
         outgoing = nil
@@ -508,6 +594,12 @@ extension App {
             if p.currentItem?.status == .failed || p.status == .failed {
                 if !usingHLS, let hls = source?.hls {
                     startStream(hls, start: elapsed, hls: true)
+                } else if source == nil, !triedDecoders, let track = current, track.youtube == nil,
+                    !Self.isConnectionFailure(p.currentItem?.error)
+                {
+                    let position = elapsed
+                    detachStream()
+                    openRemote([track.url], for: track, from: position)
                 } else {
                     unreachable(p.currentItem?.error)
                 }
@@ -526,7 +618,7 @@ extension App {
         }
         mediaKeys.update()
         lyrics.update()
-        let title = messageUntil > Date() ? message : current?.title ?? ""
+        let title = messageUntil > Date() ? message : nowPlaying ?? ""
         let scrolling = prefs.scrollTitle && player.tickerOverflows
         if status == .stopped && lastIdleTitle == title && !scrolling {
             return
@@ -598,5 +690,22 @@ extension App {
     func toggleRepeat() {
         prefs.queue.loop = (prefs.queue.loop + 1) % 3
         flash(["Repeat off", "Repeat playlist", "Repeat track"][prefs.queue.loop])
+    }
+}
+
+final class StreamTitles: NSObject, AVPlayerItemMetadataOutputPushDelegate {
+    private let found: (String) -> Void
+    init(_ found: @escaping (String) -> Void) { self.found = found }
+    func metadataOutput(
+        _ output: AVPlayerItemMetadataOutput, didOutputTimedMetadataGroups groups: [AVTimedMetadataGroup],
+        from track: AVPlayerItemTrack?
+    ) {
+        guard let item = groups.last?.items.last else { return }
+        Task { @MainActor in
+            guard let text = try? await item.load(.stringValue) else { return }
+            let title = text.components(separatedBy: .controlCharacters).joined(separator: " ")
+                .trimmingCharacters(in: .whitespaces)
+            if !title.isEmpty { found(String(title.prefix(300))) }
+        }
     }
 }

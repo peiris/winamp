@@ -378,7 +378,7 @@ extension App: NSMenuDelegate {
             item(
                 "Show in Finder", "reveal", enabled: activeTable.selectedTracks.contains { offline.file(for: $0) != nil })
             item("Copy Location", "copyURL")
-            item("Remove", "delete", enabled: activeTable === playlist || library.section != "Radio Browser")
+            item("Remove", "delete", enabled: activeTable === playlist || !library.isDirectory)
         default: break
         }
         return m
@@ -489,7 +489,8 @@ extension App: NSMenuDelegate {
                     is not affiliated with or endorsed by Winamp.
 
                     Winamp Modern++ skin by Eris Lund / WACUP
-                    Radio directory by Radio Browser
+                    Radio directories by Radio Browser and SHOUTcast
+                    Uses FFmpeg, libopenmpt and Game_Music_Emu
                     """,
                 links: [
                     ("GitHub", URL(string: "https://github.com/peiris/winamp")!),
@@ -600,7 +601,7 @@ extension App: NSMenuDelegate {
         case "normalVideo", "doubleVideo":
             video.resizeToFit(id == "normalVideo" ? VideoView.normalSize : VideoView.doubleSize)
             video.keepOnScreen()
-        case "external": if let url = current?.url { NSWorkspace.shared.open(url) }
+        case "external": if let url = current?.url, current?.youtube != nil { NSWorkspace.shared.open(url) }
         case "visual":
             prefs.visual = (prefs.visual + 1) % 3
             if prefs.visual == 2 { spectrum.reset() }
@@ -664,7 +665,7 @@ extension App: NSMenuDelegate {
                 NSPasteboard.general.setString(t.location, forType: .string)
             }
         case "delete":
-            if table === playlist || library.section != "Radio Browser" {
+            if table === playlist || !library.isDirectory {
                 table.perform("remove")
             }
         case "crop": removeQueue(IndexSet(playlist.rows.indices).subtracting(playlist.selected))

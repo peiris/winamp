@@ -75,7 +75,7 @@ extension PlayerView {
         }
         let source: String
         if let deck = d {
-            source = deck.file.processingFormat.channelCount == 1 ? "MONO" : "STEREO"
+            source = deck.isLive ? "STREAM" : deck.channels == 1 ? "MONO" : "STEREO"
         } else {
             source =
                 app.current?.youtube != nil
@@ -228,7 +228,7 @@ extension Surface {
 
     func ticker(_ r: R, compact: Bool = false, ink custom: NSColor? = nil, part: SkinLayout.Part? = nil) {
         let shaded = compact || (self as? PlayerView)?.shaded == true
-        var title = app.current?.title ?? "WINAMP"
+        var title = app.nowPlaying ?? "WINAMP"
         if let duration = app.current?.duration, duration > 0 {
             let suffix = " (" + trackTime(duration) + ")"
             if !title.hasSuffix(suffix) { title += suffix }

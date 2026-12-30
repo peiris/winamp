@@ -7,11 +7,13 @@ final class FullscreenWindow: NSWindow {
     private let caption = CATextLayer()
     private let shade = CALayer()
     private var movie: AVPlayerLayer?
+    private weak var film: Movie?
+    private var screenLayer: AVSampleBufferDisplayLayer?
     private var visual: MilkdropView?
     private var idle: Timer?
     private var follower: Timer?
 
-    init(on screen: NSScreen, movie player: AVPlayer?) {
+    init(on screen: NSScreen, movie player: AVPlayer?, film: Movie?) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         backgroundColor = .black
@@ -20,7 +22,10 @@ final class FullscreenWindow: NSWindow {
         acceptsMouseMovedEvents = true
         contentView = canvas
         canvas.wantsLayer = true
-        if let player {
+        if let film, let host = canvas.layer {
+            show(film, in: host)
+            follower = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.follow() }
+        } else if let player {
             let layer = AVPlayerLayer(player: player)
             layer.frame = canvas.bounds
             layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
@@ -45,10 +50,20 @@ final class FullscreenWindow: NSWindow {
         canvas.layer?.addSublayer(shade)
         shade.opacity = 0
     }
+    private func show(_ film: Movie, in host: CALayer) {
+        let layer = film.addScreen(to: host)
+        film.place(layer, in: canvas.bounds)
+        self.film = film
+        screenLayer = layer
+    }
     private func follow() {
         guard let source = app.video.contentView as? VideoView else {
             if app.status != .loading { app.leaveFullscreen() }
             return
+        }
+        if let next = source.film, next !== film, let host = canvas.layer {
+            movie?.player = nil
+            show(next, in: host)
         }
         if let player = source.movie.player, player !== movie?.player { movie?.player = player }
     }
@@ -64,13 +79,14 @@ final class FullscreenWindow: NSWindow {
         NSCursor.setHiddenUntilMouseMoves(false)
         NSApp.presentationOptions = []
         movie?.player = nil
+        if let screenLayer { film?.remove(screenLayer) }
         super.close()
     }
     func showCaption(_ text: String? = nil) {
         let time = trackTime(app.elapsed) + (app.duration > 0 ? " / " + trackTime(app.duration) : "")
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        caption.string = text ?? (app.current.map { $0.title + "     " + time } ?? "")
+        caption.string = text ?? (app.nowPlaying.map { $0 + "     " + time } ?? "")
         CATransaction.commit()
         shade.opacity = 1
         idle?.invalidate()
@@ -112,12 +128,13 @@ extension App {
             return
         }
         guard let screen = (video.isVisible ? video : main).screen ?? NSScreen.main else { return }
-        let player = (video.contentView as? VideoView)?.movie.player
-        guard player != nil || MilkdropView.isAvailable else {
+        let view = video.contentView as? VideoView
+        let player = view?.movie.player
+        guard player != nil || view?.film != nil || MilkdropView.isAvailable else {
             flash("Fullscreen isn’t available on this Mac")
             return
         }
-        let window = FullscreenWindow(on: screen, movie: player)
+        let window = FullscreenWindow(on: screen, movie: player, film: view?.film)
         fullscreen = window
         window.appear()
     }

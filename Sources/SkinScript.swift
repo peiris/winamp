@@ -115,7 +115,7 @@ final class SkinScript {
             "status": ["playing", "paused", "stopped", "loading"].first {
                 app.skinCondition($0, in: app.player)
             } ?? "stopped",
-            "title": app.artistAndTitle.1, "artist": app.artistAndTitle.0, "song": app.current?.title ?? "",
+            "title": app.artistAndTitle.1, "artist": app.artistAndTitle.0, "song": app.nowPlaying ?? "",
             "position": app.elapsed, "duration": app.duration, "volume": app.prefs.volume,
             "balance": app.prefs.balance, "muted": app.prefs.muted, "shuffle": app.prefs.queue.shuffle,
             "repeat": app.prefs.queue.loop, "eq": app.prefs.eq, "gains": app.prefs.gains,

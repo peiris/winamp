@@ -43,11 +43,23 @@ Double-click a result or press **Return** to play from that row. winamp puts the
 
 Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. winamp saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
 
-Drop audio files onto the player to start them or onto the playlist to enqueue them. Open an M3U, M3U8 or PLS file from **File → Open Playlist**. The app saves playlists as UTF-8 M3U8. Control-click or right-click the eject button to enter a URL. Shift-click it to open a directory.
+Drop audio files onto the player to start them or onto the playlist to enqueue them. Open an M3U, M3U8, PLS, XSPF or CUE file from **File → Open Playlist**. A CUE sheet lists the songs inside one long recording. The app saves playlists as UTF-8 M3U8. Control-click or right-click the eject button to enter a URL. Shift-click it to open a directory.
+
+winamp plays these files:
+
+| Kind | Extensions |
+| --- | --- |
+| Sound | mp3, mp2, mp1, m4a, aac, alac, flac, wav, aif, aiff, aifc, caf, au, snd, ogg, oga, opus, wma, ape, wv, tta, ac3, dts, mka, amr, dsf, dff |
+| Tracker music | mod, xm, s3m, it, mptm, mtm, 669, stm, ult, med, okt, far, amf, dmf, psm, umx |
+| Game music | nsf, nsfe, spc, gbs, vgm, vgz, gym, hes, kss, ay, sap |
+| MIDI | mid, midi, rmi, kar |
+| Video | nsv, mp4, m4v, mov, mkv, webm, avi, wmv, asf, flv, mpg, mpeg, vob, ts, m2ts, mts, 3gp, ogv |
+
+A game music file with several songs adds each one. Files with copy protection don’t play.
 
 The file dialogs use the Media Library skin. Double-click a folder to enter it, use **Up** to go back a level, or type a folder path and press **Go**. Shift-click selects a range and Command-click toggles single items. In the folder dialog, select folders and click **Open** or **Add**. With no selection the button uses the current folder. The save dialog asks before replacing an existing playlist.
 
-Double-click a bookmark or radio station to play it. Use **File → Play Bookmark → Add current as bookmark** to save the current item. The app starts with 18 editable station bookmarks. **Online Media → Radio Browser** fetches the current directory. Live station availability varies.
+Double-click a bookmark or radio station to play it. Use **File → Play Bookmark → Add current as bookmark** to save the current item. The app starts with 18 editable station bookmarks. **Online Media → Radio Browser** fetches the current directory. **Online Media → SHOUTcast** lists the most popular SHOUTcast stations, and its search field finds others. Stations marked TV send NSV video, which opens in the video window. The player shows the song a station announces. Live station availability varies.
 
 The app remembers the queue, selected item, bookmarks, local library, recent history, volume, EQ presets and window frames in `~/Library/Application Support/winamp/Library.json`. Playback starts stopped on launch. User audio stays at its original path.
 
@@ -92,10 +104,10 @@ Click **ON** or the LCD's **EQ** indicator to toggle the equalizer. Drag the pre
 | Source | EQ and balance | AUTO and crossfade | Visualization |
 | --- | --- | --- | --- |
 | Local file | Ten bands, preamp and stereo balance | AUTO recalls gains by file. Crossfade overlaps adjacent local tracks. | Live FFT or waveform |
-| Radio | Available when AVPlayer supplies compatible floating-point mono or stereo samples. Balance requires stereo. | Unavailable | Live when sample data is available |
+| Radio and TV | Ten bands, preamp and balance, except on the few stations whose samples macOS doesn’t supply. | Unavailable | Live when sample data is available |
 | YouTube Music | Ten bands, preamp and balance with compatible AAC audio | Unavailable | Live FFT or waveform when samples are available |
 
-Audio continues when you hide or minimize the app. Use **VIDEO/VIS** to open the native video window when YouTube supplies a video stream. The video footer has Play and Pause, an elapsed or remaining time display, 1× and 2× window sizes, a seek bar for timed tracks, and **Open on YouTube**. For a track with separate AAC audio, the video runs muted and follows the existing audio clock. This keeps the EQ and analyzer active when you open or close the video window. When no video is available the button opens the visualization. The analyzer reads both channels after equalization. It matches buffered audio to the playback time and uses the sample rate to locate frequency bands. The oscilloscope shows the stronger channel. If a stream supplies no audio samples, the bars stay empty. Right-click the analyzer to check its mode. Live streams may lack seeking.
+Audio continues when you hide or minimize the app. Video files and TV stations open the native video window. Close it to keep only the sound. Use **VIDEO/VIS** to open it again, or when YouTube supplies a video stream. The video footer has Play and Pause, an elapsed or remaining time display, 1× and 2× window sizes, a seek bar for timed tracks, and **Open on YouTube** for YouTube tracks. For a track with separate AAC audio, the video runs muted and follows the existing audio clock. This keeps the EQ and analyzer active when you open or close the video window. When no video is available the button opens the visualization. The analyzer reads both channels after equalization. It matches buffered audio to the playback time and uses the sample rate to locate frequency bands. The oscilloscope shows the stronger channel. If a stream supplies no audio samples, the bars stay empty. Right-click the analyzer to check its mode. Live streams may lack seeking.
 
 ## Build and test
 
@@ -109,7 +121,7 @@ scripts/check.sh
 scripts/check.sh --online
 ```
 
-The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and signs the app. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
+The first build takes several minutes, because `scripts/codecs.sh` downloads and compiles the decoders into `.build/codecs`. It needs `cmake`. Later builds reuse them. The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and signs the app. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
 
 To regenerate the zoomable previews, run `scripts/check.sh --previews` and then `python3 scripts/previews.py` with pypdf 7 installed. The second step preserves the original triangle meshes during PDF export. Building and running the app requires no Python packages.
 
@@ -145,6 +157,7 @@ The [Icon Composer document](Assets/AppIcon.icon) supplies light and dark backgr
 - Layout and proportions follow [WACUP Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). The upstream [license](Assets/Modern-License.txt) is included. The [app icon](Assets/AppIcon.icon) adapts the [Winamp SVG](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) with a graphite frame and adaptive backgrounds. See the [icon credits and license](Assets/Icon-Credits.txt). Winamp and YouTube belong to their respective owners.
 - Native YouTube Music search, playlists and stream selection adapt [ytms and YTMKit](https://github.com/kasvith/ytms/tree/798fdf0766fc1d0ad86166fef9269726a9a2c3aa/Sources/YTMKit) by Kasun Vithanage. The [MIT license](Assets/ytms-License.txt) is included. These endpoints are unofficial and can change. The player uses AVFoundation with the AAC or HLS URLs supplied by YouTube.
 - Old skins are enlarged with the `realesr-animevideov3` model, and a version trained further on generated player artwork, from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) by Xintao Wang and others. The [BSD 3-Clause license](Assets/Real-ESRGAN-License.txt) is included.
-- The [Radio Browser API](https://docs.radio-browser.info/) supplies station listings in place of the legacy SHOUTcast catalog. No station audio is bundled.
+- The [Radio Browser API](https://docs.radio-browser.info/) and the [SHOUTcast directory](https://directory.shoutcast.com/) supply station listings. No station audio is bundled.
+- Formats that macOS can’t read, and NSV video, play through [FFmpeg](https://ffmpeg.org/) (LGPL 2.1 or later), [libopenmpt](https://lib.openmpt.org/) (BSD) and [Game_Music_Emu](https://github.com/libgme/game-music-emu) (LGPL 2.1 or later). They live in one replaceable library, `Contents/Frameworks/libcodecs.dylib`, and the app carries their licenses in `Codecs-License.txt`.
 
 This implements the main player and common library workflows. It does not implement Windows plug-ins, device synchronization, CD ripping, the original online services, every Windows preference, or every legacy menu and skin variation.

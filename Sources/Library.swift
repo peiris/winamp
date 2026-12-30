@@ -32,6 +32,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     var sortColumn = ""
     var ascending = true
     var stations: [Track] = []
+    private var servers: [Shoutcast.Station] = []
+    private var serverDetails = [URL: String]()
     var loading = ""
     var lookup: Task<Void, Never>?
     private var nextPage: String?
@@ -53,6 +55,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             skinLayout?.part("search").map { LibrarySearch($0.frame, showsModes: modes) }
             ?? LibrarySearch(left: isQueue ? 193 : left, width: w, showsModes: modes)
         if section == "Podcasts" { bar.prompt = "Search podcasts" }
+        if section == "SHOUTcast" { bar.prompt = "Search SHOUTcast" }
         return bar
     }
     var rows: [Track] = []
@@ -108,7 +111,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         setNeedsDisplay(searchBar.bounds)
         if isQueue {
             additions.update(in: self)
-        } else if section != "Podcasts" {
+        } else if section != "Podcasts", section != "SHOUTcast" {
             suggestions.update(in: self)
         }
     }
@@ -152,6 +155,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         additions.dismiss(in: self)
         search.stringValue = ""
         if section == "Podcasts" { findPodcasts("") }
+        if section == "SHOUTcast" { findStations("") }
         if showingResults {
             resetMusic()
             offset = 0
@@ -172,6 +176,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if section == "Podcasts" {
             window?.makeFirstResponder(text.isEmpty ? search : self)
             findPodcasts(text)
+            return
+        }
+        if section == "SHOUTcast" {
+            window?.makeFirstResponder(text.isEmpty ? search : self)
+            findStations(text)
             return
         }
         guard !text.isEmpty else {
@@ -279,6 +288,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             case "Bookmarks": rows = p.bookmarks
             case "Playlists": rows = p.queue.tracks
             case "Radio Browser": rows = stations
+            case "SHOUTcast": rows = servers.map(\.track)
             case "Recently Played": rows = p.recent
             case "Recently Added": rows = p.library.reversed()
             case "Never Played": rows = p.library.filter { p.counts[$0.location] == nil }
@@ -297,7 +307,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             if !filter.isEmpty {
                 indexes.removeAll {
                     !rows[$0].title.localizedCaseInsensitiveContains(filter)
-                        && !rows[$0].location.localizedCaseInsensitiveContains(filter)
+                        && !detail(rows[$0]).localizedCaseInsensitiveContains(filter)
                         && !(isCatalog && app.catalog.tags(rows[$0]).values.values.contains {
                             $0.localizedCaseInsensitiveContains(filter)
                         })
@@ -312,8 +322,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                         let second = rows[b].duration ?? 0
                         return ascending ? first < second : first > second
                     }
-                    let first = sortColumn == "title" ? rows[a].title : rows[a].location
-                    let second = sortColumn == "title" ? rows[b].title : rows[b].location
+                    let first = sortColumn == "title" ? rows[a].title : detail(rows[a])
+                    let second = sortColumn == "title" ? rows[b].title : detail(rows[b])
                     return first.localizedStandardCompare(second)
                         == (ascending ? .orderedAscending : .orderedDescending)
                 }
@@ -369,6 +379,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         needsLayout = true
         layoutSubtreeIfNeeded()
         if name == "Radio Browser" && stations.isEmpty { loadRadio() }
+        if name == "SHOUTcast" && servers.isEmpty { findStations("") }
         if name == "YouTube" && focusSearch { window?.makeFirstResponder(search) }
         rebuild()
     }
@@ -390,6 +401,27 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             loading = stations.isEmpty ? "Couldn’t load stations. Click Reload to try again." : ""
             rebuild()
         }
+    }
+    private func findStations(_ text: String) {
+        lookup?.cancel()
+        servers = []
+        resultMessage = text.isEmpty ? "Loading the station directory…" : "Searching SHOUTcast…"
+        selected = []
+        offset = 0
+        rebuild()
+        lookup = Task { @MainActor [weak self] in
+            let found = try? await Shoutcast.stations(matching: text)
+            guard let self, !Task.isCancelled else { return }
+            self.lookup = nil
+            self.servers = found ?? []
+            self.serverDetails = Dictionary(self.servers.map { ($0.track.url, $0.details) }) { first, _ in first }
+            self.resultMessage =
+                found == nil ? "Couldn’t load stations. Click Reload to try again." : "No stations found. Try a different search."
+            self.rebuild()
+        }
+    }
+    private func detail(_ track: Track) -> String {
+        section == "SHOUTcast" ? serverDetails[track.url] ?? "" : track.location
     }
     private nonisolated static func readStations(_ request: URLRequest) async throws -> [Track] {
         struct Station: Decodable {
@@ -455,7 +487,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 showingResults
                 ? [enqueueResults ? "Artist - Title (Enter to enqueue)" : "Artist - Title", "Length"]
                 : section == "Bookmarks"
-                    ? ["Bookmark Title", "Bookmark Filename/URL"] : ["Title", "Filename/URL"]
+                    ? ["Bookmark Title", "Bookmark Filename/URL"]
+                    : section == "SHOUTcast" ? ["Station", "Details"] : ["Title", "Filename/URL"]
             let columnsShown = divider < left + tableWidth ? 0...1 : 0...0
             for i in columnsShown {
                 let r =
@@ -481,6 +514,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     ? "No matches for “\(filter)”"
                     : section == "Radio Browser"
                         ? loading
+                        : section == "SHOUTcast"
+                            ? resultMessage
                         : section == "YouTube"
                             ? (showingResults
                                 ? resultMessage : "Search YouTube")
@@ -510,14 +545,14 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                             Self.describe("title", row.title, -horizontal, titleWidth),
                             Self.describe(
                                 showingResults ? "length" : "location",
-                                showingResults ? row.duration.map(trackTime) ?? "" : row.location,
+                                showingResults ? row.duration.map(trackTime) ?? "" : detail(row),
                                 divider - left, columns - titleWidth),
                         ]
                     ])
                 if done { continue }
                 let ink = NSColor.rowInk(selected: selected.contains(i))
                 label(row.title, R(left + 6 - horizontal, y, titleWidth - 11, rowHeight), 13, ink, role: .list)
-                let detail = showingResults ? row.duration.map(trackTime) ?? "—" : row.location
+                let detail = showingResults ? row.duration.map(trackTime) ?? "—" : detail(row)
                 label(detail, R(divider + 6, y, columns - titleWidth - 9.5, rowHeight), 13, ink, role: .list)
             }
         }
@@ -852,7 +887,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 results?.removeAll { tracks.contains($0) }
             } else if section == "Playlists" {
                 app.removeQueue(IndexSet(selected.map { queueIndexes[$0] }))
-            } else if section == "Radio Browser" {
+            } else if isDirectory {
                 return
             } else if removeFromCatalog(tracks) {
                 break
@@ -876,7 +911,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             selected = []
             offset = 0
             rebuild()
-        case "reload": loadRadio()
+        case "reload":
+            if section == "SHOUTcast" {
+                findStations(search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+            } else {
+                loadRadio()
+            }
         default: break
         }
     }

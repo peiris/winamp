@@ -16,6 +16,8 @@ final class VideoView: Surface {
 
     private var picture: AVPlayer?
     private var seeking = false
+    private(set) var film: Movie?
+    private var screen: AVSampleBufferDisplayLayer?
     override init(frame: R) {
         super.init(frame: frame)
         wantsLayer = true
@@ -33,6 +35,13 @@ final class VideoView: Surface {
         movie.player = player
         player.seek(
             to: CMTime(seconds: time, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    func show(_ film: Movie) {
+        guard let layer else { return }
+        self.film = film
+        screen = film.addScreen(to: layer)
+        needsLayout = true
     }
 
     func synchronize(to audio: AVPlayer) {
@@ -66,17 +75,21 @@ final class VideoView: Surface {
         picture?.replaceCurrentItem(with: nil)
         picture = nil
         movie.player = nil
+        film?.stop()
+        film = nil
+        screen = nil
     }
     override func layout() {
         super.layout()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         movie.frame = screenRect
+        if let screen { film?.place(screen, in: screenRect) }
         CATransaction.commit()
     }
     override func paint() {
         paintCase("video", below: 20.5, controls: 57.5)
-        titlebar("VIDEO • YOUTUBE", "video")
+        titlebar(film == nil ? "VIDEO • YOUTUBE" : "VIDEO", "video")
         Hardware.searchBezel.draw(screenRect.insetBy(dx: -2.5, dy: -2.5), as: "socket", radius: 5)
         ornament("screen", in: screenRect) { fill(screenRect, .black) }
         paintFooter()
@@ -108,10 +121,14 @@ final class VideoView: Surface {
             "doubleVideo", "2×", in: R(face.minX + half + 1, face.minY, half, face.height),
             active: (window as? AmpWindow)?.preferredSize == Self.doubleSize)
         footerKey("fullscreen", "Full", in: R(face.maxX - half, face.minY, half, face.height))
-        let external = R(actions.maxX - 128.5, actions.minY, 128.5, actions.height)
-        footerSocket("external", "Open on YouTube", in: external)
+        var end = actions.maxX
+        if film == nil {
+            let external = R(actions.maxX - 128.5, actions.minY, 128.5, actions.height)
+            footerSocket("external", "Open on YouTube", in: external)
+            end = external.minX
+        }
 
-        let rail = R(sizes.maxX + 8.5, key.midY - 3.5, external.minX - sizes.maxX - 17, 7)
+        let rail = R(sizes.maxX + 8.5, key.midY - 3.5, end - sizes.maxX - 17, 7)
         guard rail.width >= 34 else { return }
         travel = (rail.minX + 11)...(rail.maxX - 11)
         if app.duration > 0 {

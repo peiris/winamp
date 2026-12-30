@@ -158,18 +158,24 @@ final class Catalog {
                 DispatchQueue.main.async { self?.accept(ready) }
             }
             for url in files {
+                let key = Track(url).location
                 guard url.isRegularFile,
                     let date = try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date,
-                    known[url.path] != date.timeIntervalSince1970
+                    known[key] != date.timeIntervalSince1970
                 else { continue }
                 var song = Song()
                 song.modified = date.timeIntervalSince1970
                 autoreleasepool {
                     if let file = try? TagFile(url) { song.tags = file.tags }
-                    if let audio = try? AVAudioFile(forReading: url), audio.length > 0,
-                        audio.processingFormat.sampleRate >= 1
-                    {
-                        song.duration = Double(audio.length) / audio.processingFormat.sampleRate
+                    if let details = Sound.details(url) {
+                        song.duration = details.duration
+                        for (name, value) in details.tags?.values ?? [:] where song.tags.values[name] == nil {
+                            song.tags.values[name] = value
+                        }
+                    }
+                    // The file's own details name the album, and the sheet names its songs.
+                    if url.range != nil {
+                        for field in [TagField.title, .artist, .track] { song.tags[field] = "" }
                     }
                 }
                 batch.append((url, song))
@@ -197,7 +203,7 @@ final class Catalog {
     }
     private func displayTitle(_ url: URL) -> String {
         let plain = Track(url).title
-        guard let tags = store.songs[url.path]?.tags, !tags[.title].isEmpty else { return plain }
+        guard let tags = store.songs[Track(url).location]?.tags, !tags[.title].isEmpty else { return plain }
         return tags[.artist].isEmpty ? tags[.title] : tags[.artist] + " - " + tags[.title]
     }
     // A title that someone typed or a playlist supplied stays as it is.
@@ -222,7 +228,7 @@ final class Catalog {
     func edit(_ tracks: [Track], _ changes: [TagField: String]) -> [String] {
         var problems = [String]()
         for track in tracks {
-            if track.url.isFileURL {
+            if track.url.isFileURL, track.url.fragment == nil {
                 do {
                     let old = displayTitle(track.url)
                     try TagFile(track.url).save(changes)
@@ -409,7 +415,7 @@ final class Catalog {
         app.prefs.library.removeAll { track in
             track.url.isFileURL && !found.contains(track.location)
                 && folders.contains { track.location.hasPrefix($0 + "/") }
-                && !FileManager.default.fileExists(atPath: track.location)
+                && !FileManager.default.fileExists(atPath: track.url.path)
         }
         let copies = app.offline.folder.path + "/"
         let fresh = files.filter { !known.contains($0.location) && !$0.location.hasPrefix(copies) }

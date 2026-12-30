@@ -46,6 +46,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var streamSamples: SampleWindow?
     var stream: AVPlayer?
     var streamEnd: NSObjectProtocol?
+    var streamTitles: StreamTitles?
+    var opening: MediaFile?
+    var triedDecoders = false
+    // What a radio or TV station says it is playing.
+    var onAir: String?
     var status = Playback.stopped {
         didSet {
             guard oldValue != status else { return }
@@ -105,6 +110,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         {
             prefs.bookmarks = (try? JSONDecoder().decode([Track].self, from: data)) ?? []
         }
+        Playlist.songs = Sound.songs
         offline.restore()
         catalog.load()
         if !testing { skins.watch() }
@@ -465,7 +471,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func showVideo(movie: Bool = false) {
         unlinkWindows()
-        if movie, let hls = source?.hls {
+        if movie, let deck, let film = Movie(deck) {
+            if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
+            (video.contentView as? VideoView)?.detach()
+            let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
+            video.contentView = container
+            container.show(film)
+        } else if movie, let hls = source?.hls {
             if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
             let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
             video.contentView = container

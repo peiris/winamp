@@ -51,14 +51,14 @@ final class SongDialog: DialogSurface {
 
     private static func describe(_ track: Track) -> String {
         var parts = [String]()
-        if let file = app.offline.file(for: track), let audio = try? AVAudioFile(forReading: file) {
-            let seconds = Double(audio.length) / audio.processingFormat.sampleRate
+        if let file = app.offline.file(for: track), let audio = Sound.details(file) {
+            let seconds = audio.duration
             let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             parts = [
                 file.pathExtension.uppercased(), trackTime(seconds),
-                seconds > 0 ? "\(Int(Double(size) * 0.008 / seconds)) kbps" : "",
-                "\(Int(audio.processingFormat.sampleRate)) Hz",
-                audio.processingFormat.channelCount == 1 ? "mono" : "stereo",
+                seconds > 0 && file.fragment == nil ? "\(Int(Double(size) * 0.008 / seconds)) kbps" : "",
+                "\(Int(audio.rate)) Hz",
+                audio.channels == 1 ? "mono" : "stereo",
                 ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file),
             ]
         } else if let duration = app.catalog.duration(track) {

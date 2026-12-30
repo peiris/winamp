@@ -1,4 +1,3 @@
-import AudioToolbox
 import Foundation
 import UniformTypeIdentifiers
 
@@ -46,7 +45,10 @@ struct Track: Codable, Equatable {
     var album: String?
     var video: Bool?
     var youtube: YouTube? { YouTube(url) }
-    var location: String { url.isFileURL ? url.path : url.absoluteString }
+    var location: String {
+        guard url.isFileURL else { return url.absoluteString }
+        return url.fragment.map { url.path + "#" + $0 } ?? url.path
+    }
     init(_ url: URL, title: String? = nil) {
         self.url = url
         let yt = YouTube(url)
@@ -172,18 +174,30 @@ struct Settings: Codable {
 }
 
 enum Playlist {
-    static let audio = ["mp3", "wav", "m4a", "mp4", "aac", "flac", "aif", "aiff", "caf", "alac"] + ogg
-    // Older versions of macOS can't decode these.
-    private static let ogg: [String] = {
-        var size: UInt32 = 0
-        var list: Unmanaged<CFArray>?
-        guard AudioFileGetGlobalInfoSize(kAudioFileGlobalInfo_AllExtensions, 0, nil, &size) == noErr,
-            AudioFileGetGlobalInfo(kAudioFileGlobalInfo_AllExtensions, 0, nil, &size, &list) == noErr,
-            let known = list?.takeRetainedValue() as? [String]
-        else { return [] }
-        return ["ogg", "oga", "opus"].filter(known.contains)
-    }()
+    static let sound = [
+        "mp3", "mp2", "mp1", "m4a", "aac", "alac", "flac", "wav", "aif", "aiff", "aifc", "caf", "au", "snd", "ogg",
+        "oga", "opus", "wma", "ape", "wv", "tta", "ac3", "dts", "mka", "amr", "dsf", "dff",
+    ]
+    static let modules = [
+        "mod", "xm", "s3m", "it", "mptm", "mtm", "669", "stm", "ult", "med", "okt", "far", "amf", "dmf", "psm", "umx",
+    ]
+    static let games = ["nsf", "nsfe", "spc", "gbs", "vgm", "vgz", "gym", "hes", "kss", "ay", "sap"]
+    static let midi = ["mid", "midi", "rmi", "kar"]
+    static let movies = [
+        "nsv", "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "asf", "flv", "mpg", "mpeg", "vob", "ts", "m2ts",
+        "mts", "3gp", "ogv",
+    ]
+    static let audio = sound + modules + games + midi + movies
+    static let lists = ["m3u", "m3u8", "pls", "xspf", "cue"]
+    // One game file can hold a whole soundtrack. The player fills this in, because reading them needs the decoders.
+    static var songs: (URL) -> [Track] = { [Track($0)] }
+
     static func parse(_ content: String, relativeTo file: URL) -> [Track] {
+        switch file.pathExtension.lowercased() {
+        case "cue": return file.isFileURL ? CueSheet.read(content, at: file).tracks : []
+        case "xspf": return SharedPlaylist.read(content, at: file)
+        default: break
+        }
         var title: String?
         var length: Double?
         var result: [Track] = []
@@ -224,27 +238,25 @@ enum Playlist {
                 title = nil
                 length = nil
             }
-            if let link = Track.link(line) {
-                result.append(Track(link.url, title: title))
-            } else if file.isFileURL {
-                if line.contains("\\"),
-                    !FileManager.default.fileExists(
-                        atPath: URL(fileURLWithPath: line, relativeTo: file.deletingLastPathComponent()).path)
-                {
-                    line = line.replacingOccurrences(of: "\\", with: "/")
-                }
-                let url =
-                    line.hasPrefix("file://")
-                    ? URL(string: line)
-                    : URL(fileURLWithPath: line, relativeTo: file.deletingLastPathComponent()).absoluteURL
-                if let url, url.isFileURL, isMedia(url) { result.append(Track(url, title: title)) }
-            } else if let relative = URL(string: line, relativeTo: file)?.absoluteURL,
-                let link = Track.link(relative.absoluteString)
-            {
-                result.append(Track(link.url, title: title))
-            }
+            if let url = resolve(line, in: file) { result.append(Track(url, title: title)) }
         }
         return result
+    }
+    static func resolve(_ line: String, in list: URL) -> URL? {
+        if let link = Track.link(line) { return link.url }
+        guard list.isFileURL else {
+            return URL(string: line, relativeTo: list).flatMap { Track.link($0.absoluteURL.absoluteString)?.url }
+        }
+        let folder = list.deletingLastPathComponent()
+        var line = line
+        if line.contains("\\"),
+            !FileManager.default.fileExists(atPath: URL(fileURLWithPath: line, relativeTo: folder).path)
+        {
+            line = line.replacingOccurrences(of: "\\", with: "/")
+        }
+        let url =
+            line.hasPrefix("file://") ? URL(string: line) : URL(fileURLWithPath: line, relativeTo: folder).absoluteURL
+        return url.flatMap { $0.isFileURL && isMedia($0) ? $0 : nil }
     }
     static func read(_ url: URL) -> [Track] {
         if !url.isFileURL { return Track.link(url.absoluteString).map { [$0] } ?? [] }
@@ -253,17 +265,46 @@ enum Playlist {
                 at: url, includingPropertiesForKeys: nil,
                 options: [.skipsHiddenFiles, .skipsPackageDescendants])
         {
-            return items.compactMap { $0 as? URL }.filter { audio.contains($0.pathExtension.lowercased()) }
-                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }.map { Track($0) }
+            var files = [URL]()
+            var sheets = [(URL, [Track])]()
+            var covered = Set<String>()
+            for case let item as URL in items {
+                let ext = item.pathExtension.lowercased()
+                if ext == "cue", let content = content(of: item) {
+                    let sheet = CueSheet.read(content, at: item)
+                    if !sheet.tracks.isEmpty {
+                        sheets.append((item, sheet.tracks))
+                        covered.formUnion(sheet.files)
+                    }
+                } else if audio.contains(ext), !isSourceCode(item) {
+                    files.append(item)
+                }
+            }
+            let single = files.filter { !covered.contains($0.standardizedFileURL.path) }.map { ($0, songs($0)) }
+            return (single + sheets).sorted { $0.0.path.localizedStandardCompare($1.0.path) == .orderedAscending }
+                .flatMap(\.1)
         }
-        if ["m3u", "m3u8", "pls"].contains(url.pathExtension.lowercased()) {
-            guard let data = try? Data(contentsOf: url) else { return [] }
-            return parse(text(data), relativeTo: url)
+        if lists.contains(url.pathExtension.lowercased()) {
+            return content(of: url).map { parse($0, relativeTo: url) } ?? []
         }
-        return isMedia(url) ? [Track(url)] : []
+        return isMedia(url) ? url.fragment == nil ? songs(url) : [Track(url)] : []
+    }
+    private static func content(of list: URL) -> String? {
+        guard list.isRegularFile, let size = try? list.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+            size < 50_000_000, let data = try? Data(contentsOf: list)
+        else { return nil }
+        return text(data)
+    }
+    // TypeScript and Go use the names of video streams and tracker songs.
+    private static func isSourceCode(_ url: URL) -> Bool {
+        guard ["ts", "mts", "mod"].contains(url.pathExtension.lowercased()), let file = try? FileHandle(forReadingFrom: url)
+        else { return false }
+        defer { try? file.close() }
+        return (try? file.read(upToCount: 1084))?.contains(0) != true
     }
     private static func isMedia(_ url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
+        if isSourceCode(url) { return false }
         return audio.contains(ext) || UTType(filenameExtension: ext)?.conforms(to: .audiovisualContent) == true
     }
     // Winamp saves .m3u and .pls files in the Windows ANSI code page.
@@ -279,6 +320,128 @@ enum Playlist {
             }.joined()
     }
 }
+// Each track of a CUE sheet plays a part of one file, written as album.flac#t=12.5,190.25.
+enum CueSheet {
+    static func read(_ content: String, at sheet: URL) -> (tracks: [Track], files: Set<String>) {
+        struct Entry {
+            var file: URL
+            var title = "", performer = ""
+            var start: Double?
+        }
+        var entries = [Entry]()
+        var file: URL?
+        var album = "", performer = ""
+        var inTrack = false
+        for line in content.components(separatedBy: .newlines) {
+            let parts = line.trimmingCharacters(in: .whitespaces).split(separator: " ", maxSplits: 1).map(String.init)
+            guard parts.count == 2 else { continue }
+            let value = parts[1].trimmingCharacters(in: .whitespaces)
+            switch parts[0].uppercased() {
+            case "FILE":
+                file = find(name(value), beside: sheet)
+                inTrack = false
+            case "TRACK":
+                inTrack = value.uppercased().hasSuffix("AUDIO") && entries.count < 1000
+                if inTrack, let file { entries.append(Entry(file: file)) }
+                inTrack = inTrack && file != nil
+            case "TITLE":
+                if inTrack { entries[entries.count - 1].title = unquoted(value) } else { album = unquoted(value) }
+            case "PERFORMER":
+                if inTrack { entries[entries.count - 1].performer = unquoted(value) } else { performer = unquoted(value) }
+            case "INDEX":
+                let index = value.split(separator: " ")
+                if inTrack, index.count == 2, Int(index[0]) == 1 { entries[entries.count - 1].start = time(index[1]) }
+            default: break
+            }
+        }
+        entries.removeAll { $0.start == nil }
+        let tracks = entries.indices.compactMap { i -> Track? in
+            let entry = entries[i]
+            let start = entry.start ?? 0
+            let next = entries.indices.contains(i + 1) && entries[i + 1].file == entry.file ? entries[i + 1].start : nil
+            let end = next.flatMap { $0 > start ? $0 : nil }
+            let title = entry.title.isEmpty ? "Track \(i + 1)" : entry.title
+            let artist = entry.performer.isEmpty ? performer : entry.performer
+            guard let url = entry.file.part("t=" + number(start) + (end.map { "," + number($0) } ?? "")) else { return nil }
+            var track = Track(url, title: artist.isEmpty ? title : artist + " - " + title)
+            track.duration = end.map { $0 - start }
+            track.album = album.isEmpty ? nil : album
+            return track
+        }
+        return (tracks, Set(entries.map { $0.file.standardizedFileURL.path }))
+    }
+    private static func number(_ seconds: Double) -> String {
+        String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), seconds)
+    }
+    // Minutes, seconds and frames of 1/75 second.
+    private static func time(_ text: Substring) -> Double? {
+        let parts = text.split(separator: ":").compactMap { Double($0) }
+        guard parts.count == 3, parts.allSatisfy({ $0.isFinite && $0 >= 0 && $0 < 100_000 }) else { return nil }
+        return parts[0] * 60 + parts[1] + parts[2] / 75
+    }
+    private static func unquoted(_ value: String) -> String {
+        guard value.hasPrefix("\"") else { return value }
+        return String(value.dropFirst().prefix { $0 != "\"" })
+    }
+    private static func name(_ value: String) -> String {
+        if value.hasPrefix("\"") { return unquoted(value) }
+        return value.lastIndex(of: " ").map { String(value[..<$0]) } ?? value
+    }
+    // Sheets often name the .wav that was ripped while the .flac made from it sits beside them.
+    private static func find(_ name: String, beside sheet: URL) -> URL? {
+        guard let url = Playlist.resolve(name, in: sheet), url.isFileURL else { return nil }
+        if FileManager.default.fileExists(atPath: url.path) { return url }
+        let stem = url.deletingPathExtension()
+        return Playlist.sound.lazy.map { stem.appendingPathExtension($0) }.first {
+            FileManager.default.fileExists(atPath: $0.path)
+        }
+    }
+}
+
+private final class SharedPlaylist: NSObject, XMLParserDelegate {
+    private let file: URL
+    private var tracks = [Track]()
+    private var fields = [String: String]()
+    private var text = ""
+    private var inTrack = false
+    private init(_ file: URL) { self.file = file }
+
+    static func read(_ content: String, at file: URL) -> [Track] {
+        let reader = SharedPlaylist(file)
+        let parser = XMLParser(data: Data(content.utf8))
+        parser.delegate = reader
+        parser.parse()
+        return reader.tracks
+    }
+    func parser(
+        _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
+        attributes: [String: String]
+    ) {
+        text = ""
+        guard name == "track" else { return }
+        inTrack = true
+        fields = [:]
+    }
+    func parser(_ parser: XMLParser, foundCharacters string: String) { if text.utf8.count < 20_000 { text += string } }
+    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+        guard inTrack else { return }
+        guard name == "track" else {
+            if fields[name] == nil { fields[name] = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return
+        }
+        inTrack = false
+        guard let location = fields["location"], !location.isEmpty else { return }
+        let plain = location.contains("://") ? location : location.removingPercentEncoding ?? location
+        guard let url = Playlist.resolve(plain, in: file) else { return }
+        let title = [fields["creator"], fields["title"]].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
+        var track = Track(url, title: title.isEmpty ? nil : title)
+        track.duration = fields["duration"].flatMap { Double($0) }.flatMap { $0 > 0 && $0 < 1e11 ? $0 / 1000 : nil }
+        track.album = fields["album"].flatMap { $0.isEmpty ? nil : $0 }
+        tracks.append(track)
+        if tracks.count == 100_000 { parser.abortParsing() }
+    }
+}
+
 func wholeSeconds(_ seconds: Double) -> Int { seconds.isFinite ? Int(max(0, min(seconds, 1e8))) : 0 }
 
 func clockText(_ seconds: Double) -> String {
@@ -293,8 +456,28 @@ func trackTime(_ seconds: Double) -> String {
 }
 
 extension URL {
+    // The file itself, for a track that is only a part of it.
+    var whole: URL { isFileURL && fragment != nil ? URL(fileURLWithPath: path) : self }
+    func part(_ name: String) -> URL? {
+        var parts = URLComponents(url: self, resolvingAgainstBaseURL: true)
+        parts?.fragment = name
+        return parts?.url
+    }
+    var range: (start: Double, end: Double?)? {
+        guard isFileURL, let fragment, fragment.hasPrefix("t=") else { return nil }
+        let times = fragment.dropFirst(2).split(separator: ",").map { Double($0) ?? -1 }
+        guard let start = times.first, start >= 0, start < 1e6 else { return nil }
+        let end = times.count > 1 && times[1] > start && times[1] < 1e6 ? times[1] : nil
+        return (start, end)
+    }
+    var song: Int? {
+        guard isFileURL, let fragment, fragment.hasPrefix("song="), let number = Int(fragment.dropFirst(5)),
+            (1...10_000).contains(number)
+        else { return nil }
+        return number - 1
+    }
     var isRegularFile: Bool {
-        (try? resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        (try? whole.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
     }
 }
 

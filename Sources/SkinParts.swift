@@ -22,7 +22,7 @@ extension App {
     func skinCondition(_ name: String, in view: Surface) -> Bool {
         if name.hasPrefix("!") { return !skinCondition(String(name.dropFirst()), in: view) }
         if let value = view.row?.condition(name) { return value }
-        let mono = deck?.file.processingFormat.channelCount == 1
+        let mono = deck?.channels == 1
         switch name {
         case "playing": return status == .playing
         case "paused": return status == .paused
@@ -47,8 +47,12 @@ extension App {
         }
     }
     // "Artist - Title" is how tracks are named throughout the player.
+    var nowPlaying: String? {
+        guard let current else { return nil }
+        return onAir.map { $0 + " (" + current.title + ")" } ?? current.title
+    }
     var artistAndTitle: (String, String) {
-        let name = current?.title ?? ""
+        let name = onAir ?? current?.title ?? ""
         guard let dash = name.range(of: " - ") else { return ("", name) }
         return (String(name[..<dash.lowerBound]), String(name[dash.upperBound...]))
     }
@@ -60,7 +64,7 @@ extension App {
             switch match.output.1 {
             case "title": return artistAndTitle.1
             case "artist": return artistAndTitle.0
-            case "song": return current?.title ?? ""
+            case "song": return nowPlaying ?? ""
             case "album": return current.map { catalog.tags($0)[.album] } ?? ""
             case "year": return current.map { catalog.tags($0)[.year] } ?? ""
             case "genre": return current.map { catalog.tags($0)[.genre] } ?? ""
@@ -208,7 +212,7 @@ extension Surface {
         var active = false
         if let library = self as? LibraryView, !library.isQueue {
             if id == "bookmark" && library.section == "Bookmarks" { (id, title) = ("edit", "Edit") }
-            if id == "remove" && library.section == "Radio Browser" { (id, title) = ("reload", "Reload") }
+            if id == "remove" && library.isDirectory { (id, title) = ("reload", "Reload") }
             if ["playSelection", "enqueue", "bookmark", "edit", "remove"].contains(id) {
                 enabled = !library.selected.isEmpty
             }

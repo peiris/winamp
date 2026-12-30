@@ -149,7 +149,7 @@ final class MediaKeys {
         let advancing =
             app.status == .playing && (app.stream == nil || app.stream?.timeControlStatus == .playing)
         let state = Snapshot(
-            title: track.title, index: app.prefs.queue.index, count: app.prefs.queue.tracks.count,
+            title: app.nowPlaying ?? track.title, index: app.prefs.queue.index, count: app.prefs.queue.tracks.count,
             generation: app.generation, duration: app.duration, status: app.status, advancing: advancing)
         guard afterSeek || state != published else { return }
         var info: [String: Any] = [

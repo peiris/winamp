@@ -92,6 +92,32 @@ import Foundation
         prefs.volume = 36
         let copy = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(prefs))
         precondition(copy.volume == 36 && copy.queue.index == 5 && copy.bookmarks == tracks)
+        let music = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: music, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: music) }
+        try Data().write(to: music.appendingPathComponent("disc.flac"))
+        let sheet = music.appendingPathComponent("disc.cue")
+        try Data(
+            """
+            PERFORMER "Band"
+            FILE "disc.wav" WAVE
+              TRACK 01 AUDIO
+                TITLE "One"
+                INDEX 01 00:00:00
+              TRACK 02 AUDIO
+                TITLE "Two"
+                INDEX 01 01:02:15
+            """.utf8
+        ).write(to: sheet)
+        let disc = Playlist.read(sheet)
+        precondition(disc.map(\.title) == ["Band - One", "Band - Two"])
+        precondition(disc[0].url.range?.end == 62.2 && disc[1].url.range?.start == 62.2 && disc[1].url.range?.end == nil)
+        precondition(disc[1].url.whole.path == music.appendingPathComponent("disc.flac").path)
+        precondition(Playlist.read(music).map(\.title) == disc.map(\.title))
+        let shared = Playlist.parse(
+            "<playlist><trackList><track><location>https://a.example/b.mp3</location><creator>A</creator><title>B</title></track></trackList></playlist>",
+            relativeTo: music.appendingPathComponent("list.xspf"))
+        precondition(shared.map(\.title) == ["A - B"] && shared[0].location == "https://a.example/b.mp3")
         print("Model checks passed")
     }
 }

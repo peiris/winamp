@@ -425,7 +425,9 @@ extension App {
             else { break }
             guard value != old.location else { continue }
             let path = (value as NSString).expandingTildeInPath
-            guard let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : Track.link(value)?.url else {
+            let part = old.url.fragment.flatMap { path.hasSuffix("#" + $0) ? $0 : nil }
+            let file = URL(fileURLWithPath: part.map { String(path.dropLast($0.count + 1)) } ?? path)
+            guard let url = path.hasPrefix("/") ? part.flatMap(file.part) ?? file : Track.link(value)?.url else {
                 flash("Invalid location")
                 break
             }

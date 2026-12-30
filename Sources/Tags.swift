@@ -90,6 +90,7 @@ struct TagFile {
     }
 
     init(_ url: URL) throws {
+        let url = url.whole
         self.url = url
         guard url.isRegularFile else { throw CocoaError(.fileReadUnknown) }
         data = try Data(contentsOf: url, options: .mappedIfSafe)
@@ -105,7 +106,7 @@ struct TagFile {
         } else if data.word(0) == "FORM" && ["AIFF", "AIFC"].contains(data.word(8)) {
             kind = .aiff
         } else {
-            kind = ["mp3", "mp2", "mp1", "aac"].contains(url.pathExtension.lowercased()) ? .id3 : .other
+            kind = ["mp3", "mp2", "mp1", "aac", "tta"].contains(url.pathExtension.lowercased()) ? .id3 : .other
         }
         switch kind {
         case .id3:

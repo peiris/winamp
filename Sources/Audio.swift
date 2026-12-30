@@ -1,24 +1,39 @@
 import AVFoundation
 
-// One deck per file allows adjacent local tracks to overlap during a crossfade.
+// One deck per song allows adjacent local tracks to overlap during a crossfade.
 final class Deck {
     let engine = AVAudioEngine()
     let node = AVAudioPlayerNode()
     let equalizer = AVAudioUnitEQ(numberOfBands: 10)
-    let file: AVAudioFile
+    let file: AVAudioFile?
     let rate: Double
+    let channels: Int
+    // Where the song begins and ends in a file that holds several.
+    let start: Double
+    private let end: Double
+    private let feed: SoundFeed?
+    var media: MediaFile? { feed?.source as? MediaFile }
+    var isLive: Bool { feed?.source.isLive == true }
+    var isSeekable: Bool { feed?.source.isSeekable ?? true }
     private var offset = 0.0
     private var position = 0.0
     private var observer: NSObjectProtocol?
     var serial = 0
     let samples = SampleWindow()
     private var latency = 0.0
-    lazy var kbps = Int(
-        Double((try? file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) * 0.008 / duration)
-    var duration: Double { Double(file.length) / rate }
+    lazy var kbps: Int = {
+        guard let file else { return feed?.source.kbps ?? 0 }
+        let size = (try? file.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        return Int(Double(size) * 0.008 * rate / Double(file.length))
+    }()
+    var duration: Double { isLive ? 0 : max(0, end - start) }
     var elapsed: Double {
         if let stamp = node.lastRenderTime, let t = node.playerTime(forNodeTime: stamp) {
-            position = offset + Double(t.sampleTime) / t.sampleRate
+            if let feed {
+                position = feed.time(at: t.sampleTime).map { max(0, $0 - start) } ?? position
+            } else {
+                position = offset + Double(t.sampleTime) / t.sampleRate
+            }
         }
         return position
     }
@@ -30,6 +45,10 @@ final class Deck {
     }
     var finished: (() -> Void)?
     var interrupted: (() -> Void)?
+    var titled: ((String) -> Void)? {
+        get { feed?.titled }
+        set { feed?.titled = newValue }
+    }
     static let rates = 1000.0...1_000_000
     static let frequencies: [Float] = [70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 
@@ -42,15 +61,29 @@ final class Deck {
         return noErr
     }
 
-    init(_ url: URL) throws {
-        guard url.isRegularFile else { throw CocoaError(.fileReadUnknown) }
-        file = try AVAudioFile(forReading: url)
-        rate = file.processingFormat.sampleRate
-        guard file.length > 0, Self.rates.contains(rate) else { throw CocoaError(.fileReadCorruptFile) }
+    convenience init(_ url: URL, pictures: Bool = false) throws {
+        let (file, source) = try Sound.open(url, pictures: pictures)
+        try self.init(file, source, range: url.range)
+    }
+    init(_ file: AVAudioFile?, _ source: SoundSource?, range: (start: Double, end: Double?)? = nil) throws {
+        guard let rate = file?.processingFormat.sampleRate ?? source?.rate, Self.rates.contains(rate),
+            let format = file?.processingFormat
+                ?? AVAudioFormat(
+                    standardFormatWithSampleRate: rate, channels: AVAudioChannelCount(source?.channels ?? 2))
+        else { throw CocoaError(.fileReadCorruptFile) }
+        self.file = file
+        self.rate = rate
+        channels = Int(format.channelCount)
+        let whole = file.map { Double($0.length) / rate } ?? source?.duration ?? 0
+        start = range?.start ?? 0
+        end = min(whole, range?.end ?? whole)
+        guard source?.isLive == true || end == 0 || start < end else { throw CocoaError(.fileReadCorruptFile) }
+        let node = node
+        feed = source.map { SoundFeed($0, node: node, format: format, end: range?.end) }
         engine.attach(node)
         engine.attach(equalizer)
-        engine.connect(node, to: equalizer, format: file.processingFormat)
-        engine.connect(equalizer, to: engine.mainMixerNode, format: file.processingFormat)
+        engine.connect(node, to: equalizer, format: format)
+        engine.connect(equalizer, to: engine.mainMixerNode, format: format)
         for (i, band) in equalizer.bands.enumerated() {
             band.filterType = .parametric
             band.frequency = min(Self.frequencies[i], Float(rate) * 0.48)
@@ -65,6 +98,7 @@ final class Deck {
         ) { [weak self] _ in
             DispatchQueue.main.async { self?.interrupted?() }
         }
+        feed?.finished = { [weak self] in self?.finished?() }
         try engine.start()
         latency = engine.outputNode.presentationLatency
     }
@@ -84,21 +118,31 @@ final class Deck {
     func seek(_ position: Double, playing: Bool) {
         serial += 1
         let ticket = serial
-        node.stop()
         samples.clear()
-        let frame = max(0, min(file.length - 1, AVAudioFramePosition(position * rate)))
-        offset = Double(frame) / rate
+        if let feed {
+            self.position = position
+            feed.start(at: feed.source.isSeekable ? start + position : nil, playing: playing)
+            return
+        }
+        guard let file else { return }
+        node.stop()
+        let last = min(file.length, AVAudioFramePosition(end * rate))
+        let frame = max(0, min(last - 1, AVAudioFramePosition((start + position) * rate)))
+        offset = Double(frame) / rate - start
         self.position = offset
         node.scheduleSegment(
-            file, startingFrame: frame, frameCount: AVAudioFrameCount(clamping: file.length - frame), at: nil,
+            file, startingFrame: frame, frameCount: AVAudioFrameCount(clamping: last - frame), at: nil,
             completionCallbackType: .dataPlayedBack
         ) { [weak self] _ in
             DispatchQueue.main.async { if self?.serial == ticket { self?.finished?() } }
         }
         if playing { node.play() }
     }
+    func play() { if let feed { feed.play() } else { node.play() } }
+    func pause() { if let feed { feed.pause() } else { node.pause() } }
     func stop() {
         serial += 1
+        feed?.stop()
         node.stop()
         engine.stop()
     }

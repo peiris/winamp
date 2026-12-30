@@ -4,26 +4,20 @@ import Accelerate
 // Integrated loudness from ITU-R BS.1770-4, the measurement behind Replay Gain 2.
 enum Loudness {
     static func measure(_ url: URL) -> (loudness: Double, peak: Double)? {
-        guard let file = try? AVAudioFile(forReading: url), file.length > 0 else { return nil }
-        let format = file.processingFormat
-        let rate = format.sampleRate
-        guard Deck.rates.contains(rate) else { return nil }
-        let step = Int(rate / 10)
-        let channels = min(2, Int(format.channelCount))
-        guard step > 0, channels > 0,
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(step * 50))
-        else { return nil }
-        var filters = (0..<channels).compactMap { _ in
-            vDSP.Biquad(
-                coefficients: weighting(rate), channelCount: 1, sectionCount: 2, ofType: Float.self)
-        }
-        guard filters.count == channels else { return nil }
+        var filters = [vDSP.Biquad<Float>]()
         var powers = [Double]()
         var peak: Float = 0
-        while file.framePosition < file.length {
-            guard (try? file.read(into: buffer)) != nil, buffer.frameLength > 0,
-                let audio = buffer.floatChannelData
-            else { break }
+        Sound.scan(url) { buffer in
+            let rate = buffer.format.sampleRate
+            let step = Int(rate / 10)
+            let channels = min(2, Int(buffer.format.channelCount))
+            guard step > 0, channels > 0, let audio = buffer.floatChannelData else { return false }
+            if filters.isEmpty {
+                filters = (0..<channels).compactMap { _ in
+                    vDSP.Biquad(coefficients: weighting(rate), channelCount: 1, sectionCount: 2, ofType: Float.self)
+                }
+            }
+            guard filters.count == channels else { return false }
             let count = Int(buffer.frameLength)
             let base = powers.count
             powers += Array(repeating: 0, count: count / step)
@@ -35,6 +29,7 @@ enum Loudness {
                     powers[base + i] += Double(vDSP.meanSquare(weighted[i * step..<(i + 1) * step]))
                 }
             }
+            return true
         }
         guard powers.count >= 4 else { return nil }
         let blocks = (0...powers.count - 4).map { i in powers[i..<i + 4].reduce(0, +) / 4 }
