@@ -183,22 +183,14 @@ h1 {
   line-height: 1;
 }
 .calendar span { color: #ff3b30; font-size: calc(8 * var(--pt)); font-weight: 600 }
-.screens { display: grid; place-items: center; height: 100%; padding-bottom: 3cqi }
-.screens img {
-  grid-area: 1 / 1;
-  width: 54cqi;
-  height: auto;
-  visibility: hidden;
-  opacity: 0;
-  filter: drop-shadow(0 1.6cqi 2cqi #050b2480);
+.player {
+  position: absolute;
+  inset: calc(29 * var(--pt)) 0 calc(76 * var(--pt));
+  width: 100%;
+  height: calc(100% - 105 * var(--pt));
+  border: 0;
+  color-scheme: light;
 }
-.fade .screens img { transition: opacity 240ms ease, visibility 240ms }
-.screens [data-view="app"] { width: 45.14cqi }
-.screens [data-view="library"] { width: 64cqi }
-.stage:has([value="app"]:checked) [data-view="app"],
-.stage:has([value="player"]:checked) [data-view="player"],
-.stage:has([value="list"]:checked) [data-view="list"],
-.stage:has([value="library"]:checked) [data-view="library"] { visibility: visible; opacity: 1 }
 
 .themes { position: relative; display: flex; flex-wrap: wrap; justify-content: center; max-width: 836px; padding-bottom: 32px }
 .themes label { position: static; display: grid; place-items: center; width: 44px; height: 44px }
@@ -274,11 +266,8 @@ footer a { color: #424245 }
 }
 @media (max-width: 600px) {
   .stage { padding: 20px 16px; border-radius: 22px }
-  .desktop { --pt: calc(100cqi / 900); aspect-ratio: 1; margin-block: 20px; border-width: 6px; border-radius: 18px }
+  .desktop { --pt: calc(100cqi / 900); aspect-ratio: 2 / 3; margin-block: 20px; border-width: 6px; border-radius: 18px }
   .dock { --pt: calc(100cqi / 1180) }
-  .screens { padding-bottom: 8cqi }
-  .screens img, .screens [data-view="library"] { width: 92cqi }
-  .screens [data-view="app"] { width: 78cqi }
   .views label { padding-inline: 11px }
 }
 @media (prefers-reduced-motion: reduce) {

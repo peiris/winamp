@@ -32,8 +32,16 @@ export default function Page() {
           </h1>
           <p className="lead">
             <span>
+              <img src="/assets/bolt.svg" width="20" height="20" alt="Winamp" />
+              Skins,
+            </span>{' '}
+            <span>
               <img src="/assets/music.svg" width="20" height="20" alt="" />
-              Local music,
+              local music,
+            </span>{' '}
+            <span>
+              <img src="/assets/apple-music.svg" width="20" height="20" alt="Apple" />
+              Music,
             </span>{' '}
             <span>
               <img src="/assets/youtube.svg" width="25" height="18" alt="" />

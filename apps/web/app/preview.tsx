@@ -1,119 +1,73 @@
 'use client'
 
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Desktop } from './desktop'
 import { themes } from './themes'
 
 const views = [
-  {
-    id: 'app',
-    name: 'Player',
-    width: 1300,
-    height: 1252,
-    alt: 'Player playing La Bamba by DJ Mike, docked above the Media Library with YouTube search results',
-  },
-  { id: 'player', name: 'Equalizer', width: 1416, height: 1120, alt: 'Player with its 10-band equalizer open' },
-  {
-    id: 'list',
-    name: 'Playlist',
-    width: 1416,
-    height: 1062,
-    alt: 'Playlist Editor with One More Time by Daft Punk selected',
-  },
-  {
-    id: 'library',
-    name: 'YouTube',
-    width: 1416,
-    height: 932,
-    alt: 'YouTube search results for Daft Punk in the Media Library',
-  },
+  { id: 'player', name: 'Player', search: 'dj mike llama' },
+  { id: 'equalizer', name: 'Equalizer' },
+  { id: 'playlist', name: 'Playlist', search: 'daft punk' },
+  { id: 'youtube', name: 'YouTube', search: 'daft punk' },
 ]
 
-const screen = (theme: string, view: string) => `/assets/screens/${theme}-${view}.webp`
-
-const loads = new Map<string, Promise<HTMLImageElement[]>>()
-
-function load(theme: string) {
-  let images = loads.get(theme)
-  if (!images) {
-    images = Promise.all(
-      views.map(async view => {
-        const image = new Image()
-        image.src = screen(theme, view.id)
-        await image.decode()
-        return image
-      }),
-    )
-    loads.set(theme, images)
-  }
-  return images
-}
-
 export function Preview() {
-  const [{ picked, shown, failed }, setTheme] = useState({ picked: 'modern', shown: 'modern', failed: false })
-  const [fades, setFades] = useState(false)
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [view, setView] = useState('player')
+  const [theme, setTheme] = useState('modern')
 
-  async function pick(theme: string) {
-    setTheme(last => ({ ...last, picked: theme, failed: false }))
-    try {
-      await load(theme)
-      setTheme(last => (last.picked === theme ? { ...last, shown: theme } : last))
-    } catch {
-      loads.delete(theme)
-      setTheme(last => (last.picked === theme ? { ...last, picked: last.shown, failed: true } : last))
-    }
+  function tell(wish: { theme?: string; view?: string; search?: string }) {
+    frame.current?.contentWindow?.postMessage({ winamp: wish }, location.origin)
+  }
+  function show(id: string) {
+    const { search } = views.find(view => view.id === id)!
+    setView(id)
+    tell({ view: id, search })
+  }
+  function pick(id: string) {
+    setTheme(id)
+    tell({ theme: themes.find(theme => theme.id === id)?.name })
   }
 
   useEffect(() => {
-    const requested = new URLSearchParams(location.search).get('theme')
-    if (requested && themes.some(theme => theme.id === requested)) pick(requested)
+    function hear({ data, source, origin }: MessageEvent) {
+      if (source !== frame.current?.contentWindow || origin !== location.origin || !data?.winamp) return
+      const { ready, isNew, theme } = data.winamp
+      if (theme !== undefined) setTheme(themes.find(({ name }) => name === theme)?.id ?? '')
+      if (!ready) return
+      if (isNew) show('player')
+      const requested = new URLSearchParams(location.search).get('theme')
+      if (requested && themes.some(theme => theme.id === requested)) pick(requested)
+    }
+    addEventListener('message', hear)
+    // The player starts here so that it cannot be ready before anyone listens.
+    frame.current!.src = '/player/index.html'
+    return () => removeEventListener('message', hear)
   }, [])
 
   return (
-    <section className={fades ? 'stage fade' : 'stage'} aria-label="App preview">
-      {/* Browsers fade the hidden views out on an uncached load if the transition is always on. */}
-      <fieldset className="views" onChange={() => setFades(true)}>
+    <section className="stage" aria-label="Try Winamp">
+      <fieldset className="views">
         <legend className="sr-only">Window</legend>
-        {views.map((view, i) => (
-          <label key={view.id}>
-            <input type="radio" name="view" value={view.id} defaultChecked={i === 0} />
-            {view.name}
+        {views.map(({ id, name }) => (
+          <label key={id}>
+            <input type="radio" name="view" value={id} checked={view === id} readOnly onClick={() => show(id)} />
+            {name}
           </label>
         ))}
       </fieldset>
       <Desktop>
-        <div className="screens">
-          {views.map((view, i) => (
-            <img
-              key={view.id}
-              data-view={view.id}
-              width={view.width}
-              height={view.height}
-              fetchPriority={i === 0 ? 'high' : undefined}
-              src={screen(shown, view.id)}
-              alt={view.alt}
-            />
-          ))}
-        </div>
+        <iframe ref={frame} className="player" title="Winamp" allow="autoplay; fullscreen; clipboard-write; encrypted-media" />
       </Desktop>
       <fieldset className="themes">
         <legend className="sr-only">Color theme</legend>
-        {themes.map(theme => (
-          <label key={theme.id} style={{ '--case': theme.case, '--screen': theme.screen } as CSSProperties}>
-            <input
-              type="radio"
-              name="theme"
-              value={theme.id}
-              checked={picked === theme.id}
-              onChange={() => pick(theme.id)}
-            />
-            <span>{theme.name}</span>
+        {themes.map(({ id, name, ...colors }) => (
+          <label key={id} style={{ '--case': colors.case, '--screen': colors.screen } as CSSProperties}>
+            <input type="radio" name="theme" value={id} checked={theme === id} onChange={() => pick(id)} />
+            <span>{name}</span>
           </label>
         ))}
       </fieldset>
-      <span className="sr-only" role="status">
-        {failed && 'The theme could not load. Please try again.'}
-      </span>
     </section>
   )
 }

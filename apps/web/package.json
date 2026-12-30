@@ -2,8 +2,9 @@
   "name": "web",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "player": "pnpm --filter player build --outDir ../web/public/player --emptyOutDir",
+    "dev": "pnpm player && next dev",
+    "build": "pnpm player && next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit"
   },
