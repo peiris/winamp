@@ -50,7 +50,7 @@ libraries() {
   [ "$arch" = x86_64 ] && cross+=(--disable-x86asm)
   cd "$out/ffmpeg"
   "$work/ffmpeg-9.1/configure" --prefix="$out" --arch="$arch" --target-os=darwin --cc="clang -arch $arch" \
-    ${cross[@]+"${cross[@]}"} --extra-cflags="$min" --extra-ldflags="$min" --enable-pic --disable-autodetect \
+    ${cross[@]+"${cross[@]}"} --extra-cflags="$min" --extra-ldflags="$min" --enable-pic --optflags=-Os --disable-autodetect \
     --disable-programs --disable-doc --disable-debug --disable-avdevice --disable-avfilter --disable-everything \
     --enable-videotoolbox --enable-securetransport --enable-zlib --enable-protocol=file,http,https,tcp,tls \
     --enable-demuxer=$demuxers --enable-decoder=$decoders --enable-parser=$parsers --enable-hwaccel=$accelerators \
@@ -62,10 +62,10 @@ libraries() {
     --disable-openmpt123 --disable-examples --disable-tests --disable-doxygen-doc --without-mpg123 --without-ogg \
     --without-vorbis --without-vorbisfile --without-portaudio --without-portaudiocpp --without-pulseaudio \
     --without-sndfile --without-flac PKG_CONFIG=false ZLIB_CFLAGS="-I$sdk/usr/include" ZLIB_LIBS=-lz \
-    CC="clang -arch $arch" CXX="clang++ -arch $arch" CFLAGS="-O2 $min" CXXFLAGS="-O2 $min" LDFLAGS="$min" > configure.log 2>&1
+    CC="clang -arch $arch" CXX="clang++ -arch $arch" CFLAGS="-Os $min" CXXFLAGS="-Os $min" LDFLAGS="$min" > configure.log 2>&1
   make -j"$jobs" > make.log 2>&1
   make install > install.log 2>&1
-  cmake -S "$work/gme-0.6.6" -B "$out/gme" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" \
+  cmake -S "$work/gme-0.6.6" -B "$out/gme" -DCMAKE_BUILD_TYPE=MinSizeRel -DCMAKE_INSTALL_PREFIX="$out" \
     -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DGME_BUILD_SHARED=OFF -DGME_BUILD_STATIC=ON -DGME_BUILD_EXAMPLES=OFF -DGME_BUILD_TESTING=OFF \
     -DGME_YM2612_EMU=GENS -DZLIB_INCLUDE_DIR="$sdk/usr/include" -DZLIB_LIBRARY="$sdk/usr/lib/libz.tbd" > "$out/gme/cmake.log" 2>&1

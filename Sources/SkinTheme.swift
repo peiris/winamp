@@ -89,10 +89,10 @@ struct Tone {
 }
 
 struct SkinContent {
-    var meter: [Int]
+    var meter = [Int]()
     var corners: CGFloat?
-    var layouts: [SkinWindow: SkinLayout]
-    var margins: [SkinWindow: NSEdgeInsets]
+    var layouts = [SkinWindow: SkinLayout]()
+    var margins = [SkinWindow: NSEdgeInsets]()
     var art = [String: SkinArt]()
     var fonts = [String: SkinFont]()
     var sounds = [String: NSSound]()
@@ -177,7 +177,9 @@ final class SkinTheme {
     private let glass, metal: [Int]
     private let groups: [SkinPart: Tone]
     var isPreset: Bool { !groups.isEmpty }
-    let folder: URL?
+    var folder: URL?
+    // The list of skins only needs names. Pictures, sounds and scripts are read for the skin in use.
+    let isLoaded: Bool
     let art: [String: SkinArt]
     let meter: [Int]
     let corners: CGFloat?
@@ -201,6 +203,7 @@ final class SkinTheme {
         self.glass = glass
         self.metal = metal
         folder = nil
+        isLoaded = true
         art = [:]
         meter = name == "Good Ol' Winamp" ? [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000] : []
         corners = nil
@@ -214,9 +217,10 @@ final class SkinTheme {
         menu = SkinMenuStyle()
         visualizers = []
     }
-    init(_ name: String, folder: URL, tones: [SkinPart: Tone], content: SkinContent) {
+    init(_ name: String, folder: URL, tones: [SkinPart: Tone], content: SkinContent, isLoaded: Bool = true) {
         self.name = name
         self.folder = folder
+        self.isLoaded = isLoaded
         art = content.art
         meter = content.meter
         corners = content.corners

@@ -61,14 +61,17 @@ final class SkinArt {
         data: Data, svg: Bool, scale: CGFloat, slice: [CGFloat], tile: Bool, isWhole: Bool = false,
         tint: Bool = false, motion: SkinMotion = SkinMotion()
     ) throws {
-        guard let image = NSImage(data: data), image.isValid else {
-            throw SkinError("is not a readable image")
-        }
-        var pixels = image.size
+        var image: NSImage?
+        var pixels = NSSize.zero
         var source: CGImageSource?
         var delays = [Double]()
         if svg {
-            guard !image.representations.contains(where: { $0 is NSBitmapImageRep || $0 is NSPDFImageRep }) else {
+            guard let drawing = NSImage(data: data), drawing.isValid else {
+                throw SkinError("is not a readable image")
+            }
+            image = drawing
+            pixels = drawing.size
+            guard !drawing.representations.contains(where: { $0 is NSBitmapImageRep || $0 is NSPDFImageRep }) else {
                 throw SkinError("is not an SVG drawing")
             }
             guard (1...16384).contains(pixels.width), (1...16384).contains(pixels.height) else {
@@ -113,7 +116,7 @@ final class SkinArt {
         self.isWhole = isWhole
         self.tint = tint
         if svg {
-            image.size = NSSize(
+            image?.size = NSSize(
                 width: pixels.width * (motion.horizontal ? CGFloat(motion.frames) : 1),
                 height: pixels.height * (motion.horizontal ? 1 : CGFloat(motion.frames)))
         }
@@ -180,7 +183,7 @@ final class SkinArt {
     }
 
     func draw(in rect: R, change: SkinChange? = nil, ink: NSColor? = nil) {
-        guard image != nil, let cg = NSGraphicsContext.current?.cgContext else { return }
+        guard image != nil || source != nil, let cg = NSGraphicsContext.current?.cgContext else { return }
         let value = motion.follow.map { CGFloat(app.skinValue($0)) }
         if isAnimated, let view = Surface.painting { view.animate(view.placed(rect), self) }
         let rect = cg.snapped(rect)

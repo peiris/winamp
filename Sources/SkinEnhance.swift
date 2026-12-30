@@ -511,8 +511,9 @@ enum SkinEnhancer {
 
 // The network is Real-ESRGAN's RealESRGAN_x4plus_anime_6B, see Assets/Real-ESRGAN-License.txt, trained further on
 // generated player artwork and on the skins of the Winamp Skin Museum.
-// The weights are its layers in order as 16 bit numbers. Every run uses one tile size, since the
-// graph compiles again for each new one and gives wrong pixels for very large ones.
+// The file is LZMA with its layers in order: a 16 bit scale for each output, 8 bit weights, then 16 bit biases.
+// Every run uses one tile size, since the graph compiles again for each new one and gives wrong pixels for very
+// large ones.
 final class SkinNetwork {
     static let shared = SkinNetwork()
     private static let side = 256
@@ -525,18 +526,17 @@ final class SkinNetwork {
 
     private init?() {
         guard let url = Bundle.main.url(forResource: "SkinEnhancer", withExtension: "bin"),
-            let data = try? Data(contentsOf: url), let gpu = MTLCreateSystemDefaultDevice(),
-            let queue = gpu.makeCommandQueue(), data.count == 8_935_558
+            let packed = NSData(contentsOf: url), let data = try? packed.decompressed(using: .lzma) as Data,
+            let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(), data.count == 4_479_116
         else { return nil }
         self.queue = queue
         device = MPSGraphDevice(mtlDevice: gpu)
         let graph = self.graph
         var at = 0
-        func take(_ shape: [Int], as view: [Int]? = nil) -> MPSGraphTensor {
-            let size = shape.reduce(2, *)
+        func take(_ shape: [Int], _ type: MPSDataType = .float16) -> MPSGraphTensor {
+            let size = shape.reduce(type == .int8 ? 1 : 2, *)
             defer { at += size }
-            return graph.constant(
-                data.subdata(in: at..<at + size), shape: (view ?? shape) as [NSNumber], dataType: .float16)
+            return graph.constant(data.subdata(in: at..<at + size), shape: shape as [NSNumber], dataType: type)
         }
         let style = MPSGraphConvolution2DOpDescriptor(
             strideInX: 1, strideInY: 1, dilationRateInX: 1, dilationRateInY: 1, groups: 1,
@@ -545,8 +545,11 @@ final class SkinNetwork {
             shape: [1, 3, Self.side, Self.side] as [NSNumber], dataType: .float32, name: nil)
         var x = graph.cast(input, to: .float16, name: "start")
         func convolve(_ from: Int, _ to: Int) {
-            x = graph.convolution2D(x, weights: take([to, from, 3, 3]), descriptor: style, name: nil)
-            x = graph.addition(x, take([to], as: [1, to, 1, 1]), name: nil)
+            let scale = take([to, 1, 1, 1])
+            let steps = graph.cast(take([to, from, 3, 3], .int8), to: .float16, name: "weights")
+            x = graph.convolution2D(
+                x, weights: graph.multiplication(steps, scale, name: nil), descriptor: style, name: nil)
+            x = graph.addition(x, take([1, to, 1, 1]), name: nil)
         }
         func bend() { x = graph.leakyReLU(with: x, alpha: 0.2, name: nil) }
         func add(_ base: MPSGraphTensor, _ share: Double) {

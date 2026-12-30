@@ -66,7 +66,7 @@ struct SkinArchive {
         return result
     }
 
-    func unpack(to folder: URL) throws -> SkinFile {
+    func unpack(to folder: URL, progress: ((Double) -> Void)? = nil) throws -> SkinFile {
         let manifest = names.filter {
             ($0 == SkinFile.fileName || $0.hasSuffix("/" + SkinFile.fileName)) && !$0.hasPrefix("__MACOSX")
         }.min { $0.count < $1.count }
@@ -76,7 +76,9 @@ struct SkinArchive {
         let skin = try SkinFile(data)
         try data.write(to: folder.appendingPathComponent(SkinFile.fileName))
         var remaining = Self.limit
-        for file in skin.files {
+        let files = skin.files
+        for (i, file) in files.enumerated() {
+            progress?(Double(i) / Double(files.count))
             let content = try read(root + file, limit: min(remaining, SkinFile.fileLimit))
             remaining -= content.count
             let target = folder.appendingPathComponent(file)

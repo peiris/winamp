@@ -26,8 +26,15 @@ enum SkinPreview {
                     try? FileManager.default.removeItem(at: source)
                 }
             }
-            let (theme, warnings) = try SkinLibrary.load(source)
-            for warning in warnings { print("Warning: " + warning) }
+            let loaded = try SkinLibrary.load(source)
+            let theme = loaded.theme
+            for warning in loaded.warnings { print("Warning: " + warning) }
+            let pictures = Set(loaded.files).filter { $0.lowercased().hasSuffix(".png") }.compactMap {
+                try? source.appendingPathComponent($0).resourceValues(forKeys: [.fileSizeKey]).fileSize
+            }.reduce(0, +)
+            if pictures > 2_000_000 {
+                print("Warning: The PNG pictures take \(pictures / 1_000_000) MB. Save them as WebP, see Artwork in the guide")
+            }
             SkinTheme.current = theme
             sample()
             app.script = SkinScript(theme)

@@ -440,7 +440,10 @@ struct SkinFile {
             } && types.contains((path as NSString).pathExtension.lowercased())
     }
 
-    func theme(in folder: URL) throws -> SkinTheme {
+    func outline(in folder: URL) -> SkinTheme {
+        SkinTheme(name, folder: folder, tones: tones(), content: SkinContent(), isLoaded: false)
+    }
+    func theme(in folder: URL, progress: ((Double) -> Void)? = nil) throws -> SkinTheme {
         let base = folder.resolvingSymlinksInPath().path + "/"
         var contents = [String: Data]()
         var total = 0
@@ -460,7 +463,8 @@ struct SkinFile {
             }
         }
         var content = SkinContent(meter: meter, corners: corners, layouts: layouts, margins: margins)
-        for entry in art {
+        for (i, entry) in art.enumerated() {
+            progress?(Double(i) / Double(art.count))
             guard let image = entry.image else {
                 content.art[entry.name] = .hidden
                 continue

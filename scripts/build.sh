@@ -30,13 +30,14 @@ xcrun actool Assets/AppIcon.icon --compile "$res" --platform macosx --target-dev
 rm "$iconInfo"
 pids=()
 for arch in arm64 x86_64; do
-  swiftc -swift-version 5 -enable-bare-slash-regex -target "$arch-apple-macos14.0" ${SWIFT_FLAGS:--O} Sources/*.swift \
+  swiftc -swift-version 5 -enable-bare-slash-regex -target "$arch-apple-macos14.0" ${SWIFT_FLAGS:--Osize -wmo} Sources/*.swift \
     -import-objc-header Codecs/codecs.h -L .build/codecs -lcodecs \
-    -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$tmp/$arch" &
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -dead_strip -o "$tmp/$arch" &
   pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/winamp"
+strip -x "$app/Contents/MacOS/winamp"
 identity=$(security find-identity -v -p codesigning | grep -o 'Developer ID Application: .*(2DRA3464QW)' | head -1 || true)
 if [ -n "$identity" ]; then
   codesign --force --options runtime --timestamp --sign "$identity" "$library"

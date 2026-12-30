@@ -278,7 +278,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func configureWindows() {
         if !SkinTheme.all.indices.contains(prefs.theme) { prefs.theme = 0 }
-        let theme = SkinTheme.all[prefs.theme]
+        let theme = skins.open(prefs.theme)
         if playlist.expandedHeight != nil, theme !== SkinTheme.current { playlist.toggleShade() }
         SkinTheme.current = theme
         prefs.skin = SkinTheme.current.folder?.lastPathComponent

@@ -12,7 +12,7 @@ This guide is written for AI agents and for people working by hand. A skin is a 
    "/Applications/winamp.app/Contents/MacOS/winamp" --skin-preview "<skin folder>" /tmp/skin-preview.png
    ```
 
-   The command prints errors and unknown names, and exits with status 1 if the skin cannot load. Run it after each round of changes and check the picture for unreadable text, stretched artwork and parts that no longer match. The picture is large, so crop or shrink it to look at one window at a time.
+   The command prints errors, unknown names and pictures that take too much space, and exits with status 1 if the skin cannot load. Run it after each round of changes and check the picture for unreadable text, stretched artwork and parts that no longer match. The picture is large, so crop or shrink it to look at one window at a time.
 
    It also writes `/tmp/skin-preview-parts.png`, which shows each part the skin draws in every state, and prints `Standard look:` with the parts in the preview that the skin leaves alone. For a skin that should not look like Winamp Modern anywhere, work through that list. The previews are stills: `s.time` is 1, events and timers do not run, and `g.content()` leaves the parts sheet empty.
 
@@ -111,6 +111,14 @@ Text and marks take one color, except `titlebarText`, which can take three becau
 Each entry in `art` maps a part to an image, to an object with options, or to `"none"` to draw nothing there.
 
 Images can be SVG, PNG, JPEG, WebP or GIF, up to 16 MB, 16384 pixels per side and 67 million pixels each, and up to 1000 per skin. Paths are relative to the skin folder and use letters, numbers, spaces, `_`, `-`, `.` and `/`. Images must be self-contained, with no scripts, web links or external fonts. Convert text in an SVG to paths.
+
+Save pictures as WebP, never PNG. A detailed skin takes 10 to 20 MB as PNG and 2 to 4 MB as WebP, and looks the same. Keep the PNG files outside the skin folder, and convert each one like this:
+
+```sh
+cwebp -q 92 -alpha_q 100 -sharp_yuv -m 6 walnut.png -o art/walnut.webp
+```
+
+For small icons, lettering and flat colors use `cwebp -lossless -m 6` instead, which is exact and often smaller. `brew install webp` installs `cwebp`. Without it, Pillow writes the same files with `image.save("art/walnut.webp", quality=92, method=6)` or `lossless=True`. WebP stops at 16383 pixels per side.
 
 | Option | Meaning |
 | --- | --- |
@@ -260,7 +268,7 @@ A layout turns a window into one picture of any shape, with the controls whereve
 
 | Setting | Meaning |
 | --- | --- |
-| `size` | Width and height in player units, from 60 x 14 to 1600 x 1200. Draw the artwork with the same proportions, at 4 times the size for a PNG |
+| `size` | Width and height in player units, from 60 x 14 to 1600 x 1200. Draw the artwork with the same proportions, at 4 times the size for a picture |
 | `scale` | Multiplies every number in the layout. Use it to place parts in the pixels of your picture |
 | `resize` | `"both"`, `"width"` or `"height"`. `min` and `max` are `[width, height]`. The player remembers the size people choose |
 | `drawer` | Main window only. While it is open, `player` is drawn that much taller, and the condition is `drawer`. Extra height that opens and closes with `key.config` or the `drawer` action. Place its parts below `size` |
@@ -380,7 +388,7 @@ Any entry in `art` can move. GIF, animated PNG and animated WebP files play by t
 ```json
 "picture.reel": { "image": "art/reel.svg", "spin": 90, "while": "playing" },
 "picture.needle": { "image": "art/needle.svg", "follow": "level", "turn": [-45, 45] },
-"groove.volume": { "image": "art/volume.png", "frames": 28, "follow": "volume" }
+"groove.volume": { "image": "art/volume.webp", "frames": 28, "follow": "volume" }
 ```
 
 | Option | Meaning |
@@ -400,7 +408,7 @@ Any entry in `art` can move. GIF, animated PNG and animated WebP files play by t
 "fonts": {
   "text": "art/Body.ttf",
   "clock": { "file": "art/Digits.otf", "scale": 1.2 },
-  "pixel": { "image": "art/letters.png", "characters": ["ABCDEFGHIJ", "0123456789 :-"], "cell": [5, 6], "spacing": 1 }
+  "pixel": { "image": "art/letters.webp", "characters": ["ABCDEFGHIJ", "0123456789 :-"], "cell": [5, 6], "spacing": 1 }
 }
 ```
 

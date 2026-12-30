@@ -132,7 +132,7 @@ To regenerate the zoomable previews, run `scripts/check.sh --previews` and then 
 To preview the page with a fresh build, install [pipx](https://pipx.pypa.io/) and run these commands from the repository root. `scripts/dmg.py` lays out the disk image window.
 
 ```sh
-SWIFT_FLAGS="-O -whole-module-optimization" scripts/build.sh
+scripts/build.sh
 pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp dist/winamp.dmg
 scripts/notarize.sh
 scripts/site.sh
