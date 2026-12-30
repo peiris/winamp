@@ -210,16 +210,16 @@ export class SkinArt {
   private get time() {
     return this.motion.playing ? app.playingTime : (performance.now() - this.started) / 1000
   }
-  private frame(value: number | null) {
+  private frame(value: number | null, time: number) {
     const last = this.count - 1
     if (last < 1) return 0
     if (value !== null) return Math.min(last, Math.max(0, Math.round(value * last)))
     if (!this.delays.length) {
-      const step = Math.floor(this.time * this.motion.fps)
+      const step = Math.floor(time * this.motion.fps)
       return this.motion.once ? Math.min(step, last) : step % this.count
     }
     const length = this.delays.reduce((a, b) => a + b, 0)
-    let rest = this.motion.once ? Math.min(this.time, length - 0.001) : this.time % length
+    let rest = this.motion.once ? Math.min(time, length - 0.001) : time % length
     for (const [i, delay] of this.delays.entries()) {
       if (rest < delay) return i
       rest -= delay
@@ -230,15 +230,15 @@ export class SkinArt {
   draw(area: R, change?: SkinChange, ink?: Color) {
     if (!this.frames.length) return
     const { motion } = this
-    const value = motion.follow ? app.skinValue(motion.follow) : null
-    if (this.isAnimated) painting.view?.animateArt(area, this)
+    const fresh = { time: this.time, value: motion.follow ? app.skinValue(motion.follow) : null }
+    const { time, value } = (this.isAnimated && painting.view?.animateArt(area, this, fresh)) || fresh
     const r = snapped(area)
     const m = cg.getTransform()
     const width = Math.round(r.w * Math.hypot(m.a, m.b))
     const height = Math.round(r.h * Math.hypot(m.c, m.d))
     if (width < 1 || height < 1 || width > 16384 || height > 16384 || width * height > 40_000_000) return
     const index =
-      change?.frame === undefined ? this.frame(value) : Math.min(this.count - 1, Math.max(0, change.frame))
+      change?.frame === undefined ? this.frame(value, time) : Math.min(this.count - 1, Math.max(0, change.frame))
     const shade = this.look.tint && ink ? ink : null
     const key = `${this.id} ${index} ${width} ${height} ${shade?.css ?? ''}`
     let picture = cache.get(key)
@@ -259,7 +259,7 @@ export class SkinArt {
       remember(key, made)
     }
     const amount = value ?? 0
-    let degrees = motion.spin ? (this.time * motion.spin) % 360 : 0
+    let degrees = motion.spin ? (time * motion.spin) % 360 : 0
     if (motion.turn.length) degrees += motion.turn[0] + (motion.turn[1] - motion.turn[0]) * amount
     degrees += change?.turn ?? 0
     const size = motion.grow.length ? motion.grow[0] + (motion.grow[1] - motion.grow[0]) * amount : 1

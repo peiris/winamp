@@ -24,11 +24,19 @@ export interface Mark {
   colors: readonly SkinPart[]
 }
 
+interface Sample {
+  time: number
+  value: number | null
+}
+
 interface Live {
   rect: R
+  art: SkinArt | null
   every: number
   playing: boolean
   last: number
+  due: boolean
+  sample: Sample
 }
 
 const now = () => performance.now() / 1000
@@ -102,19 +110,31 @@ export abstract class Surface extends View {
     return app.keyWindow === this.window
   }
 
-  animate(r: R, every: number, playing = false) {
-    this.live = this.live.filter(({ rect: o }) => o.x !== r.x || o.y !== r.y || o.w !== r.w || o.h !== r.h)
-    this.live.push({ rect: r, every, playing, last: now() })
+  animate(
+    r: R, every: number, playing = false, sample: Sample = { time: now(), value: null }, art: SkinArt | null = null,
+  ): Sample {
+    const item = this.live.find(
+      ({ rect: o, art: other }) => other === art && o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h)
+    if (!item) {
+      this.live.push({ rect: r, art, every, playing, last: now(), due: false, sample })
+      return sample
+    }
+    item.every = every
+    item.playing = playing
+    if (item.due || (playing && app.status !== 'playing')) item.sample = sample
+    item.due = false
+    return item.sample
   }
-  animateArt(area: R, art: SkinArt) {
+  animateArt(area: R, art: SkinArt, sample: Sample) {
     const reach = art.reach(area) + 1
-    this.animate(this.placed(area.inset(-reach)), art.interval, art.needsPlaying)
+    return this.animate(this.placed(area.inset(-reach)), art.interval, art.needsPlaying, sample, art)
   }
   refreshLive() {
     const time = now()
     for (const item of this.live) {
       if ((item.playing && app.status !== 'playing') || time - item.last < item.every) continue
       item.last = time
+      item.due = true
       this.invalidate(item.rect)
     }
     const layout = this.skinLayout

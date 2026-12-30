@@ -323,8 +323,8 @@ function offset(view: Surface, width: number, part: LayoutPart) {
   const room = frame.w - width
   if (room < 0) {
     if (!part.scroll) return frame.x
-    view.animate(frame, 1 / 30)
-    const share = Math.abs((((performance.now() / 1000) * 20) / -room) % 2 - 1)
+    const { time } = view.animate(frame, 1 / 30)
+    const share = Math.abs(((time * 20) / -room) % 2 - 1)
     return frame.x + room * (1 - share)
   }
   return frame.x + (part.align === 'center' ? room / 2 : part.align === 'right' ? room : 0)

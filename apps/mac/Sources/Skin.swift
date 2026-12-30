@@ -243,21 +243,39 @@ class Surface: NSView, SkinHost {
     var lastPressed = ""
     private var hold: Timer?
     var shown: [String: String] = [:]
+    struct Sample {
+        var time = Date.timeIntervalSinceReferenceDate
+        var value: CGFloat?
+    }
     private struct Live {
         let rect: R
-        let every: Double
-        let playing: Bool
+        let art: SkinArt?
+        var every: Double
+        var playing: Bool
         var last = Date()
+        var isDue = false
+        var sample: Sample
     }
     private var live: [Live] = []
-    func animate(_ rect: R, every: Double, playing: Bool = false) {
-        live.removeAll { $0.rect == rect }
-        live.append(Live(rect: rect, every: every, playing: playing))
+    @discardableResult
+    func animate(
+        _ rect: R, every: Double, playing: Bool = false, sample: Sample = Sample(), art: SkinArt? = nil
+    ) -> Sample {
+        guard let i = live.firstIndex(where: { $0.art === art && $0.rect == rect }) else {
+            live.append(Live(rect: rect, art: art, every: every, playing: playing, sample: sample))
+            return sample
+        }
+        live[i].every = every
+        live[i].playing = playing
+        if live[i].isDue || playing && app.status != .playing { live[i].sample = sample }
+        live[i].isDue = false
+        return live[i].sample
     }
     func refreshLive() {
         for (i, item) in live.enumerated()
         where (!item.playing || app.status == .playing) && -item.last.timeIntervalSinceNow >= item.every {
             live[i].last = Date()
+            live[i].isDue = true
             setNeedsDisplay(item.rect)
         }
         guard let layout = skinLayout else { return }

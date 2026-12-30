@@ -12,6 +12,8 @@ export const packages = ['wampskin', 'wsz', 'msz', 'wal']
 interface Saved {
   json: string
   files: Map<string, Blob>
+  // The version on the site. Null for a skin from someone's own file.
+  stamp?: string | null
 }
 interface Source {
   json: string
@@ -37,6 +39,8 @@ const bundled: [string, Source][] = Object.entries(texts).map(([path, json]) => 
     },
   ]
 })
+
+const stampOf = ({ headers }: Response) => headers.get('etag') ?? headers.get('last-modified') ?? ''
 
 export class Skins {
   private readonly sources = new Map<string, Source>(bundled)
@@ -123,12 +127,22 @@ export class Skins {
   async download(key: string, url: string) {
     const reply = await fetch(url)
     if (!reply.ok) throw new Error()
-    const { note, ...saved } = await this.unpack(new File([await reply.blob()], key + '.wampskin'), () => {})
+    const { note, ...unpacked } = await this.unpack(new File([await reply.blob()], key + '.wampskin'), () => {})
+    const saved: Saved = { ...unpacked, stamp: stampOf(reply) }
     this.sources.set(key, this.source(saved))
     const outline = new SkinFile(saved.json).outline(key)
     this.replace(outline)
     await files.put('skins', key, saved)
     return outline
+  }
+
+  // Downloads a saved skin again when the site has another version of it.
+  async update(key: string, url: string) {
+    const saved = await files.get<Saved>('skins', key)
+    if (!saved || saved.stamp === null) return null
+    const reply = await fetch(url, { method: 'HEAD', cache: 'no-cache' }).catch(() => null)
+    if (!reply?.ok || stampOf(reply) === saved.stamp) return null
+    return this.download(key, url).catch(() => null)
   }
 
   // Redrawing the pictures of an old skin takes a few seconds, so the player keeps going meanwhile.
@@ -155,7 +169,7 @@ export class Skins {
       const fresh = await skin.theme(key, source.read, share => status.update('Loading the pictures...', 0.5 + share * 0.5))
       this.sources.set(key, source)
       this.replace(fresh)
-      const isKept = await files.put('skins', key, saved)
+      const isKept = await files.put('skins', key, { ...saved, stamp: null } satisfies Saved)
       await app.selectTheme(fresh)
       finish()
       app.flash(`Installed ${skin.name}` + (skin.author ? ` by ${skin.author}` : ''), 4)

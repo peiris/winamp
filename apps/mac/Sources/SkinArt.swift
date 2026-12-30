@@ -169,7 +169,7 @@ final class SkinArt {
     private var time: Double {
         motion.playing ? app.playingTime : SkinPreview.isRequested ? 0 : -started.timeIntervalSinceNow
     }
-    private func frame(_ value: CGFloat?) -> Int {
+    private func frame(_ value: CGFloat?, _ time: Double) -> Int {
         guard count > 1 else { return 0 }
         if let value { return min(count - 1, max(0, Int((value * CGFloat(count - 1)).rounded()))) }
         if delays.isEmpty {
@@ -187,15 +187,16 @@ final class SkinArt {
 
     func draw(in rect: R, change: SkinChange? = nil, ink: NSColor? = nil) {
         guard image != nil || source != nil, let cg = NSGraphicsContext.current?.cgContext else { return }
-        let value = motion.follow.map { CGFloat(app.skinValue($0)) }
-        if isAnimated, let view = Surface.painting { view.animate(view.placed(rect), self) }
+        var sample = Surface.Sample(time: time, value: motion.follow.map { CGFloat(app.skinValue($0)) })
+        if isAnimated, let view = Surface.painting { sample = view.animate(view.placed(rect), self, sample) }
+        let (time, value) = (sample.time, sample.value)
         let rect = cg.snapped(rect)
         let matrix = cg.deviceMatrix
         let across = (rect.width * hypot(matrix.a, matrix.b)).rounded()
         let down = (rect.height * hypot(matrix.c, matrix.d)).rounded()
         guard (1...16384).contains(across), (1...16384).contains(down), across * down <= 40_000_000 else { return }
         let (width, height) = (Int(across), Int(down))
-        let index = change?.frame.map { min(count - 1, max(0, $0)) } ?? frame(value)
+        let index = change?.frame.map { min(count - 1, max(0, $0)) } ?? frame(value, time)
         let key = "\(id) \(index) \(width) \(height)" as NSString
         guard let picture = Self.cache.object(forKey: key) ?? compose(rect.size, width, height, index) else {
             return

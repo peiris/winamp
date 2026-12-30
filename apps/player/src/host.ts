@@ -98,9 +98,19 @@ async function wear(name: string, file?: string) {
     next = await app.skins.download(name, file).catch(() => undefined)
     if (ticket !== wearing) return
     if (!next) app.flash(`${name} could not be downloaded`, 5)
+  } else if (next && file && app.skins.isOwn(next)) {
+    next = (await app.skins.update(name, file)) ?? next
+    if (ticket !== wearing) return
   }
   if (next) await app.selectTheme(next)
   if (ticket === wearing) tellTheme()
+}
+
+async function freshen() {
+  const { key } = theme
+  if (!key || !app.skins.isOwn(theme)) return
+  const next = await app.skins.update(key, `/skins/${encodeURIComponent(key)}.wampskin`)
+  if (next && theme.key === key) await app.selectTheme(next)
 }
 
 // Lets a page of the same site steer the player it shows.
@@ -119,4 +129,5 @@ export function connectHost() {
   })
   tell({ ready: true, isNew: app.isNew })
   tellTheme()
+  void freshen()
 }

@@ -470,8 +470,8 @@ extension Surface {
         let room = part.frame.width - width
         if room < 0 {
             guard part.scroll else { return part.frame.minX }
-            animate(part.frame, every: 1.0 / 30)
-            let time = SkinPreview.isRequested ? 0 : Date.timeIntervalSinceReferenceDate
+            let sample = animate(part.frame, every: 1.0 / 30)
+            let time = SkinPreview.isRequested ? 0 : sample.time
             let share = abs((time * 20 / Double(-room)).truncatingRemainder(dividingBy: 2) - 1)
             return part.frame.minX + room * CGFloat(1 - share)
         }
@@ -592,15 +592,15 @@ extension Surface {
         return true
     }
 
-    func animate(_ rect: R, _ art: SkinArt) {
+    func animate(_ rect: R, _ art: SkinArt, _ sample: Sample) -> Sample {
         let reach =
             (art.motion.move.map { abs($0) }.max() ?? 0)
             + max(rect.width, rect.height)
             * max(
                 art.motion.spin != 0 || !art.motion.turn.isEmpty ? 0.22 : 0, (art.motion.grow.max() ?? 1) - 1)
-        animate(
+        return animate(
             rect.insetBy(dx: -reach - 1, dy: -reach - 1), every: art.interval,
-            playing: art.motion.playing || art.motion.followsSound)
+            playing: art.motion.playing || art.motion.followsSound, sample: sample, art: art)
     }
 }
 
