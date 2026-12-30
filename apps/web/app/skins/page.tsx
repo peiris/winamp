@@ -19,10 +19,10 @@ export default function Skins() {
     <>
       <Header />
 
-      <main className="gallery">
-        <div className="intro">
-          <h1>Skins</h1>
-          <p className="lead">
+      <main className="pb-16 sm:pb-24">
+        <div className="container pt-16 pb-12 text-center">
+          <h1 className="text-display font-semibold">Skins</h1>
+          <p className="mt-6 text-lead text-balance text-muted">
             Click a skin to try it here. Download one and drop it on Winamp to install it.
           </p>
         </div>

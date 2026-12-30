@@ -14,5 +14,9 @@ function everyMinute(update: () => void) {
 }
 
 export function Greeting() {
-  return <strong>{useSyncExternalStore(everyMinute, greet, () => 'Hello')}</strong>
+  return (
+    <strong className="my-6 text-[28px]/9 font-medium tracking-[-.025em] sm:mt-12">
+      {useSyncExternalStore(everyMinute, greet, () => 'Hello')}
+    </strong>
+  )
 }

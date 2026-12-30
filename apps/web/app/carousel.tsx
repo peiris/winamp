@@ -9,6 +9,26 @@ interface Props {
   onPick: (skin: (typeof skins)[number]) => void
 }
 
+function Chevron({ label, path, disabled, onClick }: { label: string; path: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      className="mb-6 grid size-9 cursor-pointer place-items-center rounded-full bg-panel disabled:cursor-default disabled:opacity-35"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <svg
+        className="size-4 fill-none stroke-current stroke-[1.8]"
+        viewBox="0 0 16 16"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={path} />
+      </svg>
+    </button>
+  )
+}
+
 export function Carousel({ current, pending, onPick }: Props) {
   const strip = useRef<HTMLUListElement>(null)
   const [atStart, setAtStart] = useState(true)
@@ -40,23 +60,34 @@ export function Carousel({ current, pending, onPick }: Props) {
   }, [current])
 
   return (
-    <section className="skins" aria-label="Skins">
-      <button className="chevron" aria-label="Previous skins" disabled={atStart} onClick={() => turn(-1)}>
-        <svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" /></svg>
-      </button>
-      <ul ref={strip} onScroll={measure}>
+    <section className="container grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2" aria-label="Skins">
+      <Chevron label="Previous skins" path="M10 3 5 8l5 5" disabled={atStart} onClick={() => turn(-1)} />
+      <ul
+        ref={strip}
+        className="scrollbar-none flex gap-3 overflow-x-auto overscroll-x-contain scroll-smooth p-1 motion-reduce:scroll-auto"
+        onScroll={measure}
+      >
         {skins.map(skin => (
-          <li key={skin.name}>
-            <button aria-pressed={skin.name === current} aria-busy={skin.name === pending} onClick={() => onPick(skin)}>
-              <img src={skin.picture} alt="" loading="lazy" draggable={false} />
-              <span>{skin.name}</span>
+          <li key={skin.name} className="flex-none">
+            <button
+              className="group block w-34 cursor-pointer rounded-sm"
+              aria-pressed={skin.name === current}
+              aria-busy={skin.name === pending}
+              onClick={() => onPick(skin)}
+            >
+              <img
+                className="h-24 w-full rounded-sm bg-panel object-contain p-2 transition-opacity duration-160 ease-[ease] group-aria-busy:opacity-40 group-aria-pressed:ring-2 group-aria-pressed:ring-accent motion-reduce:transition-none"
+                src={skin.picture}
+                alt=""
+                loading="lazy"
+                draggable={false}
+              />
+              <span className="mt-2 block truncate text-xs text-muted group-aria-pressed:text-ink">{skin.name}</span>
             </button>
           </li>
         ))}
       </ul>
-      <button className="chevron" aria-label="Next skins" disabled={atEnd} onClick={() => turn(1)}>
-        <svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg>
-      </button>
+      <Chevron label="Next skins" path="m6 3 5 5-5 5" disabled={atEnd} onClick={() => turn(1)} />
     </section>
   )
 }

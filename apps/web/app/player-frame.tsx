@@ -35,7 +35,12 @@ export function usePlayer(findFirst: () => Skin | undefined) {
   }, [])
 
   const player = (
-    <iframe ref={frame} className="player" title="Winamp" allow="autoplay; fullscreen; clipboard-write; encrypted-media" />
+    <iframe
+      ref={frame}
+      className="absolute inset-0 z-2 size-full scheme-light [clip-path:inset(50%)] [&:fullscreen]:[clip-path:none]!"
+      title="Winamp"
+      allow="autoplay; fullscreen; clipboard-write; encrypted-media"
+    />
   )
   return { player, current, pending, wear }
 }

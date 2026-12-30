@@ -15,28 +15,40 @@ function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
   return (
     <dialog
       ref={dialog}
-      className="tryout"
+      className="size-full max-h-none max-w-none grid-cols-1 place-items-center overflow-hidden bg-transparent backdrop:bg-black/50 open:grid"
       aria-label={`${skin.name} skin`}
       onClose={onClose}
       onClick={event => event.target === dialog.current && dialog.current.close()}
     >
-      <div className="desk">
-        <h2>{skin.name}</h2>
-        <p>
+      <div className="container relative h-[min(664px,100%-32px)] rounded-md bg-panel sm:rounded-lg">
+        <h2 className="absolute top-6 left-4 text-base/5 font-semibold text-balance sm:left-8">{skin.name}</h2>
+        <p className="absolute inset-x-4 bottom-4 flex gap-2 sm:inset-x-auto sm:top-4 sm:right-16 sm:bottom-auto">
           {skin.file && (
-            <a href={skin.file} download>
+            <a
+              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm/6 whitespace-nowrap sm:flex-initial sm:px-4 bg-control text-ink hover:bg-control-hover"
+              href={skin.file}
+              download
+            >
               Download Skin
             </a>
           )}
-          <a className="app" href="/winamp-1.0.dmg" download>
-            <img src="/assets/apple.svg" width="13" height="15" alt="" />
+          <a
+            className="flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm/6 whitespace-nowrap sm:flex-initial sm:px-4 bg-accent text-white hover:bg-accent-hover"
+            href="/winamp-1.0.dmg"
+            download
+          >
+            <img className="-mt-0.5" src="/assets/apple.svg" width="13" height="15" alt="" />
             Download App
           </a>
         </p>
-        <button aria-label="Close" onClick={() => dialog.current!.close()}>
-          <svg viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8" /></svg>
+        <button
+          className="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full bg-control hover:bg-control-hover"
+          aria-label="Close"
+          onClick={() => dialog.current!.close()}
+        >
+          <svg className="size-4 stroke-ink stroke-[1.8]" viewBox="0 0 16 16" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8" /></svg>
         </button>
-        <div data-player-home />
+        <div className="absolute inset-x-4 top-16 bottom-17 sm:inset-x-8 sm:bottom-8" data-player-home />
       </div>
       {player}
     </dialog>
@@ -48,19 +60,33 @@ export function Gallery() {
   return (
     <>
       {groups.map(({ title, skins }) => (
-        <section key={title} aria-label={title}>
-          <h2>
-            {title} <small>{skins.length}</small>
+        <section key={title} className="container [section+&]:mt-16" aria-label={title}>
+          <h2 className="text-2xl font-semibold text-balance">
+            {title} <small className="ml-1 text-base/8 font-normal text-muted">{skins.length}</small>
           </h2>
-          <ul>
+          <ul className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(50%_-_8px,200px),1fr))] gap-x-4 gap-y-8">
             {skins.map(skin => (
-              <li key={skin.name}>
-                <button aria-haspopup="dialog" onClick={() => setChosen(skin)}>
-                  <img src={skin.picture} alt="" loading="lazy" />
-                  <span>{skin.name}</span>
+              <li key={skin.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-sm">
+                <button
+                  className="group col-span-full row-start-1 grid cursor-pointer grid-cols-subgrid grid-rows-[auto_auto] gap-y-2 rounded-md text-left"
+                  aria-haspopup="dialog"
+                  onClick={() => setChosen(skin)}
+                >
+                  <img
+                    className="col-span-full h-32 w-full rounded-md bg-panel object-contain p-3 transition-colors duration-160 ease-[ease] group-hover:bg-panel-hover motion-reduce:transition-none sm:h-42 sm:p-4"
+                    src={skin.picture}
+                    alt=""
+                    loading="lazy"
+                  />
+                  <span className="truncate">{skin.name}</span>
                 </button>
                 {skin.file && (
-                  <a href={skin.file} download aria-label={`Download ${skin.name}`}>
+                  <a
+                    className="col-start-2 row-start-1 self-end text-link hover:underline"
+                    href={skin.file}
+                    download
+                    aria-label={`Download ${skin.name}`}
+                  >
                     Download
                   </a>
                 )}

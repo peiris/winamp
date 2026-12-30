@@ -14,30 +14,41 @@ async function countStars() {
 export async function Header() {
   const stars = await countStars()
   return (
-    <header>
-      <Link className="brand" href="/">
-        <img src="/assets/icon.png" alt="" width="44" height="44" />
-        Winamp for Mac
-      </Link>
-      <nav>
-        <a href="https://github.com/peiris/winamp" target="_blank" rel="noopener">
-          <img src="/assets/github.svg" width="18" height="18" alt="" />
-          <span>GitHub</span>
-          {stars && (
-            <span className="stars">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="m8 1.2 2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7Z" />
-              </svg>
-              {stars}
-              <span className="sr-only"> stars</span>
-            </span>
-          )}
-        </a>
-        <a className="get" href="/winamp-1.0.dmg" download>
-          <img src="/assets/apple.svg" width="15" height="18" alt="" />
-          <span>Download</span>
-        </a>
-      </nav>
+    <header className="sticky top-0 z-3 bg-canvas/82 py-4 backdrop-blur-[20px] backdrop-saturate-180">
+      <div className="container flex items-center justify-between">
+        <Link className="flex items-center gap-2 font-semibold" href="/">
+          <img src="/assets/icon.png" alt="" width="44" height="44" />
+          Winamp for Mac
+        </Link>
+        <nav className="flex items-center gap-4 sm:gap-6">
+          <a
+            className="flex min-h-11 items-center gap-2 text-sm hover:text-link"
+            href="https://github.com/peiris/winamp"
+            target="_blank"
+            rel="noopener"
+          >
+            <img src="/assets/github.svg" width="18" height="18" alt="" />
+            <span className="sr-only sm:not-sr-only">GitHub</span>
+            {stars && (
+              <span className="relative ml-1 flex items-center gap-1 text-muted tabular-nums">
+                <svg className="size-3.5 fill-current" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m8 1.2 2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7Z" />
+                </svg>
+                {stars}
+                <span className="sr-only"> stars</span>
+              </span>
+            )}
+          </a>
+          <a
+            className="flex min-h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm text-white hover:bg-ink-soft"
+            href="/winamp-1.0.dmg"
+            download
+          >
+            <img className="-mt-[3px]" src="/assets/apple.svg" width="15" height="18" alt="" />
+            <span className="sr-only sm:not-sr-only">Download</span>
+          </a>
+        </nav>
+      </div>
     </header>
   )
 }

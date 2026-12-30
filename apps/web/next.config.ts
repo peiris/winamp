@@ -45,6 +45,7 @@ const player = [
 
 const config: NextConfig = {
   poweredByHeader: false,
+  turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   redirects: async () =>
     ['/WinAmp-mac-1.0.zip', '/winamp-mac-1.0.zip', '/winamp-mac-1.0.dmg'].map(source => ({
       source,

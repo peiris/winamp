@@ -34,8 +34,11 @@ export const viewport: Viewport = { themeColor: '#fafafc' }
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
-      <body>
+    <html
+      lang="en"
+      className="bg-canvas text-ink antialiased has-[dialog[open]]:overflow-hidden **:focus-visible:outline-3 **:focus-visible:outline-offset-3 **:focus-visible:outline-accent"
+    >
+      <body className="relative text-base">
         {process.env.NODE_ENV === 'development' && <Visual0 />}
         {children}
       </body>
