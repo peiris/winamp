@@ -118,9 +118,12 @@ actor YouTubeMusic {
     }
     func suggestions(_ query: String) async throws -> [String] {
         let result = try await request("music/get_search_suggestions", ["input": query])
-        let rows = result["contents"].items.flatMap {
-            $0["searchSuggestionsSectionRenderer"]["contents"].items
+        // YouTube answers some sessions with ordinary music shelves in place of its suggestion sections.
+        let shelves = result["contents"].items.flatMap { section in
+            [section["searchSuggestionsSectionRenderer"]]
+                + section["sectionListRenderer"]["contents"].items.map { $0["musicShelfRenderer"] }
         }
+        let rows = shelves.flatMap { $0["contents"].items }.filter { $0["searchSuggestionRenderer"].value != nil }
         return rows.map { row in
             let suggestion = row["searchSuggestionRenderer"]["suggestion"]
             return suggestion["simpleText"].string ?? suggestion.runs
