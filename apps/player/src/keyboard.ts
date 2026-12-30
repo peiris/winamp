@@ -278,7 +278,7 @@ function perform(id: string, view: LibraryView | null) {
         player.eqFocused = tab === 0 && !close
         player.shaded = false
         prefs.showEQ = !close
-        app.resizeMain()
+        app.relayout()
       }
       break
     case 'presets':

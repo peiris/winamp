@@ -19,7 +19,6 @@ interface Joint {
 }
 
 const near = (a: number, b: number, reach = 5) => Math.abs(a - b) < reach
-// The library's smallest size is a few points too tall for the site's desktop, so it overlaps the player a little.
 const slack = 8
 
 function sideOf(r: R, parent: R): Side | null {
@@ -51,13 +50,14 @@ export class Desk {
   scope!: ScopeView
   private grouped: [AmpWindow, R][] = []
   private grip: { screen: P; frame: R; size: Size } | null = null
-  private displacedLibrary: [P, P] | null = null
   // The arrangement to return to while someone tries skins without moving a window.
   private arrangement: { joints: Joint[]; place: P; isInside: boolean; result: string } | null = null
   private visualsBehindVideo = false
   private hidden: AmpWindow[] = []
   // The windows stay in the middle of the page until someone moves them.
   private isPlaced = false
+  // The playlist is as wide as the player until someone gives it another width.
+  private isListMatched = true
   private readonly badge = document.createElement('button')
 
   get windows() {
@@ -68,7 +68,11 @@ export class Desk {
   }
 
   get area() {
-    return !this.isPlaced || this.viewport.holds(this.main.frame) ? this.viewport : this.page
+    return !this.isPlaced || this.isAtHome ? this.viewport : this.page
+  }
+  private get isAtHome() {
+    const { midX, midY } = this.main.frame
+    return this.viewport.contains(pt(midX, midY))
   }
   center({ w, h }: Size) {
     const room = this.area === this.viewport ? this.viewport : sightNow()
@@ -104,6 +108,7 @@ export class Desk {
 
     const { prefs } = this
     const saved = Object.keys(prefs.frames).length > 0
+    if (home) prefs.frames = {}
     for (const window of this.windows) {
       const frame = prefs.frames[window.title]
       window.moveTo(this.viewport.x + (frame?.x ?? 0), this.viewport.y + (frame?.y ?? 0))
@@ -115,10 +120,11 @@ export class Desk {
     if (prefs.showPlaylist && (this.isRoomy || saved)) this.list.show(false)
     this.main.show()
     for (const window of [this.lib, this.list, this.video]) window.adoptSkin(size => window.resize(size))
+    this.isListMatched = !this.isPlaced
     this.resizeMain()
+    this.isListMatched = near(this.list.frame.w, this.main.frame.w, 2) || !this.isPlaced
     if (!this.isPlaced) this.position()
     else for (const window of this.windows) window.keepOnScreen()
-    if (this.list.visible) this.fitPlaylist()
     const fit = () => this.fitPage()
     window.addEventListener('resize', fit)
     document.addEventListener('fullscreenchange', fit)
@@ -126,7 +132,7 @@ export class Desk {
   }
   private fitPage() {
     if (document.fullscreenElement) return
-    const { viewport: old, page } = this
+    const { viewport: old, page, prefs } = this
     const next = viewportNow()
     const nextPage = pageNow()
     const isSame = (a: R, b: R) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
@@ -136,19 +142,18 @@ export class Desk {
     if (!next.w || !next.h) return
     const [dx, dy] = [next.x - old.x, next.y - old.y]
     const { joints } = this
-    const isInside = old.holds(this.main.frame)
+    const { midX, midY } = this.main.frame
+    const isInside = old.contains(pt(midX, midY))
+    prefs.fit = 1
     for (const window of this.windows) {
       window.applyZoom()
       window.moveTo(window.x + dx, window.y + dy)
     }
-    if (this.displacedLibrary) {
-      const [from, to] = this.displacedLibrary
-      this.displacedLibrary = [pt(from.x + dx, from.y + dy), pt(to.x + dx, to.y + dy)]
-    }
     this.rejoin(joints)
     if (!this.badge.hidden) this.placeBadge()
     if (this.isPlaced) {
-      this.slideInto(isInside ? next : nextPage)
+      if (isInside) this.fitInto(next)
+      else this.slideInto(nextPage)
       for (const window of this.windows) window.keepOnScreen()
     } else {
       this.position()
@@ -156,15 +161,13 @@ export class Desk {
     for (const view of this.surfaces) view.invalidate()
   }
   saveFrames() {
-    const { prefs, lib, viewport } = this
+    const { prefs, viewport } = this
     if (!this.isPlaced) return
     for (const window of this.windows) {
       const { w, h } = window.standardSize ?? window.logicalSize
       prefs.frames[window.title] = { x: window.x - viewport.x, y: window.y - viewport.y, w, h }
     }
     if (this.playlist.expandedHeight) prefs.frames[this.list.title].h = this.playlist.expandedHeight
-    const moved = this.displacedLibrary?.[1]
-    if (moved && moved.x === lib.x && moved.y === lib.y) prefs.frames[lib.title].y = this.main.frame.maxY - viewport.y
   }
 
   arrange() {
@@ -172,66 +175,82 @@ export class Desk {
     this.prefs.frames = {}
     this.position()
   }
-  // The player heads one column. Windows without room under it stand beside it, or behind it on a narrow page.
+  // The windows stand in one or two columns, whichever way they stay largest.
   position() {
-    const { main, lib, list, video, viewport } = this
-    const height = (column: AmpWindow[]) => column.reduce((sum, window) => sum + window.frame.h, 0)
-    const width = (column: AmpWindow[]) => Math.max(0, ...column.map(window => window.frame.w))
-    const place = (column: AmpWindow[], x: number, top: number) => {
+    const { main, lib, list, video, viewport, prefs } = this
+    prefs.fit = 1
+    this.unshrink()
+    for (const window of this.windows) window.applyZoom()
+    const shown = (...windows: AmpWindow[]) => windows.filter(window => window.visible)
+    const under = shown(list, lib).slice(0, 1)
+    const layouts = [
+      [[main, ...under], shown(video, lib).filter(window => !under.includes(window))],
+      [[main], shown(video, list, lib)],
+      [[main, ...shown(video, list, lib)], []],
+    ]
+    const sum = (column: AmpWindow[], size: (window: AmpWindow) => number) =>
+      column.reduce((total, window) => total + size(window), 0)
+    const width = (columns: AmpWindow[][]) =>
+      columns.reduce((total, column) => total + Math.max(0, ...column.map(window => window.frame.w)), 0)
+    const fitOf = (columns: AmpWindow[][]) => {
+      const height = Math.max(...columns.map(column => sum(column, window => this.leastHeight(window))))
+      return Math.min(1, viewport.w / width(columns), viewport.h / height)
+    }
+    const columns = layouts.reduce((best, next) => (fitOf(next) > fitOf(best) + 0.01 ? next : best))
+    prefs.fit = fitOf(columns)
+    for (const window of this.windows) window.applyZoom()
+    for (const column of columns) {
+      let extra = sum(column, window => window.frame.h) - viewport.h
+      for (const window of column.toReversed()) {
+        const less = Math.min(extra, window.frame.h - this.leastHeight(window))
+        if (less <= 0) continue
+        this.shrink(window, window.frame.h - less)
+        extra -= less
+      }
+    }
+    const height = Math.max(...columns.map(column => sum(column, window => window.frame.h)))
+    const top = viewport.y + Math.max(0, Math.round((viewport.h - height) / 2))
+    let x = viewport.x + Math.max(0, Math.round((viewport.w - width(columns)) / 2))
+    for (const column of columns) {
       let y = top
       for (const window of column) {
         window.moveTo(x, y)
         y = window.frame.maxY
       }
+      x += width([column])
     }
-    let left = [main, ...(list.visible ? [list] : lib.visible ? [lib] : [])]
-    let right = [...(video.visible ? [video] : []), ...(list.visible && lib.visible ? [lib] : [])]
-    const beside = [...right.filter(window => window === video), ...left.slice(1), ...right.filter(window => window === lib)]
-    const isCrowded = left.length > 1 && main.frame.h + this.leastHeight(left[1]) > viewport.h + slack
-    if (isCrowded && height(beside) <= viewport.h && main.frame.w + width(beside) <= viewport.w) {
-      left = [main]
-      right = beside
+    for (const window of [list, lib, video]) if (!window.visible) window.moveTo(main.x, main.frame.maxY)
+  }
+  private shrink(window: AmpWindow, height: number) {
+    const { preferredSize, zoom, logicalSize: { w } } = window
+    window.resize({ w, h: height / zoom })
+    window.preferredSize = preferredSize
+    if (window.surface instanceof LibraryView) window.surface.rebuild()
+  }
+  private unshrink() {
+    for (const window of [this.list, this.lib]) {
+      const { preferredSize: size, logicalSize } = window
+      if (!size || size.h === logicalSize.h) continue
+      window.resize(size)
+      if (window.surface instanceof LibraryView) window.surface.rebuild()
     }
-    const total = width(left) + width(right)
-    if (total <= viewport.w) {
-      const top = viewport.y + Math.max(0, Math.round((viewport.h - Math.max(height(left), height(right))) / 2))
-      const x = viewport.x + Math.round((viewport.w - total) / 2)
-      place(left, x, top)
-      place(right, x + width(left), top)
-    } else {
-      const under = left.slice(1)
-      const stacked = video.visible ? [main, video] : left
-      const fits = video.visible && under.length > 0 && height([...stacked, ...under]) <= viewport.h
-      if (fits) stacked.push(...under)
-      const top = viewport.y + Math.max(0, Math.round((viewport.h - Math.max(height(left), height(stacked))) / 2))
-      const x = viewport.x + Math.max(0, Math.round((viewport.w - width(stacked)) / 2))
-      if (!fits) place(left, x, top)
-      place(stacked, x, top)
-      if (right.includes(lib)) lib.moveTo(viewport.maxX - lib.frame.w, main.frame.maxY)
-    }
-    if (list.visible) this.fitPlaylist()
-    else if (lib.visible) this.fitUnder(lib, viewport)
-    lib.keepOnScreen(viewport)
-    video.keepOnScreen(viewport)
   }
   private leastHeight(window: AmpWindow) {
     const { surface, logicalSize, zoom, frame } = window
+    if (window === this.main || window === this.video) return frame.h
     const least = surface.skinPlan?.clamp({ w: logicalSize.w, h: 0 }, surface.drawerOpen).h ?? (window === this.list ? 197 : 342)
     return Math.min(frame.h, least * zoom)
   }
   // A window under the player lifts it, gets lower or moves beside it when the page is too short for both.
   private fitUnder(window: AmpWindow, area: R) {
-    const { main, playlist, library } = this
+    const { main } = this
     if (!this.isDockedBelow(window, main.frame) || window.frame.maxY <= area.maxY) return
     const room = area.maxY - Math.min(main.y, area.y) - main.frame.h
     if (this.leastHeight(window) > room + slack && this.moveBeside(window, area)) return
     const lift = Math.min(window.frame.maxY - area.maxY, Math.max(0, main.y - area.y))
     if (lift > 0) for (const one of new Set([main, window, ...this.attached])) one.moveTo(one.x, one.y - lift)
-    const view = window === this.list ? playlist : library
-    if (window.frame.maxY <= area.maxY || view.expandedHeight !== null) return
-    const height = Math.max(this.leastHeight(window), area.maxY - main.frame.maxY)
-    window.resize({ w: window.logicalSize.w, h: height / window.zoom })
-    view.rebuild()
+    if (window.frame.maxY <= area.maxY) return
+    this.shrink(window, Math.max(this.leastHeight(window), area.maxY - main.frame.maxY))
   }
   private moveBeside(window: AmpWindow, area: R) {
     const { main } = this
@@ -252,6 +271,7 @@ export class Desk {
 
   // The windows that hang on the player, directly or through another window, and the edge each one hangs on.
   private get joints() {
+    const { fit } = this.prefs
     const joints: Joint[] = []
     const parents = [this.main]
     for (const parent of parents) {
@@ -260,22 +280,20 @@ export class Desk {
         const side = sideOf(window.frame, parent.frame)
         if (!side) continue
         const shift = side === 'below' || side === 'above' ? window.x - parent.x : window.y - parent.y
-        joints.push({ window, parent, side, shift: near(shift, 0) ? 0 : shift })
+        joints.push({ window, parent, side, shift: near(shift, 0) ? 0 : shift / fit })
         if (window.visible) parents.push(window)
       }
     }
     return joints
   }
   private rejoin(joints: Joint[]) {
-    const { lib } = this
-    const moved = this.displacedLibrary?.[1]
-    const isDisplaced = moved && moved.x === lib.x && moved.y === lib.y
+    const { fit } = this.prefs
     const placed = [this.main]
     for (const { window, parent, side, shift } of joints) {
       const { frame: p } = parent
       const { w, h } = window.frame
-      const x = p.x + clamp(shift, Math.min(0, 60 - w), Math.max(0, p.w - 60))
-      const y = p.y + clamp(shift, Math.min(0, 60 - h), Math.max(0, p.h - 60))
+      const x = p.x + clamp(shift * fit, Math.min(0, 60 - w), Math.max(0, p.w - 60))
+      const y = p.y + clamp(shift * fit, Math.min(0, 60 - h), Math.max(0, p.h - 60))
       const put = (o: R) => {
         if (side === 'below') window.moveTo(x, o.maxY)
         else if (side === 'above') window.moveTo(x, o.y - h)
@@ -287,27 +305,47 @@ export class Desk {
       for (const { frame } of placed) if (window.frame.inset(1).intersects(frame)) put(frame)
       placed.push(window)
     }
-    if (isDisplaced && this.displacedLibrary) this.displacedLibrary[1] = pt(lib.x, lib.y)
   }
   private dock(window: AmpWindow) {
     if (window.frame.inset(slack).intersects(this.main.frame)) window.moveTo(this.main.x, this.main.frame.maxY)
   }
+  private get group() {
+    return [this.main, ...this.attached]
+  }
+  private get reach() {
+    return this.group.map(window => window.frame).reduce((sum, frame) => sum.union(frame))
+  }
+  private fitInto(area: R) {
+    const { w, h } = this.reach
+    const fit = Math.min(1, area.w / w, area.h / h)
+    if (fit < 1) {
+      const { joints } = this
+      this.prefs.fit *= fit
+      for (const window of this.windows) window.applyZoom()
+      this.rejoin(joints)
+    }
+    this.slideInto(area)
+  }
   private slideInto(area: R) {
-    const group = [this.main, ...this.attached]
-    const all = group.map(window => window.frame).reduce((sum, frame) => sum.union(frame))
+    const { group, reach: all } = this
     const dx = clamp(all.x, area.x, Math.max(area.x, area.maxX - all.w)) - all.x
     const dy = clamp(all.y, area.y, Math.max(area.y, area.maxY - all.h)) - all.y
     for (const window of group) window.moveTo(window.x + dx, window.y + dy)
   }
+  get layout() {
+    return this.places + this.windows.map(({ logicalSize: { w, h } }) => ` ${w},${h}`).join('')
+  }
   private get places() {
     return this.windows.map(({ x, y, visible }) => `${x},${y},${visible}`).join(' ')
   }
-  adoptSkin() {
-    const { main, lib, list, video, viewport, page } = this
+  relayout() {
+    const { main, lib, list, video, viewport, page, prefs } = this
     const { joints, place, isInside } = this.arrangement?.result === this.places
       ? this.arrangement
       : { joints: this.joints, place: pt(main.x, main.y), isInside: this.area === viewport }
     const area = isInside ? viewport : page
+    prefs.fit = 1
+    this.unshrink()
     for (const window of [lib, list, video]) {
       const { w, h } = window.frame
       window.adoptSkin(size => window.resize(size))
@@ -324,7 +362,14 @@ export class Desk {
       this.dock(window)
       this.fitUnder(window, area)
     }
-    this.slideInto(area)
+    if (isInside) this.fitInto(area)
+    else this.slideInto(area)
+    const isWhole = this.windows.every(window => !window.visible || this.group.includes(window))
+    if (isInside && isWhole && prefs.fit < 0.9) {
+      this.isPlaced = false
+      this.position()
+      return
+    }
     this.arrangement = { joints, place, isInside, result: this.places }
   }
 
@@ -354,7 +399,6 @@ export class Desk {
     const { main, lib, list, video, player, playlist, library } = this
     const old = main.frame
     const docked = this.isDockedBelow(list, old)
-    const sameWidth = near(list.frame.w, old.w, 2)
     main.adoptSkin(size => {
       const wanted = { w: width ?? size.w, h: height ?? size.h }
       main.resize(player.skinPlan ? wanted : { w: Math.max(startWidth, wanted.w), h: player.bodyHeight })
@@ -368,39 +412,34 @@ export class Desk {
         window.keepOnScreen()
       }
     }
-    if (docked && sameWidth && !playlist.skinPlan) {
+    const isJoined = !this.isPlaced || joints.some(({ window }) => window === list)
+    if (this.isListMatched && isJoined && !playlist.skinPlan && playlist.expandedHeight === null) {
       list.resize({ w: Math.max(startWidth, main.logicalSize.w), h: list.logicalSize.h })
     }
     playlist.rebuild()
     library.rebuild()
     this.rejoin(joints)
     if (!this.isPlaced && main.visible) this.position()
-    else if (docked && list.visible && !skinJoints) this.fitPlaylist()
+    else if (docked && list.visible && !skinJoints) this.fitUnder(list, this.area)
     player.invalidate()
   }
-  fitPlaylist() {
-    const { main, lib, list, area } = this
-    if (this.isDockedBelow(list, main.frame)) this.fitUnder(list, area)
-    else list.keepOnScreen()
-    if (this.isPlaced && lib.visible && lib.frame.intersects(list.frame) && !lib.frame.intersects(main.frame)) {
-      lib.moveTo(main.frame.maxX, main.y)
-      lib.keepOnScreen(area)
+  private toggle(window: AmpWindow) {
+    if (window.visible) {
+      window.hide()
+    } else {
+      if (this.isPlaced) this.dock(window)
+      window.show()
+      this.focus(window.surface)
     }
+    this.settle()
+  }
+  private settle() {
+    if (this.isPlaced) this.relayout()
+    else this.position()
   }
   toggleLibrary() {
-    const { prefs, lib, list } = this
-    prefs.showLibrary = !lib.visible
-    if (!lib.visible) {
-      if (this.isPlaced) this.dock(lib)
-      this.fitUnder(lib, this.area)
-      lib.keepOnScreen(this.isDockedBelow(lib, this.main.frame) ? this.area : this.page)
-      lib.show()
-      this.focus(this.library)
-      if (list.visible) this.fitPlaylist()
-    } else {
-      lib.hide()
-    }
-    if (!this.isPlaced) this.position()
+    this.prefs.showLibrary = !this.lib.visible
+    this.toggle(this.lib)
   }
   showLibrary() {
     if (!this.lib.visible) this.toggleLibrary()
@@ -408,17 +447,8 @@ export class Desk {
     this.focus(this.library)
   }
   togglePlaylist() {
-    const { prefs, list } = this
-    prefs.showPlaylist = !list.visible
-    if (!list.visible) {
-      if (this.isPlaced) this.dock(list)
-      list.show()
-      this.fitPlaylist()
-      this.focus(this.playlist)
-    } else {
-      list.hide()
-    }
-    if (!this.isPlaced) this.position()
+    this.prefs.showPlaylist = !this.list.visible
+    this.toggle(this.list)
   }
 
   private get attached() {
@@ -466,10 +496,9 @@ export class Desk {
     if (!grip) return [window.logicalSize.w, window.logicalSize.h]
     this.isPlaced = true
     const { zoom } = window
-    return [
-      Math.min(viewport.w / prefs.scale, grip.size.w + (screen.x - grip.screen.x) / zoom),
-      grip.size.h + (screen.y - grip.screen.y) / zoom,
-    ]
+    const width = Math.min(viewport.w / prefs.scale, grip.size.w + (screen.x - grip.screen.x) / zoom)
+    if (window === this.list) this.isListMatched = near(width, this.main.logicalSize.w, 2)
+    return [width, grip.size.h + (screen.y - grip.screen.y) / zoom]
   }
 
   isVideoSize(id: string) {
@@ -478,7 +507,7 @@ export class Desk {
     return size?.w === wanted.w && size.h === wanted.h
   }
   hideVideo() {
-    const { video, lib, main } = this
+    const { video } = this
     video.hide()
     if (this.fullscreen && this.fullscreen !== this.scope.stage) this.leaveFullscreen()
     if (video.surface instanceof VideoView) {
@@ -486,12 +515,7 @@ export class Desk {
       video.setSurface(this.scope)
       video.adoptSkin(size => video.resize(size))
     }
-    if (this.displacedLibrary) {
-      const [old, moved] = this.displacedLibrary
-      if (moved.x === lib.x && moved.y === lib.y) lib.moveTo(old.x, main.frame.maxY)
-    }
-    this.displacedLibrary = null
-    if (!this.isPlaced) this.position()
+    this.settle()
   }
   endVideo() {
     if (this.video.surface instanceof VideoView) this.hideVideo()
@@ -503,7 +527,7 @@ export class Desk {
     this.visualsBehindVideo = false
   }
   showVideo(pictures: Deck['pictures'] = null) {
-    const { video, main, lib, list } = this
+    const { video, main, area } = this
     if (pictures) {
       if (!(video.surface instanceof VideoView && video.surface.pictures === pictures)) {
         if (!(video.surface instanceof VideoView) && video.visible) this.visualsBehindVideo = true
@@ -517,32 +541,18 @@ export class Desk {
       if (video.surface !== this.scope) video.setSurface(this.scope)
     }
     video.adoptSkin(size => video.resize(size))
-    if (!this.isPlaced) {
-      video.show()
-      this.position()
-      return
-    }
-    if (video.frame.intersects(main.frame) || !video.visible) {
-      const { area } = this
-      const wide = list.visible ? list.frame.maxX : main.frame.maxX
-      let x = Math.min(area.maxX - video.frame.w, wide)
-      let y = Math.max(area.y, Math.min(area.maxY - video.frame.h, main.y))
-      if (x < main.frame.maxX) {
-        y = Math.max(area.y, Math.min(area.maxY - video.frame.h, main.frame.maxY))
-        if (y === main.frame.maxY) x = main.x
-      }
-      video.moveTo(Math.max(area.x, x), y)
-      if (lib.visible && lib.frame.intersects(video.frame) && near(lib.y, main.frame.maxY)) {
-        const old = pt(lib.x, lib.y)
-        if (area.h >= video.frame.h + lib.frame.h) {
-          const lift = Math.max(0, video.frame.maxY + lib.frame.h - area.maxY)
-          if (lift > 0) for (const window of [main, list, video]) window.moveTo(window.x, Math.max(area.y, window.y - lift))
-          lib.moveTo(old.x, video.frame.maxY)
-          this.displacedLibrary = [old, pt(lib.x, lib.y)]
-        }
-      }
+    const isNew = !video.visible
+    if (this.isPlaced && (isNew || video.frame.intersects(main.frame))) {
+      if (!isNew) video.hide()
+      const { reach } = this
+      const { w, h } = video.frame
+      const beside = Math.min(area.w / (reach.w + w), area.h / Math.max(reach.h, h))
+      const below = Math.min(area.w / Math.max(reach.w, w), area.h / (reach.h + h))
+      if (Math.min(1, beside) >= Math.min(1, below)) video.moveTo(reach.maxX, reach.y)
+      else video.moveTo(reach.x, reach.maxY)
     }
     video.show()
+    this.settle()
   }
 
   // Playback goes on. YouTube asks for its picture to stay in sight while it plays.

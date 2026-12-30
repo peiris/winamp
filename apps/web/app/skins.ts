@@ -110,6 +110,7 @@ const generated = [
 ]
 
 const named = (name: string) => ({ name, picture: `/assets/skins/${encodeURIComponent(name)}.webp` })
+export const madeWithAI = generated.length
 const [modern, ...colors] = themes.map(theme => named(theme.name))
 
 export const skins: { name: string; picture: string; file?: string }[] = [

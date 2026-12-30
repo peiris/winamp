@@ -31,7 +31,7 @@ The 32 Winamp 5 Modern themes use [Winamp Modern++ color presets](https://github
 
 ### Skins
 
-Skins are folders with a `skin.json` file and optional artwork, shared as `.wampskin` files. Double-click a skin or drop it on the player to install it, then switch between skins under **Options → Skins** or in the color themes list. **New Skin…** creates one and copies instructions for an AI agent. **Pick a Part** copies the skin name of anything you click. The player redraws as skin files are saved. Skins can reshape every window and add buttons, motion, fonts, sounds and scripts. Classic `.wsz` skins and MacAmp `.msz` HD skins convert when opened, and modern `.wal` skins convert without their compiled scripts. The [skin guide](SKINS.md) lists every color and part.
+Skins are folders with a `skin.json` file and optional artwork, shared as `.wampskin` files. Double-click a skin or drop it on the player to install it, then switch between skins under **Options → Skins** or in the color themes list. **New Skin…** creates one and copies instructions for an AI agent. **Pick a Part** copies the skin name of anything you click. The player redraws as skin files are saved. Skins can reshape every window and add buttons, motion, fonts, sounds and scripts. Classic `.wsz` skins convert when opened, and modern `.wal` skins convert without their compiled scripts. The [skin guide](SKINS.md) lists every color and part.
 
 ## Play music
 

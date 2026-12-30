@@ -506,7 +506,7 @@ final class SkinBuilder {
 }
 
 // Rebuilds a classic Winamp 2 skin. Its pictures always hold the same controls at the same places.
-// A MacAmp .msz skin is the same with every picture several times larger.
+// A large skin is the same with every picture several times larger.
 struct ClassicSkin {
     static let largeType = "msz"
     private let files: [String: Data]
@@ -545,7 +545,7 @@ struct ClassicSkin {
         guard let main = sheets["main"] else { throw SkinError("This is not a classic Winamp skin") }
         let density = isLarge ? main.width / 275 : 1
         guard !isLarge || ((2...8).contains(density) && (main.width, main.height) == (275 * density, 116 * density))
-        else { throw SkinError("This is not a MacAmp HD skin") }
+        else { throw SkinError("This is not an HD skin") }
         // One old pixel is three pixels of a Retina display at 100%.
         out = try SkinBuilder(folder, scale: 1.5, density: density)
         out.progress = progress

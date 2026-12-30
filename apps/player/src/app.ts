@@ -107,6 +107,13 @@ export class App extends Playback {
       if (document.hidden) this.tick()
     }, 250)
     setInterval(() => this.save(), 15_000)
+    // A browser drops what a page starts to store while it closes, so a new layout is stored right away.
+    let stored = this.layout
+    setInterval(() => {
+      if (stored === this.layout) return
+      stored = this.layout
+      this.saveSettings()
+    }, 250)
     void rescan(false)
   }
   private connectPage() {
@@ -142,13 +149,16 @@ export class App extends Playback {
   }
   save() {
     if (!this.isReady) return
+    this.saveSettings()
+    void this.catalog.save()
+  }
+  private saveSettings() {
     const { prefs } = this
     prefs.resume = this.status !== 'stopped' && this.duration > 0 ? this.elapsed : null
     prefs.skin = theme.key ?? theme.name
     this.saveFrames()
     this.rememberPosition()
     void files.put('state', 'settings', { ...prefs, queue: { ...prefs.queue } })
-    void this.catalog.save()
   }
 
   private readonly frame = (now: number) => {
@@ -381,7 +391,7 @@ export class App extends Playback {
     } else if (id === 'drawer') {
       this.player.shaded = false
       this.prefs.showEQ = !this.prefs.showEQ
-      this.resizeMain()
+      this.relayout()
     } else if (id.startsWith('open:') || ['system', 'presets', 'skins'].includes(id)) {
       const area = view.hits.findLast(([name]) => name === view.lastPressed)?.[1]
       let title = ({ system: 'System', presets: 'Presets', skins: 'Skins' } as Record<string, string>)[id] ?? id.slice(5)
@@ -422,7 +432,7 @@ export class App extends Playback {
     this.script?.dispose()
     this.script = null
     setTheme(ready)
-    this.adoptSkin()
+    this.relayout()
     await this.adoptScript()
     this.adoptVisualizers()
     tellTheme()
@@ -835,7 +845,7 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         break
       case 'shade':
         player.shaded = !player.shaded
-        this.resizeMain()
+        this.relayout()
         break
       case 'config':
         if (!player.canOpenDrawer) {
@@ -847,7 +857,7 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         player.shaded = false
         if (player.showingThemes) player.themes.select(this.themeIndex)
         player.eqFocused = prefs.showEQ && player.configTab === 0
-        this.resizeMain()
+        this.relayout()
         break
       case 'arrange':
         this.arrange()
@@ -1055,7 +1065,7 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         const place = Number(id.at(-1))
         if (id.startsWith('scale') && scales[place]) {
           prefs.scale = scales[place]
-          this.resizeMain()
+          this.relayout()
         } else if (/^vis\d$/.test(id)) {
           prefs.visual = place
           this.skinScene = null

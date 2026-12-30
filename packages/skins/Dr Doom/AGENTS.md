@@ -327,12 +327,11 @@ Scripts have no access to files, the internet or other apps. A script that runs 
 
 ## Old Winamp skins
 
-Double-click a `.wsz`, `.msz` or `.wal` file or drop it on the player. It becomes a normal skin folder that you can edit.
+Double-click a `.wsz` or `.wal` file or drop it on the player. It becomes a normal skin folder that you can edit.
 
 Its pictures are redrawn four times larger while it installs, so they stay sharp on Retina displays. A neural network inside the app does this, trained on the skins of the [Winamp Skin Museum](https://skins.webamp.org). Small blurred labels such as PLAY or 170 are read and set again in a matching typeface, and the little bolts in the corners of metal skins are drawn again. A label that can't be read with confidence stays as it is. Nothing leaves your Mac. Very large pictures are enlarged less. To enhance an old skin you installed before, install it again.
 
 - **Classic skins (`.wsz`)** bring their main window, equalizer, playlist, windowshade, library and video frames, letters, digits, colors and window shape. Custom pointers are left out.
-- **MacAmp HD skins (`.msz`)** are classic skins drawn by hand at four times the size. They bring the same parts, and their pictures are kept as they are.
 - **Modern skins (`.wal`)** bring their pictures, buttons, sliders, text, fonts, menus and window shapes. Their compiled scripts only run in Winamp, so drawers and animations made by scripts stay still. The skin’s default color theme is applied and the others are left out. A separate equalizer window becomes the drawer under the player. When the equalizer was inside a scripted drawer, the player adds a plain one. A skin that builds its whole main window with scripts cannot be installed, and neither can ClassicPro (cPro) skins, which only hold artwork for that add-on.
 
 ## Share a skin

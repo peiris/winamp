@@ -51,7 +51,7 @@ export class Classic {
     if (!main) throw new Fault('This is not a classic Winamp skin')
     const density = isLarge ? Math.floor(main.width / 275) : 1
     if (isLarge && (density < 2 || density > 8 || main.width !== 275 * density || main.height !== 116 * density)) {
-      throw new Fault('This is not a MacAmp HD skin')
+      throw new Fault('This is not an HD skin')
     }
     const classic = new Classic(texts, new Builder(1.5, density, progress))
     classic.sheets = sheets

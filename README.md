@@ -38,11 +38,11 @@ Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks 
 
 ## Make your own skin
 
-Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins and MacAmp `.msz` HD skins install the same way. See the [skin guide](apps/mac/SKINS.md).
+Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins install the same way. See the [skin guide](apps/mac/SKINS.md).
 
 ## A tribute to Winamp, not the official app
 
-Winamp for Mac is an independent player. It’s inspired by the original Winamp, created in 1997 by [Justin Frankel](https://www.1014.org/) and [Dmitry Boldyrev](https://en.wikipedia.org/wiki/MacAmp) at [Nullsoft](https://en.wikipedia.org/wiki/Nullsoft).
+Winamp for Mac is an independent player. It’s inspired by the original Winamp, created in 1997 by [Justin Frankel](https://www.1014.org/) and Dmitry Boldyrev at [Nullsoft](https://en.wikipedia.org/wiki/Nullsoft).
 
 Looking for the official Winamp? Visit [winamp.com](https://winamp.com/), get the [Winamp Player](https://winamp.com/player) for Windows, iOS, and Android, or see the [Winamp Help Center](https://support.winamp.com/winamp-desktop-player-for-windows).
 

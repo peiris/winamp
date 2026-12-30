@@ -19,6 +19,8 @@ export const defaults = () => ({
   showPlaylist: false,
   showEQ: false,
   scale: 1,
+  // How much smaller the windows are drawn so that all of them fit where they start out.
+  fit: 1,
   // The key of an installed skin or the name of a built-in theme.
   skin: '',
   skinSizes: {} as Record<string, [number, number]>,

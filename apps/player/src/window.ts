@@ -47,7 +47,7 @@ export class AmpWindow {
   }
   get zoom() {
     const { left, right } = this.surface.skinMargins
-    return Math.min(app.prefs.scale, app.viewport.w / (this.logicalSize.w + left + right))
+    return Math.min(app.prefs.scale, app.viewport.w / (this.logicalSize.w + left + right)) * app.prefs.fit
   }
   moveTo(x: number, y: number) {
     this.x = Math.round(x * devicePixelRatio) / devicePixelRatio
@@ -74,6 +74,7 @@ export class AmpWindow {
     const layout = view.skinPlan
     let size = wanted
     if (layout) {
+      if (this.layoutKey === null) this.standardSize = wanted
       size = layout.clamp(wanted, view.drawerOpen)
       if (this.layoutKey === view.skinKey && (layout.wide || layout.tall)) {
         app.prefs.skinSizes[view.skinKey] = [size.w, size.h]
@@ -98,7 +99,7 @@ export class AmpWindow {
       resizing(this.logicalSize)
       return
     }
-    if (this.layoutKey === null) this.standardSize = this.logicalSize
+    if (this.layoutKey === null) this.standardSize ??= this.logicalSize
     this.layoutKey = key
     if (key && layout) {
       const saved = app.prefs.skinSizes[key]
