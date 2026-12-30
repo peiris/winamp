@@ -67,6 +67,8 @@ importers:
         specifier: 0.1.0-alpha.39
         version: 0.1.0-alpha.39(react@19.3.1)
 
+  packages/remastered-skins: {}
+
   packages/skins: {}
 
 packages:

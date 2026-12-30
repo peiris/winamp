@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { skins, type Skin } from './skins'
+import { featured, type Skin } from './skins'
 
 interface Props {
   current: string | null
@@ -56,11 +56,11 @@ export function Carousel({ current, pending, onPick, onSee, onNear }: Props) {
     if (!direction) return
     event.preventDefault()
     const next = index + direction
-    if (!skins[next]) return
+    if (!featured[next]) return
     const item = strip.current!.children[next]
     item.querySelector('button')!.focus({ preventScroll: true })
     center(item)
-    onPick(skins[next])
+    onPick(featured[next])
   }
 
   useEffect(() => {
@@ -73,7 +73,7 @@ export function Carousel({ current, pending, onPick, onSee, onNear }: Props) {
     const items = [...strip.current!.children]
     const watch = (rootMargin: string, tell: (skins: Skin[]) => void) => {
       const observer = new IntersectionObserver(entries => {
-        const seen = entries.filter(entry => entry.isIntersecting).map(({ target }) => skins[items.indexOf(target)])
+        const seen = entries.filter(entry => entry.isIntersecting).map(({ target }) => featured[items.indexOf(target)])
         if (seen.length) tell(seen)
       }, { root: strip.current, rootMargin })
       for (const item of items) observer.observe(item)
@@ -81,18 +81,18 @@ export function Carousel({ current, pending, onPick, onSee, onNear }: Props) {
     }
     const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
     const observers = [watch('0px 100% 0px 100%', onSee), watch('0px', onNear)]
-    if (!connection?.saveData) onSee([], skins)
+    if (!connection?.saveData) onSee([], featured)
     return () => observers.forEach(observer => observer.disconnect())
   }, [onSee, onNear])
 
   useEffect(() => {
-    const index = skins.findIndex(skin => skin.name === current)
-    if (index >= 0) onNear([skins[index + 1], skins[index - 1]].filter(Boolean))
+    const index = featured.findIndex(skin => skin.name === current)
+    if (index >= 0) onNear([featured[index + 1], featured[index - 1]].filter(Boolean))
   }, [current, onNear])
 
   useEffect(() => {
     const list = strip.current!
-    const chosen = list.children[skins.findIndex(skin => skin.name === current)]
+    const chosen = list.children[featured.findIndex(skin => skin.name === current)]
     if (!chosen) return
     const [view, box] = [list.getBoundingClientRect(), chosen.getBoundingClientRect()]
     if (box.left >= view.left && box.right <= view.right) return
@@ -107,7 +107,7 @@ export function Carousel({ current, pending, onPick, onSee, onNear }: Props) {
         className="scrollbar-none flex gap-3 overflow-x-auto overscroll-x-contain scroll-smooth p-1 motion-reduce:scroll-auto"
         onScroll={measure}
       >
-        {skins.map((skin, index) => (
+        {featured.map((skin, index) => (
           <li key={skin.name} className="flex flex-none flex-col items-center gap-1">
             <button
               className="group flex w-34 flex-col gap-2 cursor-pointer rounded-sm outline-none!"

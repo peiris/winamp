@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://winampformac.com/winamp-mac-1.0.dmg"><img src="apps/mac/Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
+  <a href="https://winampformac.com/winamp-1.0.dmg"><img src="apps/mac/Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
   macOS 14 or later, Apple silicon or Intel
 </p>
 
@@ -32,7 +32,7 @@
 
 ## How to install
 
-Open [Winamp for Mac 1.0](https://winampformac.com/winamp-mac-1.0.dmg) (13.4 MB) and drag the app into **Applications**, then open it from there.
+Open [Winamp for Mac 1.0](https://winampformac.com/winamp-1.0.dmg) (13.4 MB) and drag the app into **Applications**, then open it from there.
 
 ## Make your own skin
 

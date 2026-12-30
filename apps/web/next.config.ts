@@ -46,7 +46,7 @@ const player = [
   'frame-src https://www.youtube.com',
 ].join('; ')
 
-const lastChange = execFileSync('git', ['log', '-1', '--format=%cI', '--', '.', '../../packages/skins'], {
+const lastChange = execFileSync('git', ['log', '-1', '--format=%cI', '--', '.', '../../packages/skins', '../../packages/remastered-skins'], {
   cwd: import.meta.dirname, encoding: 'utf8',
 }).trim()
 

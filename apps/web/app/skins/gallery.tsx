@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { usePlayer } from '../player-frame'
-import { groups, type Skin } from '../skins'
+import { groups, type Group, type Skin } from '../skins'
 
 function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -50,46 +50,77 @@ function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
   )
 }
 
+const firstRows = 4
+const moreRows = 2
+
+function Section({ title, skins, isPaged, onChoose }: Group & { onChoose: (skin: Skin) => void }) {
+  const grid = useRef<HTMLUListElement>(null)
+  const [columns, setColumns] = useState(5)
+  const [rows, setRows] = useState(firstRows)
+  const shown = isPaged ? skins.slice(0, rows * columns) : skins
+
+  useLayoutEffect(() => {
+    const element = grid.current!
+    const measure = () => setColumns(getComputedStyle(element).gridTemplateColumns.split(' ').length)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <section className="container flex flex-col gap-6" aria-label={title}>
+      <h2 className="flex items-baseline gap-2.5 text-2xl font-semibold text-balance">
+        {title} <small className="text-base/8 font-normal text-muted">{skins.length}</small>
+      </h2>
+      <ul ref={grid} className="grid grid-cols-[repeat(auto-fill,minmax(min(50%_-_8px,200px),1fr))] gap-x-4 gap-y-8">
+        {shown.map(skin => (
+          <li key={skin.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-sm">
+            <button
+              className="group col-span-full row-start-1 grid cursor-pointer grid-cols-subgrid grid-rows-[auto_auto] gap-y-2 rounded-md text-left"
+              aria-haspopup="dialog"
+              onClick={() => onChoose(skin)}
+            >
+              <img
+                className="col-span-full h-32 w-full rounded-md bg-panel object-contain p-3 transition-colors duration-160 ease-[ease] group-hover:bg-panel-hover motion-reduce:transition-none sm:h-42 sm:p-4"
+                src={skin.picture}
+                alt={`${skin.name} skin`}
+                loading="lazy"
+              />
+              <span className="truncate" aria-hidden="true">{skin.name}</span>
+            </button>
+            {skin.file && (
+              <a
+                className="col-start-2 row-start-1 self-end text-link hover:underline"
+                href={skin.file}
+                download
+                aria-label={`Download ${skin.name}`}
+              >
+                Download
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+      {shown.length < skins.length && (
+        <button
+          className="cursor-pointer self-center rounded-full bg-control px-5 py-3 text-md hover:bg-control-hover"
+          onClick={() => setRows(rows + moreRows)}
+        >
+          Show more
+        </button>
+      )}
+    </section>
+  )
+}
+
 export function Gallery() {
   const [chosen, setChosen] = useState<Skin | null>(null)
   return (
     <>
       <div className="flex flex-col gap-16">
-        {groups.map(({ title, skins }) => (
-          <section key={title} className="container flex flex-col gap-6" aria-label={title}>
-            <h2 className="flex items-baseline gap-2.5 text-2xl font-semibold text-balance">
-              {title} <small className="text-base/8 font-normal text-muted">{skins.length}</small>
-            </h2>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(50%_-_8px,200px),1fr))] gap-x-4 gap-y-8">
-              {skins.map(skin => (
-                <li key={skin.name} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-sm">
-                  <button
-                    className="group col-span-full row-start-1 grid cursor-pointer grid-cols-subgrid grid-rows-[auto_auto] gap-y-2 rounded-md text-left"
-                    aria-haspopup="dialog"
-                    onClick={() => setChosen(skin)}
-                  >
-                    <img
-                      className="col-span-full h-32 w-full rounded-md bg-panel object-contain p-3 transition-colors duration-160 ease-[ease] group-hover:bg-panel-hover motion-reduce:transition-none sm:h-42 sm:p-4"
-                      src={skin.picture}
-                      alt={`${skin.name} skin`}
-                      loading="lazy"
-                    />
-                    <span className="truncate" aria-hidden="true">{skin.name}</span>
-                  </button>
-                  {skin.file && (
-                    <a
-                      className="col-start-2 row-start-1 self-end text-link hover:underline"
-                      href={skin.file}
-                      download
-                      aria-label={`Download ${skin.name}`}
-                    >
-                      Download
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
+        {groups.map(group => (
+          <Section key={group.title} {...group} onChoose={setChosen} />
         ))}
       </div>
       {chosen && <PlayerDialog skin={chosen} onClose={() => setChosen(null)} />}

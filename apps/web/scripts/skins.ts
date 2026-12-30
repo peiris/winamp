@@ -1,7 +1,7 @@
 // Copy the skins into public/skins, and write a version for screens in public/skins/light. Skins are drawn
 // at four pixels per point. The player shows two on a Retina screen until someone makes it larger.
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
@@ -10,6 +10,7 @@ import sharp from 'sharp'
 type Json = Record<string, unknown>
 
 const source = join(import.meta.dirname, '../../../packages/skins')
+const remastered = join(import.meta.dirname, '../../../packages/remastered-skins')
 const target = join(import.meta.dirname, '../public/skins')
 const cache = join(import.meta.dirname, '../node_modules/.cache/skins')
 const quality = 90
@@ -143,6 +144,9 @@ async function build(name: string) {
 rmSync(target, { recursive: true, force: true })
 mkdirSync(join(target, 'light'), { recursive: true })
 mkdirSync(cache, { recursive: true })
+cpSync(remastered, join(target, 'remastered'), {
+  recursive: true, mode: constants.COPYFILE_FICLONE, filter: path => path === remastered || path.endsWith('.msz'),
+})
 const names = readdirSync(source).filter(file => file.endsWith('.wampskin')).map(file => file.slice(0, -'.wampskin'.length))
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
   for (let name = names.pop(); name !== undefined; name = names.pop()) await build(name)

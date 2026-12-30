@@ -1,5 +1,6 @@
 import { themes } from './themes'
 import { asset } from './assets'
+import remastered from '../../../packages/remastered-skins/skins.json'
 
 const generated = [
   'Severance',
@@ -53,14 +54,24 @@ export interface Skin {
   picture: string
   file?: string
 }
-export const groups: { title: string; skins: Skin[] }[] = [
+export interface Group {
+  title: string
+  skins: Skin[]
+  isPaged?: boolean
+}
+export const groups: Group[] = [
   { title: 'Built in', skins: [modern, named('Winamp Classic')] },
   {
     title: 'New skins',
     skins: generated.map(name => ({ ...named(name), file: asset(`/skins/${encodeURIComponent(name)}.wampskin`) })),
   },
-  { title: 'Winamp Modern colors', skins: colors },
+  {
+    title: 'Remastered skins',
+    isPaged: true,
+    skins: remastered.map(name => ({ ...named(name), file: asset(`/skins/remastered/${encodeURIComponent(name)}.msz`) })),
+  },
 ]
+const [builtIn, fresh] = groups
+export const featured: Skin[] = [...builtIn.skins, ...fresh.skins, ...colors]
 export const skins = groups.flatMap(group => group.skins)
-export const colorCount = colors.length
-export const skinCount = skins.length - colorCount
+export const downloadCount = skins.filter(({ file }) => file).length

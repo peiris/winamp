@@ -10,3 +10,5 @@ apps/web/public/*.dmg
 apps/web/public/appcast.xml
 apps/web/public/player/
 apps/web/public/skins/
+/video/
+.visual0/

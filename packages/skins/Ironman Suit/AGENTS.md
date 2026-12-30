@@ -4,12 +4,12 @@ This guide is written for AI agents and for people working by hand. A skin is a 
 
 ## Work on a skin
 
-1. In the player, choose **Options → Skins → New Skin…**. It creates `~/Library/Application Support/WinAmp-mac/Skins/<name>/` with a starter `skin.json` and a copy of this guide named `AGENTS.md`, and selects the skin.
+1. In the player, choose **Options → Skins → New Skin…**. It creates `~/Library/Application Support/winamp/Skins/<name>/` with a starter `skin.json` and a copy of this guide named `AGENTS.md`, and selects the skin.
 2. Edit the files in that folder. The player redraws each time a file is saved. If there is a mistake, it keeps the last working version and shows the problem in the song display.
 3. To look at the result, render every window to one image and open it:
 
    ```sh
-   "/Users/khpeiris/Projects/WinAmp-mac/dist/winamp-mac.app/Contents/MacOS/winamp-mac" --skin-preview "<skin folder>" /tmp/skin-preview.png
+   "/Applications/Winamp.app/Contents/MacOS/Winamp" --skin-preview "<skin folder>" /tmp/skin-preview.png
    ```
 
    The command prints errors and unknown names, and exits with status 1 if the skin cannot load. Run it after each round of changes and check the picture for unreadable text, stretched artwork and parts that no longer match.

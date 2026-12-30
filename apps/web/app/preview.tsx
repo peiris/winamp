@@ -2,13 +2,13 @@
 
 import { Carousel } from './carousel'
 import { usePlayer } from './player-frame'
-import { skins } from './skins'
+import { featured } from './skins'
 import { themes } from './themes'
 
 function requested() {
   const id = new URLSearchParams(location.search).get('theme')
   const theme = themes.find(theme => theme.id === id)
-  return skins.find(skin => skin.name === theme?.name)
+  return featured.find(skin => skin.name === theme?.name)
 }
 
 export function Player() {

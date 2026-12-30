@@ -1,3 +1,4 @@
+import remastered from '../../../packages/remastered-skins/skins.json'
 import { confirm, Progress, tell } from './dialog'
 import { files } from './files'
 import { extension, nameOf, stem } from './model'
@@ -47,8 +48,11 @@ const bundled: [string, Source][] = Object.entries(texts).map(([path, json]) => 
   ]
 })
 
-const addressOf = (key: string, isLight: boolean) =>
-  `${import.meta.env.VITE_ASSETS ?? ''}/skins/${isLight ? 'light/' : ''}${encodeURIComponent(key)}.wampskin`
+const isRemastered = (key: string) => remastered.includes(key)
+const addressOf = (key: string, isLight: boolean) => {
+  const [folder, type] = isRemastered(key) ? ['remastered/', 'msz'] : [isLight ? 'light/' : '', 'wampskin']
+  return `${import.meta.env.VITE_ASSETS ?? ''}/skins/${folder}${encodeURIComponent(key)}.${type}`
+}
 const mostDecoded = 14
 
 const stampOf = ({ headers }: Response) => headers.get('etag') ?? headers.get('last-modified') ?? ''
@@ -159,8 +163,9 @@ export class Skins {
   private async fetch(key: string, isLight: boolean, options?: RequestInit): Promise<Saved> {
     const reply = await fetch(addressOf(key, isLight), options)
     if (!reply.ok) throw new Error()
-    const { note, ...unpacked } = await this.unpack(new File([await reply.blob()], key + '.wampskin'), () => {})
-    return { ...unpacked, stamp: stampOf(reply), isLight }
+    const type = isRemastered(key) ? '.msz' : '.wampskin'
+    const { note, ...unpacked } = await this.unpack(new File([await reply.blob()], key + type), () => {})
+    return { ...unpacked, stamp: stampOf(reply), isLight: isLight && !isRemastered(key) }
   }
   private keep(key: string, saved: Saved) {
     this.sources.set(key, this.source(saved))
