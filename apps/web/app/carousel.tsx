@@ -15,7 +15,8 @@ export function Carousel({ current, pending, onPick }: Props) {
   const [atEnd, setAtEnd] = useState(false)
 
   function measure() {
-    const { scrollLeft, clientWidth, scrollWidth } = strip.current!
+    if (!strip.current) return
+    const { scrollLeft, clientWidth, scrollWidth } = strip.current
     setAtStart(scrollLeft < 2)
     setAtEnd(scrollLeft + clientWidth > scrollWidth - 2)
   }

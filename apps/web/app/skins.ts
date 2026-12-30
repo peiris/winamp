@@ -113,10 +113,17 @@ const named = (name: string) => ({ name, picture: `/assets/skins/${encodeURIComp
 export const madeWithAI = generated.length
 const [modern, ...colors] = themes.map(theme => named(theme.name))
 
-export const skins: { name: string; picture: string; file?: string }[] = [
-  modern,
-  named('Winamp Classic'),
-  named('Green Head'),
-  ...generated.map(name => ({ ...named(name), file: `/skins/${encodeURIComponent(name)}.wampskin` })),
-  ...colors,
+interface Skin {
+  name: string
+  picture: string
+  file?: string
+}
+export const groups: { title: string; skins: Skin[] }[] = [
+  { title: 'Built in', skins: [modern, named('Winamp Classic')] },
+  {
+    title: 'Made with AI',
+    skins: generated.map(name => ({ ...named(name), file: `/skins/${encodeURIComponent(name)}.wampskin` })),
+  },
+  { title: 'Winamp Modern colors', skins: colors },
 ]
+export const skins = groups.flatMap(group => group.skins)

@@ -1,3 +1,5 @@
+import { Footer } from './footer'
+import { Header } from './header'
 import { Player } from './preview'
 import { madeWithAI } from './skins'
 
@@ -80,40 +82,10 @@ const features = [
   },
 ]
 
-async function countStars() {
-  try {
-    const reply = await fetch('https://api.github.com/repos/peiris/winamp', { next: { revalidate: 3600 } })
-    if (!reply.ok) return null
-    const { stargazers_count: stars } = await reply.json()
-    return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(stars)
-  } catch {
-    return null
-  }
-}
-
-export default async function Page() {
-  const stars = await countStars()
+export default function Page() {
   return (
     <>
-      <header>
-        <div className="brand">
-          <img src="/assets/icon.png" alt="" width="44" height="44" />
-          Winamp for Mac
-        </div>
-        <a className="github" href="https://github.com/peiris/winamp" target="_blank" rel="noopener">
-          <img src="/assets/github.svg" width="18" height="18" alt="" />
-          GitHub
-          {stars && (
-            <span className="stars">
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="m8 1.2 2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7Z" />
-              </svg>
-              {stars}
-              <span className="sr-only"> stars</span>
-            </span>
-          )}
-        </a>
-      </header>
+      <Header />
 
       <main>
         <section className="intro" aria-labelledby="hero-title">
@@ -151,7 +123,7 @@ export default async function Page() {
           <p className="requirements">Supports macOS 14 or later, Apple silicon or Intel</p>
         </section>
 
-        <div className="showcase">
+        <div className="showcase" id="player">
           <div className="desk container mx-auto">
             <div data-player-home />
           </div>
@@ -165,7 +137,7 @@ export default async function Page() {
             <article>
               <div className="pictures">
                 <img src={picture('Winamp Classic')} alt="Winamp Classic skin" loading="lazy" />
-                <img src={picture('Green Head')} alt="Green Head skin" loading="lazy" />
+                <img src={picture('Winamp Modern')} alt="Winamp Modern skin" loading="lazy" />
               </div>
               <h3>Your old Winamp skins</h3>
               <p>
@@ -252,22 +224,7 @@ export default async function Page() {
         </section>
       </main>
 
-      <footer>
-        <p>
-          Made by Kasun Peiris / <a href="https://x.com/khpeiris">@khpeiris</a>.{' '}
-          <a href="https://github.com/peiris/winamp">Source on GitHub</a>.
-        </p>
-        <p>
-          Winamp for Mac is an independent player, not affiliated with or endorsed by Winamp or YouTube. Winamp
-          belongs to Winamp Group.
-        </p>
-        <p>
-          Presets from <a href="https://github.com/WACUP/Winamp-Modern-Skin">Winamp Modern++</a>. Bolt adapted from
-          the <a href="https://commons.wikimedia.org/wiki/File:Winamp-logo.svg">Winamp logo</a> by Emrrans and
-          Pduive23 (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>).{' '}
-          <a href="/fonts/LICENSE.txt">Inter typeface</a>.
-        </p>
-      </footer>
+      <Footer />
     </>
   )
 }
