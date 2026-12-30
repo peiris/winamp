@@ -6,7 +6,7 @@ import { PlayerView } from './player'
 import { defaults } from './settings'
 import { app, startWidth } from './state'
 import type { Surface } from './surface'
-import { leastVideo, ScopeView, VideoView, normalSize, type Stage } from './video'
+import { leastVideo, leastVisual, ScopeView, VideoView, normalSize, type Stage } from './video'
 import type { Press } from './view'
 import { AmpWindow } from './window'
 
@@ -85,6 +85,9 @@ export class Desk {
   get isRoomy() {
     return this.viewport.h >= (197 + 300) * Math.min(this.prefs.scale, this.viewport.w / startWidth)
   }
+  get isSpacious() {
+    return this.viewport.w >= 510 && this.viewport.h >= 324
+  }
 
   protected openWindows() {
     this.main = new AmpWindow('Winamp', { w: startWidth, h: 197 })
@@ -119,8 +122,10 @@ export class Desk {
       window.resize({ w: frame.w, h: frame.h })
       this.isPlaced = true
     }
-    if (prefs.showLibrary && (this.isRoomy || saved)) this.lib.show(false)
-    if (prefs.showPlaylist && (this.isRoomy || saved)) this.list.show(false)
+    const opensAll = this.isSpacious && (home !== null || app.isNew)
+    if (opensAll || (prefs.showLibrary && (this.isRoomy || saved))) this.lib.show(false)
+    if (opensAll || (prefs.showPlaylist && (this.isRoomy || saved))) this.list.show(false)
+    if (opensAll) this.video.show(false)
     this.main.show()
     for (const window of [this.lib, this.list, this.video]) window.adoptSkin(size => window.resize(size))
     this.isListMatched = !this.isPlaced
@@ -184,6 +189,7 @@ export class Desk {
     prefs.fit = 1
     this.unshrink()
     for (const window of this.windows) window.applyZoom()
+    if (this.tile()) return
     const shown = (...windows: AmpWindow[]) => windows.filter(window => window.visible)
     const under = shown(list, lib).slice(0, 1)
     const layouts = [
@@ -224,16 +230,84 @@ export class Desk {
     }
     for (const window of [list, lib, video]) if (!window.visible) window.moveTo(main.x, main.frame.maxY)
   }
+  // All four windows fill one rectangle: in two columns, or in three when the player is too tall to stand on another.
+  private tile() {
+    const { main, lib, list, video, viewport, prefs } = this
+    if (!this.isSpacious || !this.windows.every(window => window.visible)) return false
+    if (video.surface !== this.scope || this.playlist.expandedHeight !== null) return false
+    const edges = ({ surface: { skinMargins: { left, right, top, bottom } } }: AmpWindow) => ({ w: left + right, h: top + bottom })
+    const outer = (window: AmpWindow, { w, h }: Size) => ({ w: w + edges(window).w, h: h + edges(window).h })
+    const least = (window: AmpWindow, size: Size) => outer(window, window.surface.skinPlan?.clamp({ w: 0, h: 0 }, false) ?? size)
+    const player = outer(main, main.logicalSize)
+    const [songs, shelf, visual] = [
+      least(list, { w: startWidth, h: 197 }), least(lib, { w: startWidth, h: 342 }), least(video, leastVisual),
+    ]
+    type Column = { w: number; windows: [AmpWindow, number][] }
+    const under = () => {
+      const top = Math.max(player.h, visual.h)
+      const h = Math.max(player.h + songs.h, top + shelf.h)
+      const columns: Column[] = [
+        { w: Math.max(player.w, songs.w), windows: [[main, player.h], [list, h - player.h]] },
+        { w: Math.max(shelf.w, visual.w), windows: [[video, top], [lib, h - top]] },
+      ]
+      return { h, columns }
+    }
+    const beside = () => {
+      const h = Math.max(player.h, visual.h + songs.h, shelf.h)
+      const low = Math.max(songs.h, Math.min(h - visual.h, Math.round(h * 0.55)))
+      const { w } = outer(list, list.preferredSize ?? list.logicalSize)
+      const columns: Column[] = [
+        { w: player.w, windows: [[main, player.h]] },
+        { w: Math.max(songs.w, visual.w, Math.min(w, startWidth)), windows: [[video, h - low], [list, low]] },
+        { w: shelf.w, windows: [[lib, h]] },
+      ]
+      return { h, columns }
+    }
+    const zoomOf = ({ h, columns }: ReturnType<typeof under>) =>
+      Math.min(prefs.scale, viewport.w / columns.reduce((sum, { w }) => sum + w, 0), viewport.h / h)
+    const [two, three] = [under(), beside()]
+    const best = zoomOf(three) > zoomOf(two) * 1.1 ? three : two
+    const zoom = zoomOf(best)
+    prefs.fit = zoom / prefs.scale
+    for (const window of this.windows) window.applyZoom()
+    let x = viewport.x + (viewport.w - best.columns.reduce((sum, { w }) => sum + w, 0) * zoom) / 2
+    for (const { w, windows } of best.columns) {
+      const height = windows.reduce((sum, [, h]) => sum + h, 0)
+      let y = viewport.y + (viewport.h - height * zoom) / 2
+      for (const [window, h] of windows) {
+        if (window !== main) this.stretch(window, { w: w - edges(window).w, h: h - edges(window).h })
+        window.moveTo(x + (w * zoom - window.frame.w) / 2, y)
+        y += h * zoom
+      }
+      x += w * zoom
+    }
+    return true
+  }
   private shrink(window: AmpWindow, height: number) {
-    const { preferredSize, zoom, logicalSize: { w } } = window
-    window.resize({ w, h: height / zoom })
+    this.stretch(window, { w: window.logicalSize.w, h: height / window.zoom })
+  }
+  // Gives a window a size for now, and keeps the size it returns to.
+  private stretch(window: AmpWindow, size: Size) {
+    const { preferredSize, surface } = window
+    const { skinSizes } = this.prefs
+    const saved = skinSizes[surface.skinKey]
+    window.resize(size)
     window.preferredSize = preferredSize
-    if (window.surface instanceof LibraryView) window.surface.rebuild()
+    if (saved) skinSizes[surface.skinKey] = saved
+    else delete skinSizes[surface.skinKey]
+    if (surface instanceof LibraryView) surface.rebuild()
+  }
+  // From here on the windows stay where someone puts them, at the sizes they have now.
+  private release() {
+    if (this.isPlaced) return
+    this.isPlaced = true
+    for (const window of this.windows) window.preferredSize = window.logicalSize
   }
   private unshrink() {
-    for (const window of [this.list, this.lib]) {
+    for (const window of [this.list, this.lib, this.video]) {
       const { preferredSize: size, logicalSize } = window
-      if (!size || size.h === logicalSize.h) continue
+      if (!size || (size.w === logicalSize.w && size.h === logicalSize.h)) continue
+      if (window === this.video && window.surface !== this.scope) continue
       window.resize(size)
       if (window.surface instanceof LibraryView) window.surface.rebuild()
     }
@@ -473,7 +547,7 @@ export class Desk {
     const { grip, page } = this
     if (!grip) return
     const [dx, dy] = [screen.x - grip.screen.x, screen.y - grip.screen.y]
-    if (dx || dy) this.isPlaced = true
+    if (dx || dy) this.release()
     const r = grip.frame.offset(dx, dy)
     let { x, y } = r
     if (!shift) {
@@ -497,7 +571,7 @@ export class Desk {
   resized(window: AmpWindow, { screen, shift }: Press): [number, number] {
     const { grip, prefs, viewport } = this
     if (!grip) return [window.logicalSize.w, window.logicalSize.h]
-    this.isPlaced = true
+    this.release()
     const { zoom } = window
     let [dx, dy] = [screen.x - grip.screen.x, screen.y - grip.screen.y]
     if (window === this.video && !shift) {

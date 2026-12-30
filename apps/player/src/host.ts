@@ -65,7 +65,9 @@ export const isIdle = () => isFramed && !document.hasFocus()
 async function show(view: View, search = '') {
   const { prefs, player, lib, list, library } = app
   const wanted = {
-    config: view === 'equalizer', pl: view === 'playlist', ml: view === 'youtube' || (view === 'player' && app.isRoomy),
+    config: view === 'equalizer',
+    pl: view === 'playlist' || (view === 'player' && app.isSpacious),
+    ml: view === 'youtube' || (view === 'player' && (app.isRoomy || app.isSpacious)),
   }
   if (player.shaded) app.action('shade')
   if (player.canOpenDrawer && prefs.showEQ !== wanted.config) app.action('config')

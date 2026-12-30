@@ -15,7 +15,7 @@ import { VisualView, type VisualHost } from './visual/view'
 export const normalSize = { w: 614, h: 378 }
 export const doubleSize = { w: 1162, h: 692 }
 export const leastVideo = { w: 586, h: 369 }
-const leastVisual = { w: 220, h: 120 }
+export const leastVisual = { w: 220, h: 120 }
 
 const bolt = new Image()
 bolt.src = icon
