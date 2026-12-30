@@ -37,6 +37,8 @@ const menuWidths: Record<string, number> = {
 }
 const colorsOfList: SkinPart[] = ['list', 'listInk', 'playing', 'selection', 'selectedInk']
 
+const isDisplay = (id: string) => ['visual', 'info', 'time', 'details'].includes(id) || id.startsWith('canvas.')
+
 export const skinFont = (role: Parameters<typeof fontFor>[0], size: number, name = 'Arial') =>
   fontFor(role, size) ?? (name === 'Tahoma' ? tahoma(size) : arial(size))
 
@@ -56,6 +58,7 @@ export abstract class Surface extends View {
   bandValue = 0.5
   knob: [P, number] | null = null
   lastPressed = ''
+  private pressStart: Press | null = null
   shown: Record<string, string> = {}
   private live: Live[] = []
   private fitted: [string, SkinLayout] | null = null
@@ -191,6 +194,7 @@ export abstract class Surface extends View {
     app.focus(this)
     this.pressed = this.target(event.p)
     this.lastPressed = this.pressed
+    this.pressStart = event
     this.knob = null
     const name = partFor(this.pressed)
     if (name) app.playSound(name, 'click')
@@ -215,6 +219,13 @@ export abstract class Surface extends View {
   protected dragged(_event: Press) {}
   doubleTitle() {}
   drag(event: Press) {
+    const { pressStart } = this
+    if (pressStart && isDisplay(this.pressed)) {
+      const { screen } = pressStart
+      if (Math.hypot(event.screen.x - screen.x, event.screen.y - screen.y) < 4) return
+      this.pressed = 'drag'
+      app.beginDrag(this.window, pressStart)
+    }
     if (this.pressed === 'drag' || this.pressed === '') {
       app.drag(this.window, event)
       return

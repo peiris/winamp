@@ -365,6 +365,9 @@ class Surface: NSView, SkinHost {
         }
         needsDisplay = true
     }
+    private var pressedDisplay: Bool {
+        ["visual", "info", "time", "details"].contains(pressed) || pressed.hasPrefix("canvas.")
+    }
     func started(_ p: P, _ event: NSEvent) { dragged(p, event) }
     func dragged(_ p: P, _ event: NSEvent) {}
     func doubleTitle() {}
@@ -372,6 +375,11 @@ class Surface: NSView, SkinHost {
         let loc = NSEvent.mouseLocation
         let dx = loc.x - origin.x
         let dy = loc.y - origin.y
+        if pressedDisplay && app.easyMove {
+            guard hypot(dx, dy) >= 4 else { return }
+            pressed = "drag"
+            app.beginDrag(window!)
+        }
         switch pressed {
         case "drag", "": app.drag(window!, to: P(x: initial.minX + dx, y: initial.minY + dy))
         case "resize":
