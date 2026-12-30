@@ -422,13 +422,7 @@ export class App extends Playback {
     this.script?.dispose()
     this.script = null
     setTheme(ready)
-    this.resizeMain()
-    this.main.keepOnScreen()
-    for (const window of [this.lib, this.list, this.video]) {
-      const { w, h } = window.frame
-      window.adoptSkin(size => window.resize(size))
-      if (window.frame.w !== w || window.frame.h !== h) window.keepOnScreen()
-    }
+    this.adoptSkin()
     await this.adoptScript()
     this.adoptVisualizers()
     tellTheme()
