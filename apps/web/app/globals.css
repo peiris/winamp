@@ -43,11 +43,12 @@ header {
   background: #ffffffd1;
   backdrop-filter: saturate(180%) blur(20px);
 }
-.brand, .github, nav, nav a { display: flex; align-items: center }
+.brand, nav, nav a { display: flex; align-items: center }
 .brand { gap: 7px; color: inherit; font-weight: 600 }
 nav { gap: 24px }
 nav a { min-height: 44px; color: inherit; font-size: 14px; letter-spacing: -.016em }
-.github { gap: 6px }
+nav a { gap: 6px }
+.apple { margin-top: -3px; filter: brightness(0) }
 .stars { position: relative; display: flex; align-items: center; gap: 4px; margin-left: 4px; color: var(--muted); font-variant-numeric: tabular-nums }
 .stars svg { width: 14px; height: 14px; fill: currentColor }
 
@@ -82,9 +83,9 @@ h1 {
 .download:active { transform: scale(.98) }
 .requirements { margin-top: 12px; color: var(--muted); font-size: 13px; letter-spacing: -.01em }
 
-.showcase { scroll-margin-top: 64px; display: flex; flex-direction: column; align-items: center }
+.showcase { display: flex; flex-direction: column; align-items: center }
 .desk { position: relative; width: 1000px; aspect-ratio: 16 / 10; margin-block: 28px; border-radius: 28px; background: var(--panel) }
-.desk div { position: absolute; inset: 32px }
+.desk [data-player-home] { position: absolute; inset: 32px }
 .player {
   position: absolute;
   inset: 0;
@@ -184,10 +185,25 @@ h1 {
   list-style: none;
 }
 .gallery li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; font-size: 14px; letter-spacing: -.016em }
-.gallery li > a:first-child { display: grid; grid-area: 1 / 1 / auto / -1; grid-template: auto auto / subgrid; row-gap: 10px; border-radius: 18px; color: inherit }
-.gallery img { grid-column: 1 / -1; width: 100%; height: 170px; padding: 18px; border-radius: 18px; background: var(--panel); object-fit: contain; transition: background-color 160ms ease }
+.gallery button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer }
+.gallery li button { display: grid; grid-area: 1 / 1 / auto / -1; grid-template: auto auto / subgrid; row-gap: 10px; border-radius: 18px; color: inherit }
+.gallery li img { grid-column: 1 / -1; width: 100%; height: 170px; padding: 18px; border-radius: 18px; background: var(--panel); object-fit: contain; transition: background-color 160ms ease }
 .gallery li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.gallery .get { grid-area: 1 / 2; align-self: end }
+.gallery li a { grid-area: 1 / 2; align-self: end }
+
+.tryout { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: none }
+.tryout[open] { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center }
+.tryout::backdrop { background: #00000080 }
+.tryout .desk { max-width: calc(100% - 2 * var(--gutter)); height: min(660px, 100% - 32px); aspect-ratio: auto; margin: 0 }
+.tryout h2 { position: absolute; top: 20px; left: 32px; font-size: 17px; letter-spacing: -.022em }
+.tryout button { position: absolute; top: 14px; right: 16px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #e8e8ed }
+.tryout svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round }
+.tryout .desk [data-player-home] { top: 64px }
+.tryout p { position: absolute; top: 14px; right: 64px; display: flex; gap: 8px }
+.tryout a { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding-inline: 16px; border-radius: 99px; background: #e8e8ed; color: var(--ink); font-size: 14px; letter-spacing: -.016em; white-space: nowrap }
+.tryout .app { background: var(--blue); color: #fff }
+.tryout a img { margin-top: -2px }
+:root:has(.tryout) { overflow: hidden }
 
 .tribute {
   display: grid;
@@ -230,8 +246,10 @@ footer a { color: #424245 }
 @media (hover: hover) {
   .download:hover { background: #0077ed }
   nav a:hover { color: var(--link) }
-  .gallery li > a:first-child:hover img { background: #ebebef }
-  .gallery .get:hover { text-decoration: underline }
+  .gallery li button:hover img { background: #ebebef }
+  .tryout button:hover, .tryout a:hover { background: #dcdce1 }
+  .tryout .app:hover { background: #0077ed }
+  .gallery li a:hover { text-decoration: underline }
   .tribute p a:hover, .tribute a:hover strong, footer a:hover { text-decoration: underline }
 }
 @media (max-width: 760px) {
@@ -239,10 +257,14 @@ footer a { color: #424245 }
 }
 @media (max-width: 600px) {
   nav { gap: 18px }
-  .github > span:not(.stars) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  .gallery img { height: 130px; padding: 14px }
+  nav img + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .gallery li img { height: 130px; padding: 14px }
   .desk { aspect-ratio: 2 / 3; margin-block: 20px; border-radius: 18px }
-  .desk div { inset: 16px }
+  .desk [data-player-home] { inset: 16px }
+  .tryout h2 { left: 20px }
+  .tryout p { inset: auto 16px 16px }
+  .tryout a { flex: 1; padding-inline: 8px }
+  .tryout .desk [data-player-home] { bottom: 68px }
   .about-skins article { padding: 24px 20px; border-radius: 18px }
   .pictures { height: 150px }
   .agents ul li { grid-template-columns: 1fr 88px; gap: 12px }

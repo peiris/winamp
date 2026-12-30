@@ -17,7 +17,7 @@ const picture = (skin: string) => `/assets/skins/${encodeURIComponent(skin)}.web
 
 const requests = [
   { ask: 'Design a Winamp skin that looks like a boombox', skin: 'Boombox' },
-  { ask: 'Make my Winamp look like a lava lamp', skin: 'Lava Lamp' },
+  { ask: 'Make my Winamp look like a cup of boba tea', skin: 'Boba Cup' },
   { ask: 'Turn this photo of my espresso machine into a Winamp skin', skin: 'Espresso Machine' },
 ]
 
@@ -123,7 +123,7 @@ export default function Page() {
           <p className="requirements">Supports macOS 14 or later, Apple silicon or Intel</p>
         </section>
 
-        <div className="showcase" id="player">
+        <div className="showcase">
           <div className="desk container mx-auto">
             <div data-player-home />
           </div>
@@ -131,8 +131,12 @@ export default function Page() {
         </div>
 
         <section className="about-skins" aria-labelledby="skins-title">
-          <h2 id="skins-title">Skins, old and new.</h2>
-          <p>Drop a skin on the player to install it.</p>
+          <h2 id="skins-title">
+            Supports all original skins
+            <br />
+            and you can create new skins with AI
+          </h2>
+          <p>Drop a skin on the player or ask your AI agent to create a new one from a reference image</p>
           <div className="kinds">
             <article>
               <div className="pictures">
@@ -141,17 +145,17 @@ export default function Page() {
               </div>
               <h3>Your old Winamp skins</h3>
               <p>
-                Open the <code>.wsz</code> and <code>.wal</code> skins you saved years ago. Classic skins are sharpened for Retina
+                Double click and open the <code>.wsz</code> and <code>.wal</code> skins you saved years ago. Classic skins are sharpened for Retina
                 displays as they install.
               </p>
             </article>
             <article>
               <div className="pictures">
-                <img src={picture('Jukebox')} alt="Jukebox skin" loading="lazy" />
-                <img src={picture('Arcade Cabinet')} alt="Arcade Cabinet skin" loading="lazy" />
+                <img src={picture('Virtual Pet Egg')} alt="Virtual Pet Egg skin" loading="lazy" />
+                <img src={picture('Guitar Amp')} alt="Guitar Amp skin" loading="lazy" />
                 <img src={picture('Cassette Walkman')} alt="Cassette Walkman skin" loading="lazy" />
               </div>
-              <h3>New skins made with AI</h3>
+              <h3>New skins gallery</h3>
               <p>
                 Try {madeWithAI} of them in the player above. A new skin can change the shape of every window, and bring its own
                 buttons, motion, sounds and visualizers.

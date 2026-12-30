@@ -21,7 +21,7 @@ export async function Header() {
       </Link>
       <nav>
         <Link href="/skins">Skins</Link>
-        <a className="github" href="https://github.com/peiris/winamp" target="_blank" rel="noopener">
+        <a href="https://github.com/peiris/winamp" target="_blank" rel="noopener">
           <img src="/assets/github.svg" width="18" height="18" alt="" />
           <span>GitHub</span>
           {stars && (
@@ -33,6 +33,10 @@ export async function Header() {
               <span className="sr-only"> stars</span>
             </span>
           )}
+        </a>
+        <a href="/winamp-1.0.dmg" download>
+          <img className="apple" src="/assets/apple.svg" width="15" height="18" alt="" />
+          <span>Download</span>
         </a>
       </nav>
     </header>
