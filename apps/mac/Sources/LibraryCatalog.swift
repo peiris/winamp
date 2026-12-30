@@ -12,7 +12,8 @@ func starPath(_ center: P, _ radius: CGFloat) -> NSBezierPath {
 extension LibraryView {
     static let lists = ["Online Media", "YouTube", "Radio Browser", "SHOUTcast", "Bookmarks", "Playlists", "Podcasts"]
     var isCatalog: Bool { !isQueue && !Self.lists.contains(section) }
-    var isDirectory: Bool { !isQueue && ["Radio Browser", "SHOUTcast"].contains(section) }
+    var isAppleMusic: Bool { !isQueue && app.appleMusic.owns(section) }
+    var isDirectory: Bool { isAppleMusic || !isQueue && ["Radio Browser", "SHOUTcast"].contains(section) }
     var savedPlaylist: Int? {
         guard section.hasPrefix("playlist:") else { return nil }
         return app.catalog.store.playlists.firstIndex { "playlist:" + $0.id == section }
@@ -25,7 +26,9 @@ extension LibraryView {
     func name(of id: String) -> String {
         tree.lazy.flatMap { [($0.id, $0.name)] + $0.items.map { ($0.id, $0.name) } }.first { $0.0 == id }?.1 ?? id
     }
-    func plays(all section: String) -> Bool { section.hasPrefix("playlist:") || section.hasPrefix("smart:") }
+    func plays(all section: String) -> Bool {
+        ["playlist:", "smart:", "music:"].contains { section.hasPrefix($0) }
+    }
 
     var tree: [(id: String, name: String, items: [(id: String, name: String)])] {
         let store = app.catalog.store
@@ -35,6 +38,7 @@ extension LibraryView {
         return [
             ("Online Media", "Online Media", ["YouTube", "Radio Browser", "SHOUTcast"].map { (id: $0, name: $0) }),
             ("Local Library", "Local Library", local + store.smart.map { (id: "smart:" + $0.id, name: $0.name) }),
+            (AppleMusic.section, AppleMusic.section, app.appleMusic.lists.map { (id: $0.id, name: $0.name) }),
             ("Playlists", "Playlists", store.playlists.map { (id: "playlist:" + $0.id, name: $0.name) }),
             ("Podcasts", "Podcasts", store.podcasts.map { (id: "podcast:" + $0.feed.absoluteString, name: $0.title) }),
             ("Bookmarks", "Bookmarks", []),
@@ -71,7 +75,7 @@ extension LibraryView {
     }
 
     var paneRows: Int {
-        guard !isQueue, ["Audio", "Offline"].contains(section), app.catalog.store.browsing else { return 0 }
+        guard !isQueue, ["Audio", "Offline", AppleMusic.section].contains(section), app.catalog.store.browsing else { return 0 }
         let room = listBottom - listTop
         return room > 160 ? max(3, Int((room * 0.36 - 25) / 19)) : 0
     }
@@ -94,6 +98,7 @@ extension LibraryView {
 
     func catalogRows() -> [Track] {
         let catalog = app.catalog
+        if isAppleMusic { return app.appleMusic.tracks(in: section) }
         if let i = savedPlaylist { return catalog.store.playlists[i].tracks }
         if let podcast { return podcast.episodes }
         if section == "Podcasts" {

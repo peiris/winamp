@@ -234,6 +234,10 @@ extension App: NSMenuDelegate {
                 item("Edit…", "navRename")
                 item("Delete Smart List", "navDelete")
                 line()
+            } else if target.hasPrefix("music:") {
+                item("Play", "navPlay")
+                item("Enqueue", "navEnqueue")
+                line()
             } else if target.hasPrefix("podcast:") {
                 item("Unsubscribe", "navDelete")
                 line()

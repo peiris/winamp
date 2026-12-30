@@ -63,6 +63,7 @@ final class Catalog {
         }
         var browsing = true
         var details = true
+        var appleMusic: Bool?
     }
     var store = Store() { didSet { changed = true } }
     private var changed = false
@@ -93,6 +94,7 @@ final class Catalog {
         scan()
         watch()
         refreshPodcasts()
+        if store.appleMusic == true { app.appleMusic.open() }
     }
     func save() throws {
         guard changed else { return }
@@ -100,11 +102,14 @@ final class Catalog {
         changed = false
     }
 
-    func song(_ track: Track) -> Song { store.songs[track.location] ?? Song() }
+    func song(_ track: Track) -> Song { store.songs[track.location] ?? app.appleMusic.song(track) ?? Song() }
     func update(_ track: Track, _ change: (inout Song) -> Void) {
-        change(&store.songs[track.location, default: Song()])
+        var song = song(track)
+        change(&song)
+        store.songs[track.location] = song
         described[track.location] = nil
     }
+    func forgetNames() { described = [:] }
     func rating(_ track: Track) -> Int { song(track).rating ?? 0 }
     func rate(_ tracks: [Track], _ stars: Int) {
         for track in tracks { update(track) { $0.rating = stars == 0 ? nil : stars } }
@@ -116,7 +121,7 @@ final class Catalog {
     func tags(_ track: Track) -> Tags {
         let key = track.location
         if let known = described[key], known.title == track.title { return known.tags }
-        var tags = store.songs[key]?.tags ?? Tags()
+        var tags = song(track).tags
         if tags[.title].isEmpty {
             var parts = track.title.components(separatedBy: " - ")
             if parts.count > 1, parts[0].count < 4, Int(parts[0]) != nil {
@@ -139,7 +144,7 @@ final class Catalog {
     func noteAdditions() {
         let now = Date().timeIntervalSince1970
         for track in app.prefs.library where store.songs[track.location]?.added == nil {
-            store.songs[track.location, default: Song()].added = now
+            update(track) { $0.added = $0.added ?? now }
         }
     }
 

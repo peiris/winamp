@@ -30,6 +30,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let offline = OfflineLibrary()
     let catalog = Catalog()
     let notifier = Notifier()
+    let appleMusic = AppleMusic()
     let lyrics = Lyrics()
     var fullscreen: FullscreenWindow?
     var videoWanted = false
@@ -223,7 +224,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if notification.object as? NSWindow === list { playlist.additions.dismiss(in: playlist) }
         refresh()
     }
-    func applicationDidBecomeActive(_ notification: Notification) { refresh() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        appleMusic.update()
+        refresh()
+    }
     func applicationDidResignActive(_ notification: Notification) {
         popup.close()
         refresh()

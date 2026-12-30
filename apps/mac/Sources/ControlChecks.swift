@@ -516,8 +516,9 @@
             press(library, "fold:Local Library")
             for name in [
                 "Audio", "Offline", "Most Played", "Recently Added", "Recently Played", "Never Played",
-                "Playlists", "YouTube", "Bookmarks",
+                AppleMusic.section, "Playlists", "YouTube", "Bookmarks",
             ] {
+                library.treeOffset = name == "Bookmarks" ? library.treeHeight(library.tree) : 0
                 press(library, "nav:" + name)
                 precondition(library.section == name)
             }

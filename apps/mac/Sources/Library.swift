@@ -378,6 +378,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         }
         needsLayout = true
         layoutSubtreeIfNeeded()
+        if isAppleMusic { app.appleMusic.open() }
         if name == "Radio Browser" && stations.isEmpty { loadRadio() }
         if name == "SHOUTcast" && servers.isEmpty { findStations("") }
         if name == "YouTube" && focusSearch { window?.makeFirstResponder(search) }
@@ -512,6 +513,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 ? "Drop files or a YouTube link here"
                 : (!filter.isEmpty
                     ? "No matches for “\(filter)”"
+                    : isAppleMusic
+                        ? app.appleMusic.message
                     : section == "Radio Browser"
                         ? loading
                         : section == "SHOUTcast"
@@ -912,7 +915,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             offset = 0
             rebuild()
         case "reload":
-            if section == "SHOUTcast" {
+            if isAppleMusic {
+                app.appleMusic.load()
+            } else if section == "SHOUTcast" {
                 findStations(search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
             } else {
                 loadRadio()
