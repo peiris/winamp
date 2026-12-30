@@ -40,6 +40,8 @@ interface Live {
 }
 
 const now = () => performance.now() / 1000
+// Frames come a little early or late, so a tick counts from half a tick before it is due.
+const slack = 0.5 / 40
 const menuWidths: Record<string, number> = {
   File: 37, Play: 42, View: 45.5, Help: 44.5, Options: 61, Playlist: 57.5, Sort: 41,
 }
@@ -132,7 +134,7 @@ export abstract class Surface extends View {
   refreshLive() {
     const time = now()
     for (const item of this.live) {
-      if ((item.playing && app.status !== 'playing') || time - item.last < item.every) continue
+      if ((item.playing && app.status !== 'playing') || time - item.last < item.every - slack) continue
       item.last = time
       item.due = true
       this.invalidate(item.rect)

@@ -123,7 +123,9 @@ extension App {
     }
     // Redraw only what an idle skin changes on its own.
     func refreshSkin() {
-        if status == .playing { playingTime += 1.0 / 40 }
+        let now = CACurrentMediaTime()
+        if status == .playing { playingTime += min(now - refreshedAt, 0.5) }
+        refreshedAt = now
         if let id = current?.url, id != skinTrack {
             if skinTrack != nil { playSound("track") }
             skinTrack = id

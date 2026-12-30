@@ -13,7 +13,7 @@ import { Bolt } from './tribute/bolt'
 import { asset } from './assets'
 
 export const metadata: Metadata = {
-  title: { absolute: `${name}: Free Music Player with Skins and YouTube` },
+  title: { absolute: `${name} - The classic player, rebuilt for Mac.` },
   alternates: { canonical: '/', types: { 'text/plain': '/llms.txt' } },
   openGraph: {
     url: '/',

@@ -272,8 +272,10 @@ class Surface: NSView, SkinHost {
         return live[i].sample
     }
     func refreshLive() {
+        // Timers fire a little early or late, so a tick counts from half a tick before it is due.
+        let slack = 0.5 / 40
         for (i, item) in live.enumerated()
-        where (!item.playing || app.status == .playing) && -item.last.timeIntervalSinceNow >= item.every {
+        where (!item.playing || app.status == .playing) && -item.last.timeIntervalSinceNow >= item.every - slack {
             live[i].last = Date()
             live[i].isDue = true
             setNeedsDisplay(item.rect)

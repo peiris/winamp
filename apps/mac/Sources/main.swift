@@ -83,6 +83,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var skinScene: Int?
     var visualTheme: SkinTheme?
     var playingTime = 0.0
+    var refreshedAt = CACurrentMediaTime()
     var skinTrack: URL?
     let secondary = CommandLine.arguments.contains("--secondary")
     var isMinimized = false

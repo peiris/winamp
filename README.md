@@ -32,9 +32,7 @@
 
 ## How to install
 
-Open [Winamp for Mac 1.0](https://winampformac.com/winamp-mac-1.0.dmg) (2.9 MB) and drag the app into **Applications**, then open it from there.
-
-Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks it, [see Apple’s guide](https://support.apple.com/en-us/102445).
+Open [Winamp for Mac 1.0](https://winampformac.com/winamp-mac-1.0.dmg) (13.4 MB) and drag the app into **Applications**, then open it from there.
 
 ## Make your own skin
 
