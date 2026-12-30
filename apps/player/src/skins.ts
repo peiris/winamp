@@ -1,0 +1,158 @@
+import { confirm, Progress, tell } from './dialog'
+import { files } from './files'
+import { extension, nameOf, stem } from './model'
+import { Archive } from './skin/archive'
+import { SkinError } from './skin/art'
+import { SkinFile, type Reader } from './skin/file'
+import { app } from './state'
+import { builtIn, installed, setInstalled, themes, type SkinTheme } from './theme'
+
+export const packages = ['wampskin', 'wsz', 'msz', 'wal']
+
+interface Saved {
+  json: string
+  files: Map<string, Blob>
+}
+interface Source {
+  json: string
+  read: Reader
+}
+
+const root = '../../mac/Skins/'
+const texts = import.meta.glob<string>('../../mac/Skins/*/skin.json', { eager: true, query: '?raw', import: 'default' })
+const pictures = import.meta.glob<string>(['../../mac/Skins/**/*', '!../../mac/Skins/*/skin.json', '!**/*.md'], {
+  eager: true, query: '?url', import: 'default',
+})
+const bundled: [string, Source][] = Object.entries(texts).map(([path, json]) => {
+  const folder = path.slice(root.length).split('/')[0]
+  return [
+    folder,
+    {
+      json,
+      async read(file) {
+        const reply = await fetch(pictures[`${root}${folder}/${file}`])
+        if (!reply.ok) throw new Error()
+        return reply.blob()
+      },
+    },
+  ]
+})
+
+export class Skins {
+  private readonly sources = new Map<string, Source>(bundled)
+  isOwn(theme: SkinTheme) {
+    return !!theme.key && !bundled.some(([key]) => key === theme.key)
+  }
+
+  async load() {
+    for (const [key, saved] of await files.all<Saved>('skins')) this.sources.set(key, this.source(saved))
+    setInstalled([...this.sources].flatMap(([key, { json }]) => {
+      try {
+        return [new SkinFile(json).outline(key)]
+      } catch {
+        return []
+      }
+    }))
+  }
+  private source({ json, files }: Saved): Source {
+    return {
+      json,
+      read: async path => {
+        const blob = files.get(path)
+        if (!blob) throw new Error()
+        return blob
+      },
+    }
+  }
+  find(name: string) {
+    return themes.find(theme => theme.key === name || (!theme.key && theme.name === name)) ?? builtIn[0]
+  }
+  // Reads the skin that is about to be shown and lets go of the last one.
+  async open(theme: SkinTheme): Promise<SkinTheme> {
+    if (theme.isLoaded || !theme.key) return theme
+    const { json, read } = this.sources.get(theme.key)!
+    const file = new SkinFile(json)
+    const fresh = await file.theme(theme.key, read)
+    this.replace(fresh)
+    if (file.warnings[0]) app.flash('Skin: ' + file.warnings[0], 8)
+    return fresh
+  }
+  private replace(fresh: SkinTheme) {
+    const others = installed.filter(skin => skin.key !== fresh.key).map(skin => {
+      const source = skin.isLoaded && skin.key ? this.sources.get(skin.key) : null
+      return source ? new SkinFile(source.json).outline(skin.key!) : skin
+    })
+    setInstalled([...others, fresh])
+  }
+  async remove(theme: SkinTheme) {
+    if (!this.isOwn(theme) || !(await confirm('Remove Skin', `Remove “${theme.name}” from this browser?`, 'Remove'))) return
+    await app.selectTheme(builtIn[0])
+    this.sources.delete(theme.key!)
+    setInstalled(installed.filter(skin => skin.key !== theme.key))
+    await files.delete('skins', theme.key!)
+    app.player.themes.select(app.themeIndex)
+  }
+
+  private async unpack(file: File, report: (step: string, share: number) => void): Promise<Saved & { note: string | null }> {
+    let type = extension(file.name)
+    let data: Blob = file
+    if (type === 'wsz' || type === 'msz' || type === 'wal') {
+      const { convertSkin, redrawn } = await import('./import/index')
+      const better = type === 'wsz' ? await redrawn(file, share => report('Downloading the 3D version...', share * 0.8)) : null
+      if (better) [type, data] = ['msz', better]
+      const { files, note } = await convertSkin(data, type as 'wsz' | 'msz' | 'wal', stem(file.name), share =>
+        report('Redrawing the pictures...', share))
+      const json = files.get('skin.json')
+      if (!json) throw new SkinError('There is no skin.json in this skin')
+      return { json: await json.text(), files, note }
+    }
+    const archive = await Archive.open(data)
+    const inside = archive.names.find(name => nameOf(name) === 'skin.json' && !name.startsWith('__MACOSX'))
+    if (inside === undefined) throw new SkinError('There is no skin.json in this skin')
+    const folder = inside.slice(0, -'skin.json'.length)
+    const json = new TextDecoder().decode(await archive.read(inside))
+    const wanted = new SkinFile(json).files
+    const contents = new Map<string, Blob>()
+    for (const [i, path] of wanted.entries()) {
+      contents.set(path, new Blob([await archive.read(folder + path)]))
+      report('Unpacking...', (i / wanted.length) * 0.5)
+    }
+    return { json, files: contents, note: null }
+  }
+
+  // Redrawing the pictures of an old skin takes a few seconds, so the player keeps going meanwhile.
+  async install(file: File) {
+    app.flash(`Installing ${stem(file.name)}...`, 60)
+    const type = extension(file.name)
+    const status = new Progress(
+      'Install Skin', stem(file.name), type === 'wsz' ? 'Looking for the 3D version...' : 'Installing...')
+    let isShown = false
+    const timer = setTimeout(() => {
+      isShown = true
+      void status.run()
+    }, 300)
+    const finish = () => {
+      clearTimeout(timer)
+      if (isShown) status.close('ok')
+      app.messageUntil = 0
+    }
+    try {
+      const { note, ...saved } = await this.unpack(file, (step, share) => status.update(step, share))
+      const skin = new SkinFile(saved.json)
+      const key = skin.name.replace(/[/:]/g, '-').replace(/^[. ]+|[. ]+$/g, '') || 'Skin'
+      const source = this.source(saved)
+      const fresh = await skin.theme(key, source.read, share => status.update('Loading the pictures...', 0.5 + share * 0.5))
+      this.sources.set(key, source)
+      this.replace(fresh)
+      const isKept = await files.put('skins', key, saved)
+      await app.selectTheme(fresh)
+      finish()
+      app.flash(`Installed ${skin.name}` + (skin.author ? ` by ${skin.author}` : ''), 4)
+      if (!isKept) app.flash(`Installed ${skin.name} until this page closes`, 5)
+      if (note) await tell('Install Skin', `${skin.name} is installed.\n\n${note}`)
+    } catch (error) {
+      finish()
+      await tell('Install Skin', `${file.name}\n${(error as Error).message}`)
+    }
+  }
+}

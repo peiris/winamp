@@ -1,0 +1,439 @@
+import { clamp, pt, type P, type R, type Size } from './geometry'
+import type { Deck } from './deck'
+import { LibraryView } from './library'
+import { PlayerView } from './player'
+import { defaults } from './settings'
+import { app, startWidth } from './state'
+import type { Surface } from './surface'
+import { ScopeView, VideoView, normalSize, type Stage } from './video'
+import type { Press } from './view'
+import { AmpWindow } from './window'
+
+const viewportNow = () => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight })
+const near = (a: number, b: number, reach = 5) => Math.abs(a - b) < reach
+
+export class Desk {
+  prefs = defaults()
+  viewport = viewportNow()
+  keyWindow: AmpWindow | null = null
+  fullscreen: Stage | null = null
+  main!: AmpWindow
+  lib!: AmpWindow
+  list!: AmpWindow
+  video!: AmpWindow
+  player!: PlayerView
+  library!: LibraryView
+  playlist!: LibraryView
+  scope!: ScopeView
+  private grouped: [AmpWindow, R][] = []
+  private grip: { screen: P; frame: R; size: Size } | null = null
+  private displacedLibrary: [P, P] | null = null
+  private visualsBehindVideo = false
+  private hidden: AmpWindow[] = []
+  // The windows stay in the middle of the page until someone moves them.
+  private isPlaced = false
+  private readonly badge = document.createElement('button')
+
+  get windows() {
+    return [this.main, this.lib, this.list, this.video]
+  }
+  get surfaces(): Surface[] {
+    return this.windows.map(window => window.surface)
+  }
+
+  get isRoomy() {
+    return this.viewport.h >= (197 + 300) * Math.min(this.prefs.scale, this.viewport.w / startWidth)
+  }
+
+  protected openWindows() {
+    this.main = new AmpWindow('Winamp', { w: startWidth, h: 197 })
+    this.lib = new AmpWindow('Media Library', { w: startWidth, h: 419 })
+    this.list = new AmpWindow('Playlist Editor', { w: startWidth, h: 318 })
+    this.video = new AmpWindow('Video', normalSize)
+    this.player = new PlayerView()
+    this.library = new LibraryView(false)
+    this.playlist = new LibraryView(true)
+    this.scope = new ScopeView()
+    this.main.setSurface(this.player)
+    this.lib.setSurface(this.library)
+    this.list.setSurface(this.playlist)
+    this.video.setSurface(this.scope)
+    this.badge.className = 'reopen'
+    this.badge.hidden = true
+    this.badge.title = 'Open Winamp'
+    const picture = new Image()
+    picture.src = new URL('./bolt.svg', import.meta.url).href
+    picture.alt = 'Open Winamp'
+    this.badge.append(picture)
+    this.badge.onclick = () => this.reopen()
+    document.body.append(this.badge)
+
+    const { prefs } = this
+    const saved = Object.keys(prefs.frames).length > 0
+    for (const window of this.windows) {
+      const frame = prefs.frames[window.title]
+      if (!frame) continue
+      window.moveTo(frame.x, frame.y)
+      window.resize({ w: frame.w, h: frame.h })
+      this.isPlaced = true
+    }
+    if (prefs.showLibrary && (this.isRoomy || saved)) this.lib.show(false)
+    if (prefs.showPlaylist && (this.isRoomy || saved)) this.list.show(false)
+    this.main.show()
+    this.resizeMain()
+    if (!this.isPlaced) this.position()
+    else for (const window of this.windows) window.keepOnScreen()
+    if (this.list.visible) this.fitPlaylist()
+    window.addEventListener('resize', () => this.fitPage())
+  }
+  private fitPage() {
+    const next = viewportNow()
+    if (next.w === this.viewport.w && next.h === this.viewport.h) return
+    this.viewport = next
+    if (!next.w || !next.h) return
+    for (const window of this.windows) window.applyZoom()
+    if (this.isPlaced) for (const window of this.windows) window.keepOnScreen()
+    else this.position()
+    for (const view of this.surfaces) view.invalidate()
+  }
+  saveFrames() {
+    const { prefs, lib } = this
+    if (!this.isPlaced) return
+    for (const window of this.windows) {
+      const { w, h } = window.standardSize ?? window.logicalSize
+      prefs.frames[window.title] = { x: window.x, y: window.y, w, h }
+    }
+    if (this.playlist.expandedHeight) prefs.frames[this.list.title].h = this.playlist.expandedHeight
+    const moved = this.displacedLibrary?.[1]
+    if (moved && moved.x === lib.x && moved.y === lib.y) prefs.frames[lib.title].y = this.main.frame.maxY
+  }
+
+  arrange() {
+    this.isPlaced = false
+    this.prefs.frames = {}
+    this.position()
+  }
+  // The player heads one column. Windows without room under it stand beside it, or behind it on a narrow page.
+  position() {
+    const { main, lib, list, video, viewport } = this
+    const height = (column: AmpWindow[]) => column.reduce((sum, window) => sum + window.frame.h, 0)
+    const width = (column: AmpWindow[]) => Math.max(0, ...column.map(window => window.frame.w))
+    const place = (column: AmpWindow[], x: number, top: number) => {
+      let y = top
+      for (const window of column) {
+        window.moveTo(x, y)
+        y = window.frame.maxY
+      }
+    }
+    const left = [main, ...(list.visible ? [list] : lib.visible ? [lib] : [])]
+    const right = [...(video.visible ? [video] : []), ...(list.visible && lib.visible ? [lib] : [])]
+    const total = width(left) + width(right)
+    if (total <= viewport.w) {
+      const top = Math.max(0, Math.round((viewport.h - Math.max(height(left), height(right))) / 2))
+      const x = Math.round((viewport.w - total) / 2)
+      place(left, x, top)
+      place(right, x + width(left), top)
+    } else {
+      const under = left.slice(1)
+      const stacked = video.visible ? [main, video] : left
+      const fits = video.visible && under.length > 0 && height([...stacked, ...under]) <= viewport.h
+      if (fits) stacked.push(...under)
+      const top = Math.max(0, Math.round((viewport.h - Math.max(height(left), height(stacked))) / 2))
+      const x = Math.max(0, Math.round((viewport.w - width(stacked)) / 2))
+      if (!fits) place(left, x, top)
+      place(stacked, x, top)
+      if (right.includes(lib)) lib.moveTo(viewport.w - lib.frame.w, main.frame.maxY)
+    }
+    if (list.visible) this.fitPlaylist()
+    else if (lib.visible) this.fitLibrary()
+    lib.keepOnScreen()
+    video.keepOnScreen()
+  }
+  // A short page keeps the library whole by making it lower, down to its smallest size.
+  private fitLibrary() {
+    const { lib, main, viewport } = this
+    if (!this.isDockedBelow(lib, main.frame) || lib.frame.maxY <= viewport.h || lib.surface.skinPlan) return
+    const height = Math.max(342, (viewport.h - main.frame.maxY) / lib.zoom)
+    lib.resize({ w: lib.logicalSize.w, h: Math.min(height, lib.logicalSize.h) })
+    this.library.rebuild()
+  }
+
+  focus(view: Surface | null) {
+    const next = view?.window ?? null
+    if (next && this.windows.includes(next)) next.raise()
+    if (next === this.keyWindow) return
+    this.keyWindow?.surface.invalidate()
+    this.keyWindow = next
+    next?.surface.invalidate()
+  }
+
+  isDockedBelow(child: AmpWindow, parent: R) {
+    return near(child.y, parent.maxY) && near(child.x, parent.x)
+  }
+  resizeLayout(view: Surface, size: Size) {
+    if (view === this.player) {
+      this.resizeMain(size.w, size.h)
+      return
+    }
+    view.window.resize(size)
+    if (view instanceof LibraryView) view.rebuild()
+  }
+  // Sizes here are the player's own, before scaling.
+  resizeMain(width?: number, height?: number) {
+    const { main, lib, list, video, player, playlist, library } = this
+    const old = main.frame
+    const docked = this.isDockedBelow(list, old)
+    const libraryDocked = near(lib.y, old.maxY) && !this.displacedLibrary
+    const beside = !docked && near(list.x, old.maxX)
+    const sameWidth = near(list.frame.w, old.w, 2)
+    main.adoptSkin(size => {
+      const wanted = { w: width ?? size.w, h: height ?? size.h }
+      main.resize(player.skinPlan ? wanted : { w: Math.max(startWidth, wanted.w), h: player.bodyHeight })
+    })
+    for (const window of [lib, video, list]) {
+      if (window.surface.zoom === window.zoom) continue
+      const size = window.preferredSize ?? window.logicalSize
+      if (window === list) window.resize(size)
+      else {
+        window.resizeToFit(size)
+        window.keepOnScreen()
+      }
+    }
+    const { frame } = main
+    if (docked) {
+      if (sameWidth && !playlist.skinPlan) {
+        list.resize({ w: Math.max(startWidth, main.logicalSize.w), h: list.logicalSize.h })
+      }
+      list.moveTo(frame.x, frame.maxY)
+    }
+    playlist.rebuild()
+    library.rebuild()
+    if (libraryDocked) lib.moveTo(lib.x, frame.maxY)
+    if (beside) list.moveTo(frame.maxX, list.y)
+    if (docked && list.visible) this.fitPlaylist()
+    if (!this.isPlaced && main.visible) this.position()
+    player.invalidate()
+  }
+  fitPlaylist() {
+    const { main, lib, list, playlist, player, viewport } = this
+    if (this.isDockedBelow(list, main.frame)) {
+      const lift = Math.min(Math.max(0, list.frame.maxY - viewport.h), Math.max(0, main.y))
+      if (lift > 0) {
+        main.moveTo(main.x, main.y - lift)
+        list.moveTo(main.x, main.frame.maxY)
+      }
+      if (list.frame.maxY > viewport.h && playlist.expandedHeight === null) {
+        const width = playlist.skinPlan ? list.logicalSize.w : Math.max(startWidth, player.w)
+        list.resize({ w: width, h: Math.max(197, (viewport.h - main.frame.maxY) / list.zoom) })
+        playlist.rebuild()
+      }
+    } else {
+      list.keepOnScreen()
+    }
+    if (this.isPlaced && lib.visible && lib.frame.intersects(list.frame) && !lib.frame.intersects(main.frame)) {
+      lib.moveTo(main.frame.maxX, main.y)
+      lib.keepOnScreen()
+    }
+  }
+  toggleLibrary() {
+    const { prefs, lib, list } = this
+    prefs.showLibrary = !lib.visible
+    if (!lib.visible) {
+      this.fitLibrary()
+      lib.keepOnScreen()
+      lib.show()
+      this.focus(this.library)
+      if (list.visible) this.fitPlaylist()
+    } else {
+      lib.hide()
+    }
+    if (!this.isPlaced) this.position()
+  }
+  showLibrary() {
+    if (!this.lib.visible) this.toggleLibrary()
+    this.lib.show()
+    this.focus(this.library)
+  }
+  togglePlaylist() {
+    const { prefs, list } = this
+    prefs.showPlaylist = !list.visible
+    if (!list.visible) {
+      list.show()
+      this.fitPlaylist()
+      this.focus(this.playlist)
+    } else {
+      list.hide()
+    }
+    if (!this.isPlaced) this.position()
+  }
+
+  private get attached() {
+    const cluster = [this.main]
+    for (;;) {
+      const next = this.windows.find(window =>
+        window.visible && !cluster.includes(window) &&
+        cluster.some(other => window.frame.intersects(other.frame.inset(-6))))
+      if (!next) return cluster.slice(1)
+      cluster.push(next)
+    }
+  }
+  beginDrag(window: AmpWindow, { screen }: Press) {
+    this.grouped = window === this.main ? this.attached.map(other => [other, other.frame]) : []
+    this.grip = { screen, frame: window.frame, size: window.logicalSize }
+  }
+  drag(window: AmpWindow, { screen, shift }: Press) {
+    const { grip, viewport } = this
+    if (!grip) return
+    const [dx, dy] = [screen.x - grip.screen.x, screen.y - grip.screen.y]
+    if (dx || dy) this.isPlaced = true
+    const r = grip.frame.offset(dx, dy)
+    let { x, y } = r
+    if (!shift) {
+      const others = this.windows.filter(other =>
+        other !== window && other.visible && !this.grouped.some(([member]) => member === other))
+      for (const { frame: o } of others) {
+        if (near(x, o.x, 9)) x = o.x
+        if (near(x, o.maxX, 9)) x = o.maxX
+        if (near(x + r.w, o.x, 9)) x = o.x - r.w
+        if (near(y, o.y, 9)) y = o.y
+        if (near(y, o.maxY, 9)) y = o.maxY
+        if (near(y + r.h, o.y, 9)) y = o.y - r.h
+      }
+    }
+    // The title bar has to stay where a hand can reach it.
+    x = clamp(x, 60 - r.w, Math.max(0, viewport.w - 60))
+    y = clamp(y, 0, Math.max(0, viewport.h - 20))
+    window.moveTo(x, y)
+    for (const [other, old] of this.grouped) other.moveTo(old.x + x - grip.frame.x, old.y + y - grip.frame.y)
+  }
+  resized(window: AmpWindow, { screen }: Press): [number, number] {
+    const { grip, prefs, viewport } = this
+    if (!grip) return [window.logicalSize.w, window.logicalSize.h]
+    this.isPlaced = true
+    const { zoom } = window
+    return [
+      Math.min(viewport.w / prefs.scale, grip.size.w + (screen.x - grip.screen.x) / zoom),
+      grip.size.h + (screen.y - grip.screen.y) / zoom,
+    ]
+  }
+
+  isVideoSize(id: string) {
+    const size = this.video.preferredSize
+    const wanted = id === 'normalVideo' ? normalSize : { w: 1162, h: 692 }
+    return size?.w === wanted.w && size.h === wanted.h
+  }
+  hideVideo() {
+    const { video, lib, main } = this
+    video.hide()
+    if (this.fullscreen && this.fullscreen !== this.scope.stage) this.leaveFullscreen()
+    if (video.surface instanceof VideoView) {
+      video.surface.stage.element.remove()
+      video.setSurface(this.scope)
+      video.adoptSkin(size => video.resize(size))
+    }
+    if (this.displacedLibrary) {
+      const [old, moved] = this.displacedLibrary
+      if (moved.x === lib.x && moved.y === lib.y) lib.moveTo(old.x, main.frame.maxY)
+    }
+    this.displacedLibrary = null
+    if (!this.isPlaced) this.position()
+  }
+  endVideo() {
+    if (this.video.surface instanceof VideoView) this.hideVideo()
+  }
+  resumeVisuals() {
+    if (this.visualsBehindVideo && !this.video.visible) this.showVideo()
+  }
+  forgetVisuals() {
+    this.visualsBehindVideo = false
+  }
+  showVideo(pictures: Deck['pictures'] = null) {
+    const { video, main, lib, list, viewport } = this
+    if (pictures) {
+      if (!(video.surface instanceof VideoView && video.surface.pictures === pictures)) {
+        if (!(video.surface instanceof VideoView) && video.visible) this.visualsBehindVideo = true
+        if (video.surface instanceof VideoView) video.surface.stage.element.remove()
+        const view = new VideoView(pictures)
+        video.setSurface(view)
+        view.place()
+      }
+    } else {
+      this.visualsBehindVideo = false
+      if (video.surface !== this.scope) video.setSurface(this.scope)
+    }
+    video.adoptSkin(size => video.resize(size))
+    if (!this.isPlaced) {
+      video.show()
+      this.position()
+      return
+    }
+    if (video.frame.intersects(main.frame) || !video.visible) {
+      const wide = list.visible ? list.frame.maxX : main.frame.maxX
+      let x = Math.min(viewport.w - video.frame.w, wide)
+      let y = Math.max(0, Math.min(viewport.h - video.frame.h, main.y))
+      if (x < main.frame.maxX) {
+        y = Math.max(0, Math.min(viewport.h - video.frame.h, main.frame.maxY))
+        if (y === main.frame.maxY) x = main.x
+      }
+      video.moveTo(Math.max(0, x), y)
+      if (lib.visible && lib.frame.intersects(video.frame) && near(lib.y, main.frame.maxY)) {
+        const old = pt(lib.x, lib.y)
+        if (viewport.h >= video.frame.h + lib.frame.h) {
+          const lift = Math.max(0, video.frame.maxY + lib.frame.h - viewport.h)
+          if (lift > 0) for (const window of [main, list, video]) window.moveTo(window.x, Math.max(0, window.y - lift))
+          lib.moveTo(old.x, video.frame.maxY)
+          this.displacedLibrary = [old, pt(lib.x, lib.y)]
+        }
+      }
+    }
+    video.show()
+  }
+
+  // Playback goes on. YouTube asks for its picture to stay in sight while it plays.
+  minimize() {
+    app.popup.close()
+    this.hidden = this.windows.filter(window => {
+      const isPicture = window === this.video && window.surface instanceof VideoView
+      return window.visible && !isPicture
+    })
+    for (const window of this.hidden) window.hide()
+    this.badge.hidden = false
+  }
+  reopen() {
+    this.badge.hidden = true
+    for (const window of this.hidden) window.show()
+    this.hidden = []
+    this.main.show()
+    this.focus(this.player)
+  }
+
+  toggleFullscreen() {
+    if (this.fullscreen) {
+      this.leaveFullscreen()
+      return
+    }
+    const { surface } = this.video
+    const stage = surface instanceof VideoView ? surface.stage : this.scope.stage
+    if (!stage.element.isConnected) document.body.append(stage.element)
+    stage.element.hidden = false
+    this.fullscreen = stage
+    const fill = () => {
+      if (this.fullscreen === stage) stage.element.classList.add('filling')
+    }
+    if (stage.element.requestFullscreen) stage.element.requestFullscreen().catch(fill)
+    else fill()
+    stage.say()
+  }
+  leaveFullscreen() {
+    const stage = this.fullscreen
+    if (!stage) return
+    this.fullscreen = null
+    stage.element.classList.remove('filling')
+    stage.element.classList.add('idle')
+    if (document.fullscreenElement) void document.exitFullscreen()
+    if (stage.element.parentElement === document.body) stage.element.remove()
+    const { video, main } = this
+    this.focus((video.visible ? video : main).surface)
+    for (const view of this.surfaces) view.invalidate()
+  }
+}
