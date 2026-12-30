@@ -12,7 +12,7 @@ extension App: NSMenuDelegate {
     }
     func hint(_ id: String) -> String? {
         let hints = [
-            "open": "Open file(s) • Right-click for URL", "quit": "Close winamp", "ml": "Media Library",
+            "open": "Open file(s) • Right-click for URL", "quit": "Close Winamp", "ml": "Media Library",
             "pl": "Playlist Editor", "video": "Video / Visualization", "config": "Configuration drawer",
             "time": "Elapsed / remaining time", "shade": "Windowshade mode", "mute": "Toggle mute",
             "seek": "Seek", "info": "Click for lyrics, double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
@@ -20,7 +20,7 @@ extension App: NSMenuDelegate {
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
             "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
-            "about": "About winamp",
+            "about": "About Winamp",
             "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
@@ -91,7 +91,7 @@ extension App: NSMenuDelegate {
     }
     func installMenus() {
         let bar = NSMenu()
-        for name in ["winamp", "File", "Edit", "Play", "Options", "View", "Help"] {
+        for name in ["Winamp", "File", "Edit", "Play", "Options", "View", "Help"] {
             let item = NSMenuItem()
             let sub = menu(name)
             sub.delegate = self
@@ -139,11 +139,11 @@ extension App: NSMenuDelegate {
             return m
         }
         switch name {
-        case "winamp":
-            item("About winamp", "about")
+        case "Winamp":
+            item("About Winamp", "about")
             line()
-            item("Hide winamp", "hide", "h")
-            item("Quit winamp", "quit", "q")
+            item("Hide Winamp", "hide", "h")
+            item("Quit Winamp", "quit", "q")
         case "Edit":
             m.autoenablesItems = true
             for (text, key, sel) in [
@@ -267,6 +267,7 @@ extension App: NSMenuDelegate {
             }
             line()
             item("New Skin…", "newSkin")
+            item("Let AI Agents Make Skins", "agentSkill", on: AgentSkill.isAdded)
             item("Pick a Part", "pickPart", on: inspector.isOn)
             if !SkinTheme.current.sounds.isEmpty { item("Skin Sounds", "skinSounds", on: skinSounds) }
             item("Open Skins Folder", "skinsFolder")
@@ -333,7 +334,7 @@ extension App: NSMenuDelegate {
         case "Help":
             item("Keyboard Shortcuts", "help")
             item("WinAmp Basics", "guide")
-            item("About winamp", "about")
+            item("About Winamp", "about")
         case "Playlist":
             sub("Add")
             sub("Remove", "Rem")
@@ -512,10 +513,10 @@ extension App: NSMenuDelegate {
             }
         case "about":
             PlayerDialog(
-                "About winamp",
+                "About Winamp",
                 text:
                     """
-                    winamp
+                    Winamp
                     Made by Kasun Peiris / @khpeiris
 
                     A tribute to the original Winamp, created in 1997 by
@@ -672,6 +673,7 @@ extension App: NSMenuDelegate {
                 flash("Local files only")
             }
         case "newSkin": newSkin()
+        case "agentSkill": AgentSkill.toggle()
         case "skinSounds": skinSounds.toggle()
         case "pickPart": inspector.toggle()
         case "skinsFolder": NSWorkspace.shared.open(skins.folder)

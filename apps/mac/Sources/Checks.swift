@@ -642,10 +642,10 @@ extension App {
                 precondition((layers?.count ?? 0) >= 2, "Missing icon layers for " + appearance)
                 return layers?.first?["SHA1Digest"] as? String
             }
-            precondition(backgrounds[0] != nil && backgrounds[1] != nil && backgrounds[0] != backgrounds[1])
+            precondition(backgrounds[0] != nil && backgrounds[0] == backgrounds[1])
             precondition(
                 Bundle.main.urls(forResourcesWithExtension: "png", subdirectory: "Skin")?.isEmpty != false)
-            print("Light and dark icon checks passed")
+            print("Icon checks passed")
             precondition(prefs.scale == Settings.defaultScale && main.logicalSize == NSSize(width: Self.startWidth, height: 197))
             precondition(lib.logicalSize.width == main.logicalSize.width)
             resizeMain(width: 425)

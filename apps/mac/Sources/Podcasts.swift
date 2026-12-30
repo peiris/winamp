@@ -83,7 +83,7 @@ extension Catalog {
 
     private static func read(_ feed: URL) async throws -> Podcast {
         var request = URLRequest(url: feed, timeoutInterval: 30)
-        request.setValue("winamp/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await Download.run(request, limit: 50_000_000)
         let reader = FeedReader(feed)
         let parser = XMLParser(data: data)

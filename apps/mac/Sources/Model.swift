@@ -141,9 +141,9 @@ struct Settings: Codable {
     }
 
     mutating func migrateMainWindowTitle() {
-        for old in ["winamp-mac", "WinAmp-mac"] {
+        for old in ["winamp", "winamp-mac", "WinAmp-mac"] {
             guard let frame = frames.removeValue(forKey: old) else { continue }
-            if frames["winamp"] == nil { frames["winamp"] = frame }
+            if frames["Winamp"] == nil { frames["Winamp"] = frame }
         }
     }
 

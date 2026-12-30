@@ -1,4 +1,4 @@
-# winamp guide
+# Winamp guide
 
 [Download and installation](../../README.md#how-to-install) · [Controls](#controls) · [Build and test](#build-and-test)
 
@@ -20,7 +20,7 @@ The silver controls, glass rims, lights, slider caps and recessed channels use 3
 
 Open **CONFIG → Color Themes** and click a name once to apply it immediately. The small left and right buttons cycle through themes. Use **↑** and **↓** to move one row, **Page Up** and **Page Down** to move one page, or **Home** and **End** to jump to the first or last theme. Each selection applies immediately and is saved automatically. [See the Grapes drawer](Docs/grapes.pdf).
 
-The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional winamp palettes.
+The gallery follows the order of the four Winamp 5 Modern reference posts from Never Obsolete. Its final page shows Winamp Modern and the five additional Winamp palettes.
 
 - [Part 1](https://never-obsolete.tumblr.com/post/190811661767/winamp-5-modern-skin-color-themes-part-1) includes Arctica, City Night, Blueberry, Amethyst, Rain Forest, MonoDark, Qwayke and NightVision.
 - [Part 2](https://never-obsolete.tumblr.com/post/611224640699891712/winamp-5-modern-skin-color-themes-part-2) includes Bloods, Baby Jeans, Citrus, Blueberry and Cream, Clover, Toxic, MonoLite and HaXb0x.
@@ -35,17 +35,17 @@ Skins are folders with a `skin.json` file and optional artwork, shared as `.wamp
 
 ## Play music
 
-Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. winamp requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
+Press **Command–F** to focus the Media Library search display. Choose **Songs** or **Videos** and type a query. Winamp requests suggestions from YouTube after a short pause and includes matching recently played YouTube titles. Pasted links bypass suggestions.
 
 Click a suggestion to search immediately. With the keyboard, highlight a suggestion using **↑** or **↓** and press **Return** or **Tab** to search. **Tab** with no selection searches the first suggestion. **Escape** dismisses the [suggestions dropdown](Docs/suggestions.pdf) without changing your text. Press **Return** with no suggestion selected or click the magnifier to search for exactly what you typed. Click **×** to clear the search.
 
-Double-click a result or press **Return** to play from that row. winamp puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
+Double-click a result or press **Return** to play from that row. Winamp puts the displayed results in the playlist, preserving their sort and filter order. **Previous**, **Next**, automatic advance, shuffle and repeat use that playlist. A new search leaves the current playlist playing until you start a result. Playing multiple selected rows queues just those rows. Use **Shift–Return** or **Enqueue** to append only the selection.
 
-Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. winamp saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
+Paste a YouTube or YouTube Music URL in the same field and press **Return** to play it. A link with a video ID plays that item, including its start time. A public `/playlist?list=…` URL expands into the queue. Winamp saves watch URLs and resolves fresh playback URLs when you play each item. YouTube Music access is anonymous. Account-only or restricted items may be unavailable. The app has no account synchronization or offline download.
 
 Drop audio files onto the player to start them or onto the playlist to enqueue them. Open an M3U, M3U8, PLS, XSPF or CUE file from **File → Open Playlist**. A CUE sheet lists the songs inside one long recording. The app saves playlists as UTF-8 M3U8. Control-click or right-click the eject button to enter a URL. Shift-click it to open a directory.
 
-winamp plays these files:
+Winamp plays these files:
 
 | Kind | Extensions |
 | --- | --- |
@@ -73,9 +73,9 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 
 | Control | Behavior |
 | --- | --- |
-| Mac media keys | Previous, play or pause, next when macOS routes playback to winamp |
-| F7, F8, F9 | Previous, play or pause, next in winamp, including during search entry |
-| F10, F11, F12 | Mute, lower or raise winamp volume when delivered as regular function keys |
+| Mac media keys | Previous, play or pause, next when macOS routes playback to Winamp |
+| F7, F8, F9 | Previous, play or pause, next in Winamp, including during search entry |
+| F10, F11, F12 | Mute, lower or raise Winamp volume when delivered as regular function keys |
 | Z, X, C, V, B | Previous, play or restart, pause or resume, stop, next |
 | Left / Right | Seek five seconds |
 | Up / Down | Adjust volume in the player, move selection in a list |
@@ -93,7 +93,7 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 | PL | Playlist editor with selection, reordering, sort, add, remove and playlist management |
 | ML | Media Library with search, bookmarks, radio, library and playback history |
 
-winamp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
+Winamp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
 
 [Player and equalizer during playback](Docs/playing.pdf)
 
@@ -124,7 +124,7 @@ Run these from `apps/mac` on macOS with Xcode 26 or newer installed.
 
 ```sh
 scripts/build.sh
-open dist/winamp.app
+open dist/Winamp.app
 scripts/test-model.sh
 scripts/check.sh
 scripts/check.sh --online
@@ -136,7 +136,7 @@ To regenerate the zoomable previews, run `scripts/check.sh --previews` and then 
 
 ### Public download page
 
-[winamp](https://winamp-mac.vercel.app/) is a Next.js site in `apps/web`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
+[Winamp](https://winamp-mac.vercel.app/) is a Next.js site in `apps/web`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
 
 To work on the page, install Node.js and [pnpm](https://pnpm.io/), then run `pnpm install` and `pnpm dev` from the repository root.
 
@@ -144,12 +144,12 @@ To add a fresh build to the page, install [pipx](https://pipx.pypa.io/) and run 
 
 ```sh
 scripts/build.sh
-pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp dist/winamp.dmg
+pipx run dmgbuild==2.0.0 -s scripts/dmg.py Winamp dist/Winamp.dmg
 scripts/notarize.sh
 scripts/site.sh
 ```
 
-`scripts/build.sh` signs with the Developer ID certificate of team 2DRA3464QW when it is in the keychain, and ad hoc otherwise. `scripts/notarize.sh` needs that certificate and an app-specific password, stored once with `xcrun notarytool store-credentials winamp --team-id 2DRA3464QW`.
+`scripts/build.sh` signs with the Developer ID certificate of team 2DRA3464QW when it is in the keychain, and ad hoc otherwise. `scripts/notarize.sh` needs that certificate and an app-specific password, stored once with `xcrun notarytool store-credentials Winamp --team-id 2DRA3464QW`.
 
 `scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. Build 21 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `apps/web/app/page.tsx` and `apps/web/next.config.ts`. The disk image and app stay out of Git.
 
@@ -161,18 +161,18 @@ vercel build --prod
 vercel deploy --prebuilt --prod
 ```
 
-### Adaptive app icon
+### App icon
 
-<img src="Assets/AppIcon.icon/Assets/Bolt.svg" width="128" alt="Winamp bolt artwork">
+<img src="../web/public/assets/icon.png" width="128" alt="Winamp app icon">
 
-The [Icon Composer document](Assets/AppIcon.icon) supplies light and dark backgrounds. On macOS 26, choose **System Settings → Appearance → Icon & widget style → Dark → Auto** to have icons follow the system appearance. This is a [system-wide setting](https://support.apple.com/guide/mac-help/mchlp1225/26/mac/26). Earlier versions use the default icon.
+The [Icon Composer document](Assets/AppIcon.icon) uses the same midnight background in the default and dark icon styles.
 
 ## Reference and scope
 
 - The [linked WinAmp guide](https://www.ux1.eiu.edu/~bbeakley/howto/winamp/winamp1.htm) establishes the two-window arrangement, bookmarks workflow, global volume shortcuts and stopped startup.
 - The [Winamp Desktop manual](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp shortcut reference](https://git.chrischro.me/ChrisChrome/winamp/src/branch/community/Src/Winamp/resource/TIPS.TXT) informed the queue, shortcuts and window behavior.
 - The [Winamp Modern EQ script](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/scripts/eq.m) defines the three gain labels and original band centers.
-- Layout and proportions follow [WACUP Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). The upstream [license](Assets/Modern-License.txt) is included. The [app icon](Assets/AppIcon.icon) adapts the [Winamp SVG](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) with a graphite frame and adaptive backgrounds. See the [icon credits and license](Assets/Icon-Credits.txt). Winamp and YouTube belong to their respective owners.
+- Layout and proportions follow [WACUP Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). The upstream [license](Assets/Modern-License.txt) is included. The [app icon](Assets/AppIcon.icon) adapts the [Winamp SVG](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) with a white frame and a midnight background. See the [icon credits and license](Assets/Icon-Credits.txt). Winamp and YouTube belong to their respective owners.
 - Native YouTube Music search, playlists and stream selection adapt [ytms and YTMKit](https://github.com/kasvith/ytms/tree/798fdf0766fc1d0ad86166fef9269726a9a2c3aa/Sources/YTMKit) by Kasun Vithanage. The [MIT license](Assets/ytms-License.txt) is included. These endpoints are unofficial and can change. The player uses AVFoundation with the AAC or HLS URLs supplied by YouTube.
 - Old skins are enlarged with the `realesr-animevideov3` model, and a version trained further on generated player artwork, from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) by Xintao Wang and others. The [BSD 3-Clause license](Assets/Real-ESRGAN-License.txt) is included.
 - The [Radio Browser API](https://docs.radio-browser.info/) and the [SHOUTcast directory](https://directory.shoutcast.com/) supply station listings. No station audio is bundled.

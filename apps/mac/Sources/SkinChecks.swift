@@ -75,6 +75,7 @@
             sampleSongs()
             checkBlankSkin()
             checkScriptedParts()
+            checkPictureSkins()
             checkRowLayouts()
             checkMenuAndCard()
             checkVisualizers()
@@ -437,6 +438,54 @@
             box("M0 0Q5 10 10 0T20 0", R(0, -5, 20, 10))
             precondition(SkinShape.path("nonsense")!.isEmpty)
             print("SVG path data passed")
+        }
+
+        private func checkPictureSkins() {
+            func svg(_ width: Int, _ height: Int, _ body: String) -> String {
+                #"<svg xmlns="http://www.w3.org/2000/svg" width="\#(width)" height="\#(height)">\#(body)</svg>"#
+            }
+            let bands = svg(200, 100, ##"<rect width="200" height="100" fill="#00FF00"/><rect x="50" width="100" height="100" fill="#FF0000"/>"##)
+            for fills in [true, false] {
+                skin(##"{"name": "Drawn", "art": {"screen": {"image": "bands.svg", "fill": \##(fills)}}}"##, ["bands.svg": bands])
+                let rep = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 100, bitsPerSample: 8, samplesPerPixel: 4,
+                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+                SkinTheme.current.art["screen"]!.draw(in: R(0, 0, 100, 100))
+                NSGraphicsContext.restoreGraphicsState()
+                let edge = rgb(rep, 4, 50)
+                precondition((edge[0] > edge[1]) == fills, "A filled picture must be cut off, not stretched: \(edge)")
+            }
+            let pictures = [
+                "logo": svg(300, 300, ##"<circle cx="150" cy="150" r="60" fill="#E4002B"/>"##),
+                "gray": svg(300, 200, ##"<rect width="300" height="200" fill="#777777"/><rect width="120" height="200" fill="#999999"/>"##),
+                "black": svg(300, 200, ##"<rect width="300" height="200" fill="#000000"/>"##),
+                "white": svg(300, 200, ##"<rect width="300" height="200" fill="#FFFFFF"/>"##),
+                "bright": svg(90, 400, ##"<rect width="90" height="400" fill="#FFE94A"/><rect y="200" width="90" height="200" fill="#FFB0D8"/>"##),
+            ]
+            for (name, drawing) in pictures {
+                let file = skins.folder.appendingPathComponent(name + ".svg")
+                let folder = skins.folder.appendingPathComponent("Picture " + name)
+                try? FileManager.default.removeItem(at: folder)
+                try! Data(drawing.utf8).write(to: file)
+                _ = try! SkinMaker.make(file, name: "A \"\(name)\" skin", in: folder)
+                precondition((try? SkinMaker.make(file, name: name, in: folder)) == nil, "A skin must not be replaced")
+                let loaded = try! SkinLibrary.load(folder)
+                precondition(loaded.warnings.isEmpty, loaded.warnings.joined())
+                let pairs: [(SkinPart, SkinPart)] = [
+                    (.listInk, .list), (.playing, .list), (.selectedInk, .selection), (.digits, .display),
+                    (.keyInk, .key), (.menuInk, .menu), (.text, .body),
+                ]
+                for (ink, surface) in pairs {
+                    let front = NSColor(srgb: loaded.theme.rgb(0xffffff, ink))
+                    let back = NSColor(srgb: loaded.theme.rgb(surface.entry.reference!, surface))
+                    precondition(front.contrast(back) >= 4.4, "\(ink) on \(surface) in \(name) is \(front.contrast(back))")
+                }
+                try! FileManager.default.removeItem(at: file)
+                try! FileManager.default.removeItem(at: folder)
+            }
+            print("Any picture becomes a readable skin")
         }
 
         private func checkSkinMistakes() {

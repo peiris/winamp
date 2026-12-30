@@ -214,7 +214,7 @@ final class SkinLibrary {
             """
         _ = try SkinFile(Data(starter.utf8))
         let text = try String(contentsOf: guide, encoding: .utf8).replacing(
-            "/Applications/winamp.app", with: Bundle.main.bundlePath)
+            "/Applications/Winamp.app", with: Bundle.main.bundlePath)
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         try Data(starter.utf8).write(to: target.appendingPathComponent(SkinFile.fileName))
         try Data(text.utf8).write(to: target.appendingPathComponent("AGENTS.md"))

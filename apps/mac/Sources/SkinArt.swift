@@ -40,6 +40,7 @@ final class SkinArt {
     private let slice: [CGFloat]
     private let tile: Bool
     private let isWhole: Bool
+    private let isFilled: Bool
     let tint: Bool
     let motion: SkinMotion
     private let started = Date()
@@ -54,12 +55,13 @@ final class SkinArt {
         slice = []
         tile = false
         isWhole = false
+        isFilled = false
         tint = false
         motion = SkinMotion()
     }
     init(
         data: Data, svg: Bool, scale: CGFloat, slice: [CGFloat], tile: Bool, isWhole: Bool = false,
-        tint: Bool = false, motion: SkinMotion = SkinMotion()
+        isFilled: Bool = false, tint: Bool = false, motion: SkinMotion = SkinMotion()
     ) throws {
         var image: NSImage?
         var pixels = NSSize.zero
@@ -114,6 +116,7 @@ final class SkinArt {
         self.slice = slice.map { $0 / scale }
         self.tile = tile
         self.isWhole = isWhole
+        self.isFilled = isFilled
         self.tint = tint
         if svg {
             image?.size = NSSize(
@@ -245,8 +248,12 @@ final class SkinArt {
     private func compose(_ size: NSSize, _ width: Int, _ height: Int, _ index: Int) -> CGImage? {
         let isPlain = !tile && slice.isEmpty
         guard !tile || size.width / units.width * size.height / units.height < 100_000 else { return nil }
-        let across = isPlain ? CGFloat(width) : units.width * CGFloat(width) / size.width
-        let down = isPlain ? CGFloat(height) : units.height * CGFloat(height) / size.height
+        var across = isPlain ? CGFloat(width) : units.width * CGFloat(width) / size.width
+        var down = isPlain ? CGFloat(height) : units.height * CGFloat(height) / size.height
+        if isPlain, isFilled {
+            let zoom = max(across / pixels.width, down / pixels.height)
+            (across, down) = (pixels.width * zoom, pixels.height * zoom)
+        }
         guard let image = picture(index, fitting: NSSize(width: across, height: down)),
             let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -277,7 +284,7 @@ final class SkinArt {
                 }
             }
         } else if slice.isEmpty {
-            paint(R(0, 0, CGFloat(width), CGFloat(height)))
+            paint(R((CGFloat(width) - across) / 2, (CGFloat(height) - down) / 2, across, down))
         } else {
             // Edges are ordered top, right, bottom, left. The context's origin is at the bottom.
             func spans(

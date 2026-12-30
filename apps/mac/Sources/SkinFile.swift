@@ -94,6 +94,7 @@ struct SkinFile {
         var slice: [CGFloat] = []
         var tile = false
         var isWhole = false
+        var isFilled = false
         var tint = false
         var motion = SkinMotion()
     }
@@ -130,7 +131,7 @@ struct SkinFile {
         }
         guard let root = parsed as? [String: Any] else { throw SkinError("skin.json must hold an object") }
         if let format = root["format"] as? Int, format > 1 {
-            throw SkinError("This skin needs a newer version of winamp")
+            throw SkinError("This skin needs a newer version of Winamp")
         }
         let title = (root["name"] as? String ?? "").oneLine
         guard !title.isEmpty, title.count <= 60 else {
@@ -403,6 +404,7 @@ struct SkinFile {
                 Art(
                     name: key, image: image, scale: scale, slice: slice.map { CGFloat($0) },
                     tile: options["tile"] as? Bool ?? false, isWhole: options["whole"] as? Bool ?? false,
+                    isFilled: options["fill"] as? Bool ?? false,
                     tint: options["tint"] as? Bool ?? false,
                     motion: try readMotion(key, options)))
         }
@@ -414,7 +416,7 @@ struct SkinFile {
     private mutating func readMotion(_ key: String, _ options: [String: Any]) throws -> SkinMotion {
         func wrong(_ text: String) -> SkinError { SkinError("skin.json: art \"\(key)\" " + text) }
         let known = [
-            "image", "scale", "slice", "tile", "whole", "tint", "frames", "direction", "fps", "spin", "follow", "turn", "move",
+            "image", "scale", "slice", "tile", "whole", "fill", "tint", "frames", "direction", "fps", "spin", "follow", "turn", "move",
             "grow", "while", "loop", "smooth",
         ]
         for option in options.keys.sorted() where !known.contains(option) {
@@ -499,7 +501,7 @@ struct SkinFile {
             content.art[entry.name] = try reading(image) {
                 try SkinArt(
                     data: $0, svg: image.lowercased().hasSuffix(".svg"), scale: entry.scale,
-                    slice: entry.slice, tile: entry.tile, isWhole: entry.isWhole, tint: entry.tint,
+                    slice: entry.slice, tile: entry.tile, isWhole: entry.isWhole, isFilled: entry.isFilled, tint: entry.tint,
                     motion: entry.motion)
             }
         }

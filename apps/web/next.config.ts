@@ -41,7 +41,7 @@ const config: NextConfig = {
     { source: '/player/:path*', headers: [{ key: 'Content-Security-Policy', value: player }] },
     {
       source: image,
-      headers: [{ key: 'Content-Disposition', value: 'attachment; filename="winamp-1.0.dmg"' }],
+      headers: [{ key: 'Content-Disposition', value: 'attachment; filename="Winamp-1.0.dmg"' }],
     },
   ],
 }

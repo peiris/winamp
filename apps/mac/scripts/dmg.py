@@ -1,4 +1,4 @@
-app = "dist/winamp.app"
+app = "dist/Winamp.app"
 files = [app]
 symlinks = {"Applications": "/Applications"}
 icon = app + "/Contents/Resources/AppIcon.icns"
@@ -8,4 +8,4 @@ default_view = "icon-view"
 window_rect = ((240, 240), (600, 408))
 icon_size = 128
 text_size = 13
-icon_locations = {"winamp.app": (155, 180), "Applications": (445, 180)}
+icon_locations = {"Winamp.app": (155, 180), "Applications": (445, 180)}

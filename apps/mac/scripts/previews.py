@@ -77,11 +77,11 @@ if __name__ == "__main__":
         ["Winamp Modern", "Graphite", "Ocean", "Copper", "Moss", "Violet"],
     ]
     assert sorted(names) == sorted(name for group in pages for name in group)
-    writer.add_metadata({"/Title": "winamp color themes"})
+    writer.add_metadata({"/Title": "Winamp color themes"})
     for page_index, group in enumerate(pages):
         rows = (len(group) + 1) // 2
         sheet = writer.add_blank_page(width=732, height=8 + rows * 288)
-        title = f"Winamp 5 Modern · Part {page_index + 1}" if page_index < 4 else "winamp"
+        title = f"Winamp 5 Modern · Part {page_index + 1}" if page_index < 4 else "Winamp"
         writer.add_outline_item(title=title, page_number=page_index)
         for index, name in enumerate(group):
             page = export(f"theme-{names.index(name)}")

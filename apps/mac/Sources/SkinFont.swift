@@ -142,6 +142,7 @@ struct SkinLine {
         }
     }
     func draw(x: CGFloat, midY: CGFloat, ink: NSColor) {
+        SkinPreview.read(text, R(x, midY - size / 2, width, size), ink)
         switch font {
         case .glyphs(let glyphs): glyphs.draw(text, at: P(x: x, y: midY - size / 2), scale: scale, ink: ink)
         case .letters:

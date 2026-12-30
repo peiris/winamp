@@ -2,11 +2,12 @@ import AVFoundation
 import AppKit
 import Carbon
 
+AgentSkill.begin()
 Lockdown.begin()
 LyricSheet.matchIfRequested()
 let application = NSApplication.shared
 let app = App()
-application.setActivationPolicy(SkinPreview.isRequested ? .prohibited : .regular)
+application.setActivationPolicy(SkinPreview.isRequested || SkinMaker.isRequested ? .prohibited : .regular)
 application.delegate = app
 application.run()
 
@@ -18,7 +19,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     #endif
     var prefs = Settings()
     static let startWidth: CGFloat = 425
-    let main = AmpWindow("winamp", NSSize(width: startWidth, height: 197))
+    let main = AmpWindow("Winamp", NSSize(width: startWidth, height: 197))
     let lib = AmpWindow("Media Library", NSSize(width: startWidth, height: 419))
     let list = AmpWindow("Playlist Editor", NSSize(width: startWidth, height: 318))
     let video = AmpWindow("Video", VideoView.normalSize)
@@ -29,8 +30,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let music = YouTubeMusic()
     let offline = OfflineLibrary()
     let catalog = Catalog()
-    let notifier = Notifier()
     let appleMusic = AppleMusic()
+    let notifier = Notifier()
     let lyrics = Lyrics()
     var fullscreen: FullscreenWindow?
     var videoWanted = false
@@ -99,6 +100,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SkinPreview.isRequested { exit(SkinPreview.run()) }
+        if SkinMaker.isRequested { exit(SkinMaker.run()) }
         if !testing { moveOldFolder() }
         if !testing, let data = try? Data(contentsOf: settingsURL),
             let restored = try? JSONDecoder.saved.decode(Settings.self, from: data)

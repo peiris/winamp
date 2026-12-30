@@ -9,18 +9,28 @@ This guide is written for AI agents and for people working by hand. A skin is a 
 3. To look at the result, render every window to one image and open it:
 
    ```sh
-   "/Applications/winamp.app/Contents/MacOS/winamp" --skin-preview "<skin folder>" /tmp/skin-preview.png
+   "/Applications/Winamp.app/Contents/MacOS/Winamp" --skin-preview "<skin folder>" /tmp/skin-preview.png
    ```
 
-   The command prints errors, unknown names and pictures that take too much space, and exits with status 1 if the skin cannot load. Run it after each round of changes and check the picture for unreadable text, stretched artwork and parts that no longer match. The picture is large, so crop or shrink it to look at one window at a time.
+   The command prints errors, unknown names and pictures that take too much space. Lines that start with `Problem:` name text that is hard to read against what is really behind it, and controls that are missing or look the same on and off. It exits with status 1 if there are problems or the skin cannot load. Run it after each round of changes and check the picture for stretched artwork and parts that no longer match. The picture is large, so crop or shrink it to look at one window at a time.
 
-   It also writes `/tmp/skin-preview-parts.png`, which shows each part the skin draws in every state, and prints `Standard look:` with the parts in the preview that the skin leaves alone. For a skin that should not look like Winamp Modern anywhere, work through that list. The previews are stills: `s.time` is 1, events and timers do not run, and `g.content()` leaves the parts sheet empty.
+   It also writes `/tmp/skin-preview-player.png`, a closer look at the main window and the playlist, and `/tmp/skin-preview-parts.png`, which shows each part the skin draws in every state, and prints `Standard look:` with the parts in the preview that the skin leaves alone. For a skin that should not look like Winamp Modern anywhere, work through that list. The previews are stills: `s.time` is 1, events and timers do not run, and `g.content()` leaves the parts sheet empty.
 
    To see every part with its size, state and words, add `draw("*", (g, s) => { log(s); g.content(); });` to a script for one run.
 
 **Options → Skins → Pick a Part** lets someone click anything in the player to copy its art name, color names, size and position. When a request includes that text, change the named part.
 
 Start with colors, since four or five of them restyle the whole player. Then add artwork where the skin needs its own shapes or materials. Prefer SVG, which stays sharp at every size. Use [code](#draw-any-part) for anything that depends on a state, a value or the music.
+
+### Start from a picture
+
+```sh
+"/Applications/Winamp.app/Contents/MacOS/Winamp" --skin-from-image photo.jpg "Skin name" "<new folder>"
+```
+
+This makes a finished skin from any picture, SVG included. It takes the colors from the picture, puts it behind every window and keeps the text readable. Then change whatever should be different.
+
+The player gives the agents on your Mac a skill with these steps, so you can ask for a skin in any new chat. **Options → Skins → Let AI Agents Make Skins** turns this off.
 
 ## skin.json
 
@@ -125,11 +135,12 @@ For small icons, lettering and flat colors use `cwebp -lossless -m 6` instead, w
 | `image` | Path to the file |
 | `slice` | `[top, right, bottom, left]` in image pixels. These edges keep their size while the middle stretches. Use it for frames and for anything that changes width |
 | `tile` | `true` repeats the image. Use it for textures |
+| `fill` | `true` covers the part without stretching, by cutting off what sticks out. Use it for photos behind windows |
 | `whole` | `true` keeps a scroll handle at the proportions of its image. Otherwise its length shows how much of the list is visible |
 | `tint` | `true` paints the image in the color the player uses for that icon, so one picture works in every state. For icons, stars and menu icons |
 | `scale` | Image pixels per player unit for `slice` and `tile`. Use `2` for artwork drawn at double size. The default is `1` |
 
-[Motion](#motion) lists the options for animation. Without `slice` or `tile`, the image stretches to fill the part, so draw it with the same proportions as the part.
+[Motion](#motion) lists the options for animation. Without `slice`, `tile` or `fill`, the image stretches to fill the part, so draw it with the same proportions as the part.
 
 ### Names
 
@@ -569,7 +580,7 @@ Bars, rings and glowing trails are only one kind of visualizer. Pick an idea tha
 | Simulations, needles with weight, palettes that change over a still picture | `finish` |
 | Sparks, crowds, solid 3D shapes, ribbons | `point` |
 
-The player's own visualizers are written this way. Read them as examples in `/Applications/winamp.app/Contents/Resources/Visualizers`, which is a skin folder of its own: `random-intelligent.metal` (palette and ribbon), `stereo-voiceprint.metal` (history), `dot-fountain.metal` (particles), `spectrum-3d.metal` (solid boxes), `vu-meters.metal` (needles with weight) and `trippy-picture.metal` (cover art).
+The player's own visualizers are written this way. Read them as examples in `/Applications/Winamp.app/Contents/Resources/Visualizers`, which is a skin folder of its own: `random-intelligent.metal` (palette and ribbon), `stereo-voiceprint.metal` (history), `dot-fountain.metal` (particles), `spectrum-3d.metal` (solid boxes), `vu-meters.metal` (needles with weight) and `trippy-picture.metal` (cover art).
 
 ### Pictures
 

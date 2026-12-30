@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-const app = 'winamp-mac'
+const app = 'Winamp'
 const menus = ['File', 'Edit', 'Play', 'Options', 'View', 'Help']
 const clock = { weekday: 'Sat', month: 'Dec', day: 26, time: '16:13' }
 

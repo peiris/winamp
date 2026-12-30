@@ -397,7 +397,7 @@ static int open_stream(Codec *c, const char *address, bool pictures) {
   AVDictionary *options = NULL;
   av_dict_set(&options, "protocol_whitelist", remote ? "http,https,tcp,tls" : "file", 0);
   if (remote) {
-    av_dict_set(&options, "user_agent", "winamp/1.0", 0);
+    av_dict_set(&options, "user_agent", "Winamp/1.0", 0);
     av_dict_set(&options, "tls_verify", "1", 0);
     av_dict_set(&options, "rw_timeout", "15000000", 0);
     av_dict_set(&options, "reconnect", "1", 0);

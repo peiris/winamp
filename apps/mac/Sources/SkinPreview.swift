@@ -1,7 +1,7 @@
 import AVFoundation
 import AppKit
 
-// winamp --skin-preview <skin folder> <output.png> lets an agent see its work.
+// Winamp --skin-preview <skin folder> <output.png> lets an agent see its work.
 enum SkinPreview {
     static let flag = "--skin-preview"
     static let isRequested = CommandLine.arguments.contains(flag)
@@ -9,7 +9,7 @@ enum SkinPreview {
     static func run() -> Int32 {
         let arguments = CommandLine.arguments
         guard let start = arguments.firstIndex(of: flag), arguments.count == start + 3 else {
-            print("Usage: winamp \(flag) <skin folder> <output.png>")
+            print("Usage: Winamp \(flag) <skin folder> <output.png>")
             return 2
         }
         do {
@@ -40,16 +40,22 @@ enum SkinPreview {
             app.script = SkinScript(theme)
             let output = URL(fileURLWithPath: arguments[start + 2])
             for visual in theme.visualizers { _ = try SkinShader.compile(visual).get() }
-            try render().write(to: output, options: .atomic)
-            print("Wrote " + output.path)
-            if let sheet = try partSheet() {
-                let name = output.deletingPathExtension().lastPathComponent + "-parts.png"
-                let place = output.deletingLastPathComponent().appendingPathComponent(name)
-                try sheet.write(to: place, options: .atomic)
+            isReading = true
+            let sheets = try render()
+            isReading = false
+            func write(_ data: Data, _ suffix: String) throws {
+                let name = output.deletingPathExtension().lastPathComponent + suffix + ".png"
+                let place = suffix.isEmpty ? output : output.deletingLastPathComponent().appendingPathComponent(name)
+                try data.write(to: place, options: .atomic)
                 print("Wrote " + place.path)
             }
+            try write(sheets.all, "")
+            try write(sheets.player, "-player")
+            if let sheet = try partSheet() { try write(sheet, "-parts") }
             print("Standard look: " + (missed.isEmpty ? "nothing" : missed.sorted().joined(separator: ", ")))
-            return 0
+            let problems = problems(theme)
+            for problem in problems { print("Problem: " + problem) }
+            return problems.isEmpty ? 0 : 1
         } catch {
             print("Error: " + error.localizedDescription)
             return 1
@@ -72,6 +78,79 @@ enum SkinPreview {
         let key = id.map { family + "." + SkinArt.alias($0) } ?? family
         if let old = seen[key], old.size.width * old.size.height >= size.width * size.height { return }
         seen[key] = Seen(family: family, id: id, size: size, state: state())
+    }
+    // Compares each piece of text with the pixels it is about to cover, wherever they came from.
+    private struct Word {
+        let text: String
+        let ink: String
+        let contrast: CGFloat
+        let place: String
+        let center: P
+    }
+    private static var words: [Word] = []
+    private static var isReading = false
+    // Text on a layer of its own has other coordinates and can't be compared with what is under the layer.
+    static var isLayered = false
+    static func read(_ text: String, _ rect: R, _ ink: NSColor) {
+        // Faded ink marks what can't be used right now.
+        guard isRequested, isReading, !isLayered, !text.isEmpty, ink.alphaComponent > 0.6, let cg = NSGraphicsContext.current?.cgContext, let data = cg.data
+        else { return }
+        let area = rect.applying(cg.deviceMatrix).intersection(R(0, 0, CGFloat(cg.width), CGFloat(cg.height)))
+        // A row that is half scrolled out of a list can't be read in any skin.
+        let shown = rect.intersection(cg.boundingBoxOfClipPath)
+        guard area.width >= 2, area.height >= 2, shown.height >= rect.height * 0.9 else { return }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        var levels = [CGFloat]()
+        for row in 0..<6 {
+            for column in 0..<24 {
+                let x = min(cg.width - 1, Int(area.minX + area.width * (CGFloat(column) + 0.5) / 24))
+                let y = min(cg.height - 1, Int(area.minY + area.height * (CGFloat(row) + 0.5) / 6))
+                let p = bytes + y * cg.bytesPerRow + x * 4
+                let behind = NSColor(
+                    srgbRed: CGFloat(p[0]) / 255, green: CGFloat(p[1]) / 255, blue: CGFloat(p[2]) / 255, alpha: 1)
+                let front = ink.usingColorSpace(.sRGB) ?? ink
+                let seen = behind.blended(withFraction: front.alphaComponent, of: front.withAlphaComponent(1)) ?? front
+                levels.append(seen.contrast(behind))
+            }
+        }
+        levels.sort()
+        let view = Surface.painting
+        let window = view.map { $0.skinWindow?.rawValue ?? "dialog" } ?? "menu"
+        let word = Word(
+            text: text, ink: ink.hex, contrast: levels[levels.count / 5], place: window, center: P(x: area.midX, y: area.midY))
+        // Text with a shadow is drawn twice in nearly the same place, and the last one is what people read.
+        if let last = words.last, last.text == text, hypot(last.center.x - area.midX, last.center.y - area.midY) < 6 {
+            words.removeLast()
+        }
+        words.append(word)
+    }
+    private static func problems(_ theme: SkinTheme) -> [String] {
+        var groups = [String: [Word]]()
+        for word in words where word.contrast < 1.95 { groups[word.place + word.ink, default: []].append(word) }
+        var found = groups.values.map { group -> (contrast: CGFloat, text: String) in
+            var names = [String]()
+            for word in group where !names.contains(word.text) { names.append(word.text) }
+            let worst = group.map(\.contrast).min()!
+            let examples = names.prefix(3).map { "\"\($0)\"" }.joined(separator: ", ")
+            let rest = names.count > 3 ? " and \(names.count - 3) more" : ""
+            return (
+                worst,
+                "Text in \(group[0].ink) is hard to read in the \(group[0].place) window: \(examples)\(rest). "
+                    + String(format: "Its contrast is %.1f, and it needs 3", worst)
+            )
+        }.sorted { $0 < $1 }.map(\.text)
+        if let layout = theme.layouts[.player] {
+            let parts = Set(layout.parts.map(\.name))
+            for (name, use, actions) in [("transport.play", "play", ["play"]), ("windowKey.close", "close the player", ["close", "quit"])]
+            where !parts.contains(name) && !layout.parts.contains(where: { actions.contains($0.action ?? "") }) {
+                found.append("The main window has no way to \(use). Add \(name) to its layout")
+            }
+            for name in ["panelKey.shuffle", "panelKey.repeat", "key.mute", "key.eq"]
+            where parts.contains(name) && theme.art[name] != nil && theme.art[name + ":on"] == nil {
+                found.append("\(name) looks the same on and off. Add \(name):on")
+            }
+        }
+        return found
     }
     static func miss(_ name: String) { if isRequested && !isDrawingSheet { missed.insert(name) } }
 
@@ -199,7 +278,7 @@ enum SkinPreview {
         app.spectrum.update(input: window)
     }
 
-    private static func render() throws -> Data {
+    private static func render() throws -> (all: Data, player: Data) {
         app.playlist.selected = IndexSet(integer: 3)
         app.playlist.hover = "row2"
         app.library.hover = "row3"
@@ -361,22 +440,24 @@ enum SkinPreview {
             [jump, details, rules, message, files].map { view in { dialog(view, at: $0) } }
             + stills.map { image in { still(image, at: $0) } }
         let gap: CGFloat = 10
-        let columns = [left, right, third]
-        let sizes = columns.map { $0.map { $0(nil) } }
-        let widths = sizes.map { $0.map(\.width).max()! }
-        let canvas = NSSize(
-            width: widths.reduce(gap) { $0 + $1 + gap },
-            height: sizes.map { $0.reduce(gap) { $0 + $1.height + gap } }.max()!)
-        return try picture(canvas) {
-            var x = gap
-            for (i, column) in columns.enumerated() {
-                var y = gap
-                for (paint, size) in zip(column, sizes[i]) {
-                    _ = paint(P(x: x, y: y))
-                    y += size.height + gap
+        func sheet(_ columns: [[(P?) -> NSSize]]) throws -> Data {
+            let sizes = columns.map { $0.map { $0(nil) } }
+            let widths = sizes.map { $0.map(\.width).max()! }
+            let canvas = NSSize(
+                width: widths.reduce(gap) { $0 + $1 + gap },
+                height: sizes.map { $0.reduce(gap) { $0 + $1.height + gap } }.max()!)
+            return try picture(canvas) {
+                var x = gap
+                for (i, column) in columns.enumerated() {
+                    var y = gap
+                    for (paint, size) in zip(column, sizes[i]) {
+                        _ = paint(P(x: x, y: y))
+                        y += size.height + gap
+                    }
+                    x += widths[i] + gap
                 }
-                x += widths[i] + gap
             }
         }
+        return (try sheet([left, right, third]), try sheet([[left[0], left[1]], [left[2]]]))
     }
 }

@@ -394,7 +394,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                         string:
                             "https://\(server).api.radio-browser.info/json/stations/topclick/500?hidebroken=true"
                     )!)
-                request.setValue("winamp/1.0", forHTTPHeaderField: "User-Agent")
+                request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
                 request.timeoutInterval = 8
                 stations = (try? await Self.readStations(request)) ?? []
                 if !stations.isEmpty { break }

@@ -89,6 +89,7 @@ enum SkinType {
         guard let path = headings[name], let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.saveGState()
         ctx.translateBy(x: floor(rect.midX - path.boundingBoxOfPath.width / 2), y: rect.minY + 3.5)
+        SkinPreview.read(name, path.boundingBoxOfPath, .menuInk)
         ctx.setFillColor(NSColor.menuInk.cgColor)
         ctx.addPath(path)
         ctx.fillPath()
@@ -242,6 +243,7 @@ struct TickerLine {
         }
         ctx.saveGState()
         ctx.translateBy(x: x.rounded(), y: floor(midY - (shaded ? 4 : 5.5)))
+        SkinPreview.read(title, path.boundingBoxOfPath, ink)
         // At fractional zoom, preserve each column's coverage. Rounding every
         // edge to whole pixels can make one stem twice the weight of its neighbor.
         ctx.setFillColor(ink.cgColor)
@@ -299,6 +301,7 @@ extension SkinType {
         let scale = min(1, r.width / max(1, x - 1))
         ctx.translateBy(x: (r.midX - (x - 1) * scale / 2).rounded(), y: (r.midY - 3).rounded())
         ctx.scaleBy(x: scale, y: 1)
+        SkinPreview.read(text, path.boundingBoxOfPath, ink)
         ctx.setFillColor(ink.cgColor)
         ctx.addPath(path)
         ctx.fillPath()

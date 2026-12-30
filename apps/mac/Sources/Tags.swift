@@ -649,7 +649,7 @@ struct TagFile {
 }
 
 private struct Comments {
-    var vendor = Data("winamp".utf8)
+    var vendor = Data("Winamp".utf8)
     var list: [(key: String, value: String)] = []
     init(_ source: Data) {
         let data = Data(source)

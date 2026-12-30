@@ -22,7 +22,7 @@ enum Shoutcast {
             timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.setValue("winamp/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
         request.httpBody = Data(("query=" + (text.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")).utf8)
         let (data, response) = try await Download.run(request, limit: 5_000_000)

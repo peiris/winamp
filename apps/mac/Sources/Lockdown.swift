@@ -13,12 +13,12 @@ enum Lockdown {
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "sandbox_init"),
             let program = Bundle.main.executablePath.map(real)
         else {
-            NSLog("winamp runs without its lockdown")
+            NSLog("Winamp runs without its lockdown")
             return
         }
         let failed = unsafeBitCast(symbol, to: Start.self)(rules(program), 0, nil) != 0
         // A lyrics helper inherits the rules of the player that started it and can't set them again.
-        if failed, !CommandLine.arguments.contains(LyricSheet.flag) { NSLog("winamp runs without its lockdown") }
+        if failed, !CommandLine.arguments.contains(LyricSheet.flag) { NSLog("Winamp runs without its lockdown") }
     }
 
     // Foundation hides the /private at the start of a path, and the rules need it.

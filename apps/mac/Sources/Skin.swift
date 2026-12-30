@@ -52,6 +52,11 @@ func label(
     let str = NSAttributedString(
         string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
     let shift = max(0, floor((rect.height - str.size().height) / 2))
+    if SkinPreview.isRequested {
+        let width = min(rect.width, str.size().width)
+        let x = center ? rect.midX - width / 2 : rect.minX
+        SkinPreview.read(text, R(x, rect.minY + shift, width, min(rect.height, str.size().height)), color)
+    }
     str.draw(in: R(rect.minX, rect.minY + shift, rect.width, rect.height - shift))
 }
 

@@ -81,12 +81,12 @@ import Foundation
             saved.migratePlayerScale()
             precondition(saved.scale == scale)
         }
-        prefs.frames = ["WinAmp-mac": "old", "Video": "video"]
+        prefs.frames = ["winamp": "old", "Video": "video"]
         prefs.migrateMainWindowTitle()
-        precondition(prefs.frames == ["winamp": "old", "Video": "video"])
+        precondition(prefs.frames == ["Winamp": "old", "Video": "video"])
         prefs.frames["WinAmp-mac"] = "stale"
         prefs.migrateMainWindowTitle()
-        precondition(prefs.frames == ["winamp": "old", "Video": "video"])
+        precondition(prefs.frames == ["Winamp": "old", "Video": "video"])
         prefs.queue = q
         prefs.bookmarks = tracks
         prefs.volume = 36

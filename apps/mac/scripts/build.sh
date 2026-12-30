@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="${OUTPUT_DIR:-dist}/winamp.app"
+app="${OUTPUT_DIR:-dist}/Winamp.app"
 res="$app/Contents/Resources"
 scripts/codecs.sh
 rm -rf "$app"
@@ -14,9 +14,9 @@ cp Info.plist "$app/Contents/"
 cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Assets/ColorThemes.json Assets/ytms-License.txt \
   Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin \
   SKINS.md "$res/"
-cp -R Assets/Visualizers "$res/"
+cp -R Assets/Visualizers AgentSkill "$res/"
 {
-  echo "winamp uses FFmpeg 9.1, libopenmpt 0.8.11 and Game_Music_Emu 0.6.6, built by scripts/codecs.sh into"
+  echo "Winamp uses FFmpeg 9.1, libopenmpt 0.8.11 and Game_Music_Emu 0.6.6, built by scripts/codecs.sh into"
   echo "Contents/Frameworks/libcodecs.dylib. That script names the source of each one and can rebuild the library."
   for file in openmpt-0.8.11/LICENSE gme-0.6.6/license.txt ffmpeg-9.1/COPYING.LGPLv2.1; do
     printf '\n\n%s\n\n' "$file"
@@ -37,8 +37,8 @@ for arch in arm64 x86_64; do
   pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
-lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/winamp"
-strip -x "$app/Contents/MacOS/winamp"
+lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/Winamp"
+strip -x "$app/Contents/MacOS/Winamp"
 identity=$(security find-identity -v -p codesigning | grep -o 'Developer ID Application: .*(2DRA3464QW)' | head -1 || true)
 if [ -n "$identity" ]; then
   codesign --force --options runtime --timestamp --sign "$identity" "$library"

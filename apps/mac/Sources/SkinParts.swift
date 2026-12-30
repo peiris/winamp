@@ -185,10 +185,12 @@ extension Surface {
         cg?.saveGState()
         if opacity < 1 {
             cg?.setAlpha(opacity)
+            SkinPreview.isLayered = true
             cg?.beginTransparencyLayer(auxiliaryInfo: nil)
         }
         paint(part)
         if opacity < 1 { cg?.endTransparencyLayer() }
+        SkinPreview.isLayered = false
         cg?.restoreGState()
     }
 

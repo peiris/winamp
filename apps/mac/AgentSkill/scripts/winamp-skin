@@ -1,0 +1,123 @@
+#!/bin/bash
+# Makes, checks and installs skins for Winamp for Mac.
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+skins="$HOME/Library/Application Support/winamp/Skins"
+
+fail() { echo "Error: $*" >&2; exit 1; }
+outside() {
+  fail "A sandbox keeps this command away from the player. Nothing is wrong with the skin. Run the same command again outside the sandbox with escalated permissions, and ask the person to allow $here/winamp-skin for the rest of the chat. Don't build the skin some other way."
+}
+
+usage() {
+  cat >&2 <<'TEXT'
+Usage:
+  winamp-skin new <picture> "<skin name>"   Make a finished skin from a picture (PNG, JPEG, HEIC, WebP, GIF or SVG)
+  winamp-skin check <skin folder>           Look for problems and write preview pictures
+  winamp-skin install <skin folder>         Check the skin, then install it and switch the player to it
+  winamp-skin list                          Name the installed skins
+  winamp-skin edit "<installed skin>"       Copy an installed skin to a work folder to change it
+TEXT
+  exit 2
+}
+
+find_app() {
+  local app running
+  running="$(ps -axo comm= | grep -m1 '/[Ww]inamp.app/Contents/MacOS/[Ww]inamp$' | sed 's|/Contents/MacOS/[Ww]inamp$||')"
+  for app in "${WINAMP_APP:-}" "$(cat "$here/../winamp-app" 2>/dev/null)" /Applications/Winamp.app \
+    "$HOME/Applications/Winamp.app" "$running" \
+    "$(mdfind "kMDItemCFBundleIdentifier == 'com.khpeiris.winamp'" 2>/dev/null | head -1)"; do
+    [ -n "$app" ] && [ -x "$app/Contents/MacOS/Winamp" ] || continue
+    if grep -aq -e '--skin-from-image' "$app/Contents/MacOS/Winamp"; then echo "$app"; return; fi
+    local old="$app"
+  done
+  [ -n "${old:-}" ] && fail "$old is too old to make skins this way. Ask the person to update it from https://winamp-mac.vercel.app"
+  fail "Winamp for Mac is not installed. Ask the person to get it from https://winamp-mac.vercel.app"
+}
+
+name_of() {
+  [ -f "$1/skin.json" ] || fail "There is no skin.json in $1"
+  plutil -extract name raw -o - "$1/skin.json" 2>/dev/null || fail "skin.json in $1 is not valid JSON or has no name: $(plutil -convert xml1 -o /dev/null "$1/skin.json" 2>&1)"
+}
+folder_name() { printf '%s' "$1" | tr '/:' '--' | sed -E 's/^[. ]+//; s/[. ]+$//'; }
+work_folder() {
+  local base folder n=2
+  base="${TMPDIR:-/tmp}"; base="${base%/}/winamp-skins"
+  folder="$base/$(folder_name "$1")"
+  while [ -e "$folder" ]; do folder="$base/$(folder_name "$1") $n"; n=$((n + 1)); done
+  mkdir -p "$base" || fail "Can't write to $base"
+  echo "$folder"
+}
+
+new() {
+  local picture="$1" name="$2" folder copy status
+  [ -f "$picture" ] || fail "There is no picture at $picture"
+  [ -n "${name// /}" ] && [ "${#name}" -le 60 ] || fail "The name must have 1 to 60 characters"
+  folder="$(work_folder "$name")" || exit 1
+  # The player can't read hidden folders, where agents keep attached pictures.
+  copy="$(mktemp -d)" || exit 1
+  cp "$picture" "$copy/picture.${picture##*.}" || fail "Can't read $picture"
+  "$app/Contents/MacOS/Winamp" --skin-from-image "$copy/picture.${picture##*.}" "$name" "$folder"
+  status=$?
+  rm -rf "$copy"
+  [ $status -gt 2 ] && outside
+  [ $status -eq 0 ] || exit 1
+  check "$folder"
+}
+
+check() {
+  local folder status
+  folder="$(cd "$1" 2>/dev/null && pwd)" || fail "There is no folder at $1"
+  name_of "$folder" >/dev/null || exit 1
+  "$app/Contents/MacOS/Winamp" --skin-preview "$folder" "$folder-preview.png" | grep -v -e '^Standard look:' -e '^Wrote '
+  status=${PIPESTATUS[0]}
+  [ "$status" -gt 2 ] && outside
+  if [ -f "$folder-preview.png" ]; then
+    sips -Z 2000 "$folder-preview.png" >/dev/null 2>&1
+    echo "Main window and playlist: $folder-preview-player.png"
+    echo "Every window: $folder-preview.png"
+  fi
+  [ "$status" -eq 0 ] && echo "The skin works." || echo "The skin has problems to fix."
+  return "$status"
+}
+
+install() {
+  local folder name package target
+  folder="$(cd "$1" 2>/dev/null && pwd)" || fail "There is no folder at $1"
+  name="$(name_of "$folder")" || exit 1
+  check "$folder" || fail "Fix the problems above, then install again"
+  package="$(dirname "$folder")/$(folder_name "$name").wampskin"
+  rm -f "$package"
+  (cd "$folder" && zip -qrX "$package" . -x '.*' -x '*/.*' -x AGENTS.md) || fail "Can't write $package"
+  target="$skins/$(folder_name "$name")/skin.json"
+  open -a "$app" "$package" || outside
+  for _ in $(seq 1 120); do
+    if cmp -s "$folder/skin.json" "$target"; then
+      echo "Installed \"$name\". The player is using it now. To share it: $package"
+      return 0
+    fi
+    sleep 0.25
+  done
+  fail "The player opened but did not install the skin within 30 seconds. The person may need to answer a message in the player. The skin file is $package"
+}
+
+edit() {
+  local source="$skins/$(folder_name "$1")" folder
+  [ -f "$source/skin.json" ] || { list >&2; fail "There is no installed skin named $1"; }
+  folder="$(work_folder "$1")" || exit 1
+  cp -R "$source" "$folder" || fail "Can't copy $source"
+  echo "Change the files in $folder, then install it. It replaces the skin with the same name."
+}
+list() { for skin in "$skins"/*/skin.json; do [ -f "$skin" ] && basename "$(dirname "$skin")"; done; }
+
+[ "$(uname)" = Darwin ] || fail "Winamp for Mac skins can only be made on the person's Mac"
+# Codex sets this in its sandbox, where the player can't draw or be opened.
+[ -n "${CODEX_SANDBOX:-}" ] && outside
+command="${1:-}"
+case "$command:$#" in
+  new:3) app="$(find_app)" || exit 1; new "$2" "$3" ;;
+  check:2 | install:2) app="$(find_app)" || exit 1; "$command" "$2" ;;
+  edit:2) edit "$2" ;;
+  list:1) list ;;
+  *) usage ;;
+esac
