@@ -1,6 +1,6 @@
 # winamp guide
 
-[Download and installation](README.md#how-to-install) · [Controls](#controls) · [Build and test](#build-and-test)
+[Download and installation](../../README.md#how-to-install) · [Controls](#controls) · [Build and test](#build-and-test)
 
 An independent macOS player based on the silver and blue Winamp Modern interface. Built in Swift with AppKit and AVFoundation. The minimum deployment target is macOS 14.
 
@@ -120,7 +120,7 @@ Choose them under **Options → Visualization**, or right-click the picture in t
 
 ## Build and test
 
-Run these from the project root on macOS with Xcode 26 or newer installed.
+Run these from `apps/mac` on macOS with Xcode 26 or newer installed.
 
 ```sh
 scripts/build.sh
@@ -136,21 +136,30 @@ To regenerate the zoomable previews, run `scripts/check.sh --previews` and then 
 
 ### Public download page
 
-[winamp](https://winamp-mac.vercel.app/) is a static site in `site/`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
+[winamp](https://winamp-mac.vercel.app/) is a Next.js site in `apps/web`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
 
-To preview the page with a fresh build, install [pipx](https://pipx.pypa.io/) and run these commands from the repository root. `scripts/dmg.py` lays out the disk image window.
+To work on the page, install Node.js and [pnpm](https://pnpm.io/), then run `pnpm install` and `pnpm dev` from the repository root.
+
+To add a fresh build to the page, install [pipx](https://pipx.pypa.io/) and run these commands from `apps/mac`. `scripts/dmg.py` lays out the disk image window.
 
 ```sh
 scripts/build.sh
 pipx run dmgbuild==2.0.0 -s scripts/dmg.py winamp dist/winamp.dmg
 scripts/notarize.sh
 scripts/site.sh
-python3 -m http.server 8080 --bind 127.0.0.1 --directory .build/website/winamp
 ```
 
 `scripts/build.sh` signs with the Developer ID certificate of team 2DRA3464QW when it is in the keychain, and ad hoc otherwise. `scripts/notarize.sh` needs that certificate and an app-specific password, stored once with `xcrun notarytool store-credentials winamp --team-id 2DRA3464QW`.
 
-The staging script checks the signature, version, build number and architectures of the app in the disk image. Build 21 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `site/index.html` and `site/vercel.json`. Deploy only `.build/website/winamp` to the Vercel project `peiris/winamp`. The disk image and app stay out of Git.
+`scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. Build 21 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `apps/web/app/page.tsx` and `apps/web/next.config.ts`. The disk image and app stay out of Git.
+
+Deploy the page to the Vercel project `peiris/winamp` from `apps/web`. Building it here includes the disk image, which Git ignores.
+
+```sh
+vercel pull --environment production
+vercel build --prod
+vercel deploy --prebuilt --prod
+```
 
 ### Adaptive app icon
 

@@ -1,8 +1,7 @@
 #!/bin/bash
-# Stage only the public page and verified release in the ignored build folder.
+# Check the release and copy it into the website.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=.build/website/winamp
 image=dist/winamp.dmg
 volume=$(mktemp -d)
 trap 'hdiutil detach -quiet "$volume" || true; rmdir "$volume"' EXIT
@@ -13,7 +12,4 @@ test "$(readlink "$volume/Applications")" = /Applications
 test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 21
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 1.0
 lipo "$app/Contents/MacOS/winamp" -verify_arch arm64 x86_64
-mkdir -p "$out"
-rsync -a --delete --exclude .DS_Store --exclude .vercel --exclude winamp-1.0.dmg site/ "$out/"
-cp "$image" "$out/winamp-1.0.dmg"
-echo "$PWD/$out"
+cp "$image" ../web/public/winamp-1.0.dmg

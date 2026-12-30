@@ -1,6 +1,6 @@
 @font-face {
   font-family: Inter;
-  src: url("fonts/inter.woff2") format("woff2");
+  src: url("/fonts/inter.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
@@ -103,7 +103,7 @@ h1 {
   container-type: inline-size;
   border: 10px solid #1d1d1f;
   border-radius: 28px;
-  background: url("assets/desktop.webp") left / cover;
+  background: url("/assets/desktop.webp") left / cover;
   box-shadow: 0 24px 48px -20px #14203059;
 }
 .screens { display: grid; place-items: center; height: 100%; padding-bottom: 3cqi }

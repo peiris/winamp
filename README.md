@@ -1,22 +1,22 @@
 <h1 align="center">
-  <img src="site/assets/bolt.svg" width="36" height="36" alt="" align="center">
+  <img src="apps/web/public/assets/bolt.svg" width="36" height="36" alt="" align="center">
   Winamp for Mac
 </h1>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/music-dark.svg"><img src="site/assets/music.svg" width="16" height="16" alt="" align="center"></picture> Local music, <img src="site/assets/youtube.svg" width="20" height="14" alt="" align="center"> YouTube, and <picture><source media="(prefers-color-scheme: dark)" srcset="Docs/radio-dark.svg"><img src="site/assets/radio.svg" width="16" height="16" alt="" align="center"></picture> internet radio.
+  <picture><source media="(prefers-color-scheme: dark)" srcset="apps/mac/Docs/music-dark.svg"><img src="apps/web/public/assets/music.svg" width="16" height="16" alt="" align="center"></picture> Local music, <img src="apps/web/public/assets/youtube.svg" width="20" height="14" alt="" align="center"> YouTube, and <picture><source media="(prefers-color-scheme: dark)" srcset="apps/mac/Docs/radio-dark.svg"><img src="apps/web/public/assets/radio.svg" width="16" height="16" alt="" align="center"></picture> internet radio.
 </p>
 
 <p align="center">
-  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.dmg"><img src="Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
+  <a href="https://winamp-mac.vercel.app/winamp-mac-1.0.dmg"><img src="apps/mac/Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
   macOS 14 or later, Apple silicon or Intel
 </p>
 
 <p align="center">
   <a href="https://winamp-mac.vercel.app/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="Docs/showcase-dark.webp">
-      <img src="Docs/showcase-light.webp" width="100%" alt="Winamp for Mac with the 10-band equalizer, Playlist Editor, and YouTube search open">
+      <source media="(prefers-color-scheme: dark)" srcset="apps/mac/Docs/showcase-dark.webp">
+      <img src="apps/mac/Docs/showcase-light.webp" width="100%" alt="Winamp for Mac with the 10-band equalizer, Playlist Editor, and YouTube search open">
     </picture>
   </a>
 </p>
@@ -38,7 +38,7 @@ Build 21 is ad hoc signed and hasn’t been notarized by Apple. If macOS blocks 
 
 ## Make your own skin
 
-Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins and MacAmp `.msz` HD skins install the same way. See the [skin guide](SKINS.md).
+Choose **Options → Skins → New Skin…** and describe what you want to your AI agent, or edit the skin yourself. Share it as a `.wampskin` file. Double-click one or drop it on the player to install it. Old Winamp `.wsz` and `.wal` skins and MacAmp `.msz` HD skins install the same way. See the [skin guide](apps/mac/SKINS.md).
 
 ## A tribute to Winamp, not the official app
 
@@ -50,6 +50,6 @@ Looking for the official Winamp? Visit [winamp.com](https://winamp.com/), get th
 
 Made by Kasun Peiris / [@khpeiris](https://x.com/khpeiris). An independent player with 38 themes and a 10-band EQ, not affiliated with or endorsed by Winamp or YouTube.
 
-Presets from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). Bolt adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23 ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). [Inter typeface](site/fonts/LICENSE.txt).
+Presets from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). Bolt adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23 ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). [Inter typeface](apps/web/public/fonts/LICENSE.txt).
 
-[Website](https://winamp-mac.vercel.app/), [player and build guide](GUIDE.md)
+[Website](https://winamp-mac.vercel.app/), [player and build guide](apps/mac/GUIDE.md)
