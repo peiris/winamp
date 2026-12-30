@@ -269,5 +269,6 @@ void main() {
   color *= 1.0 - dot(p, p) * 0.7;
   vec2 place = vec2(gl_FragCoord.x, skinFlip > 0.0 ? skinTall - gl_FragCoord.y : gl_FragCoord.y);
   float grain = fract(sin(dot(place, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  skinColor = vec4(color + grain / 255.0, 1.0);
+  color = clamp(color + grain / 255.0, 0.0, 1.0);
+  skinColor = vec4(color, max(color.r, max(color.g, color.b)));
 }`

@@ -471,6 +471,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Big Swell",
+      "shader": "swell.metal"
+    }
+  ],
   "layout": {
     "size": [
       372,

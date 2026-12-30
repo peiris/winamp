@@ -7,6 +7,11 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>21</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
+<key>SUFeedURL</key><string>https://winampformac.com/appcast.xml</string>
+<key>SUPublicEDKey</key><string>lvnE3NwYxTZ7AtIB5rWS+pD0+3jxDPq6gAXwUZjJ5vg=</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUVerifyUpdateBeforeExtraction</key><true/>
+<key>SUEnableInstallerLauncherService</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleMusicUsageDescription</key><string>Winamp shows and plays the songs and playlists in your Music library.</string>

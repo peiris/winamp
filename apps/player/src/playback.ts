@@ -632,6 +632,7 @@ export class Playback extends Desk {
     this.player.invalidate()
   }
   reportEQ(message: string) {
-    this.flash(this.deck && !this.deck.samples ? 'Equalizer unavailable for this stream' : message)
+    const { deck } = this
+    this.flash(deck && (!deck.samples || deck.source === 'youtube') ? 'Equalizer unavailable for this stream' : message)
   }
 }

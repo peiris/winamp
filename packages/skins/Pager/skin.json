@@ -447,6 +447,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "You Have Mail",
+      "shader": "paging.metal"
+    }
+  ],
   "layout": {
     "size": [
       424,
@@ -499,12 +505,15 @@
         ],
         "layer": -3
       },
-      "canvas.bars": [
-        50,
-        106,
-        226,
-        15
-      ],
+      "spectrum": {
+        "frame": [
+          50,
+          106,
+          226,
+          15
+        ],
+        "color": "#10240F"
+      },
       "text.count": {
         "frame": [
           68,

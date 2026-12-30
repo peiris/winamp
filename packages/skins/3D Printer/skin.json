@@ -503,6 +503,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Layer by Layer",
+      "shader": "layers.metal"
+    }
+  ],
   "layout": {
     "size": [
       404,

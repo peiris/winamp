@@ -441,6 +441,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Surge Hour",
+      "shader": "surge.metal"
+    }
+  ],
   "layout": {
     "size": [
       292,

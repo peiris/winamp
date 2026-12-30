@@ -111,7 +111,7 @@ Audio continues when you hide or minimize the app. Video files and TV stations o
 
 ### Visualizations
 
-Choose them under **Options → Visualization**, or right-click the picture in the visualization window. Double-click it for fullscreen. Click it or press **N** in fullscreen for the next one.
+Choose them under **Options → Visualization**, or right-click the picture in the visualization window. Double-click it for fullscreen. The window opens with Milkdrop. Click it, or the small display in the player, to go through Spectrum Analyzer, Oscilloscope, the skin’s own visualizations, Winamp Classics and the Milkdrop scenes. While the window is closed or shows a video, clicking the small display only switches between Spectrum Analyzer and Oscilloscope. **Off** is only in the menu. In fullscreen, press **N** for the next scene.
 
 - **Analyzer Options** colors the bars Normal, Fire or Line, switches to thin bands, hides the peaks, and sets how fast bars and peaks fall.
 - **Oscilloscope Options** draws the waveform as lines, dots or solid.
@@ -130,13 +130,13 @@ scripts/check.sh
 scripts/check.sh --online
 ```
 
-The first build takes several minutes, because `scripts/codecs.sh` downloads and compiles the decoders into `.build/codecs`. It needs `cmake`. Later builds reuse them. The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and signs the app. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
+The first build takes several minutes, because `scripts/codecs.sh` downloads and compiles the decoders into `.build/codecs`. It needs `cmake`. `scripts/sparkle.sh` downloads [Sparkle](https://sparkle-project.org/) into `.build/sparkle`. Later builds reuse them. The build script compiles the Icon Composer document into Assets.car and an ICNS fallback and signs the app. The output is a universal app for Apple silicon and Intel. The check script builds a separate bundle in .build, uses isolated settings and writes window captures there. The online check plays a muted non-music clip and reads station metadata. Tests do not change the host pointer or register global shortcuts.
 
 To regenerate the zoomable previews, run `scripts/check.sh --previews` and then `python3 scripts/previews.py` with pypdf 7 installed. The second step preserves the original triangle meshes during PDF export. Building and running the app requires no Python packages.
 
 ### Public download page
 
-[Winamp](https://winamp-mac.vercel.app/) is a Next.js site in `apps/web`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
+[Winamp](https://winampformac.com/) is a Next.js site in `apps/web`. Switch between the player, playlist and YouTube library, and choose a theme to preview it.
 
 To work on the page, install Node.js and [pnpm](https://pnpm.io/), then run `pnpm install` and `pnpm dev` from the repository root.
 
@@ -151,9 +151,11 @@ scripts/site.sh
 
 `scripts/build.sh` signs with the Developer ID certificate of team 2DRA3464QW when it is in the keychain, and ad hoc otherwise. `scripts/notarize.sh` needs that certificate and an app-specific password, stored once with `xcrun notarytool store-credentials Winamp --team-id 2DRA3464QW`.
 
-`scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. Build 21 is ad hoc signed and has no Apple notarization. When releasing a new build, update the checks in `scripts/site.sh` and the download details in `README.md`, `apps/web/app/page.tsx` and `apps/web/next.config.ts`. The disk image and app stay out of Git.
+`scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. It also writes `appcast.xml` there, the feed that installed copies read once a day and on **Check for Updates…**. Build 21 is ad hoc signed, has no Apple notarization and can’t update itself. Copies built since then can.
 
-Deploy the page to the Vercel project `peiris/winamp` from `apps/web`. Building it here includes the disk image, which Git ignores.
+When releasing a new build, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/app/page.tsx` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
+
+Deploy the page to the Vercel project `peiris/winamp` from `apps/web`. Building it here includes the disk image and feed, which Git ignores.
 
 ```sh
 vercel pull --environment production
@@ -177,5 +179,6 @@ The [Icon Composer document](Assets/AppIcon.icon) uses the same midnight backgro
 - Old skins are enlarged with the `realesr-animevideov3` model, and a version trained further on generated player artwork, from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) by Xintao Wang and others. The [BSD 3-Clause license](Assets/Real-ESRGAN-License.txt) is included.
 - The [Radio Browser API](https://docs.radio-browser.info/) and the [SHOUTcast directory](https://directory.shoutcast.com/) supply station listings. No station audio is bundled.
 - Formats that macOS can’t read, and NSV video, play through [FFmpeg](https://ffmpeg.org/) (LGPL 2.1 or later), [libopenmpt](https://lib.openmpt.org/) (BSD) and [Game_Music_Emu](https://github.com/libgme/game-music-emu) (LGPL 2.1 or later). They live in one replaceable library, `Contents/Frameworks/libcodecs.dylib`, and the app carries their licenses in `Codecs-License.txt`.
+- Updates arrive through [Sparkle](https://sparkle-project.org/) (MIT). They are signed with the private key that Sparkle’s `generate_keys` keeps in the login keychain, and the app refuses any other. Without that key, installed copies can’t be updated, so back it up with `.build/sparkle/bin/generate_keys -x <file>`.
 
 This implements the main player and common library workflows. It does not implement Windows plug-ins, device synchronization, CD ripping, the original online services, every Windows preference, or every legacy menu and skin variation.

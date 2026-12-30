@@ -4,19 +4,21 @@ import { bands as allBands } from './spectrum'
 import { app } from './state'
 import { skin, theme } from './theme'
 
-export function drawScope(r: R, style?: number) {
+export function drawScope(r: R, style?: number, color: number | null = null) {
   const { prefs } = app
   if (prefs.visual === 2) return
   const isWave = (style ?? prefs.visual) === 1
   const art = theme.paint('spectrum', null, r, { colors: ['spectrum'], state: () => ({ mode: isWave ? 'wave' : 'bars' }) })
   if (!theme.keepsStandard(art, 'spectrum')) return
-  if (isWave) drawWave(r)
-  else drawBars(r)
+  if (isWave) drawWave(r, color)
+  else drawBars(r, color)
 }
 
-function drawWave(r: R) {
+const inkOf = (color: number | null, standard: number) => (color === null ? skin(standard, 'spectrum') : Color.hex(color)).css
+
+function drawWave(r: R, color: number | null) {
   const { wave } = app.spectrum
-  const ink = skin(0xffffff, 'spectrum').css
+  const ink = inkOf(color, 0xffffff)
   const style = app.prefs.scopeStyle
   if (!style) {
     cg.beginPath()
@@ -45,7 +47,7 @@ const strongest = (values: Float32Array, from: number, to: number) => {
   return most
 }
 
-function drawBars(r: R) {
+function drawBars(r: R, color: number | null) {
   const { prefs, spectrum } = app
   const thin = !!prefs.thinBands
   const compact = r.h === 30
@@ -56,7 +58,7 @@ function drawBars(r: R) {
   const step = (r.w + gap) / bands
   const pitch = compact ? 2.5 : Math.max(2, Math.floor(r.h / 36))
   const rows = Math.floor(r.h / pitch) - (pitch >= 3 ? 1 : 0)
-  const coloring = prefs.analyzerColors
+  const coloring = color === null && prefs.analyzerColors
   const body = new Path2D()
   const markers = new Path2D()
   const bars: [R, number][] = []
@@ -73,7 +75,7 @@ function drawBars(r: R) {
     const peak = Math.round(rows * strongest(tops, from, to))
     if (peak > 0 && !prefs.hidePeaks) markers.rect(x, r.maxY - pitch + 1 - peak * pitch, width, pitch - 1)
   }
-  const standard = theme.content.meter
+  const standard = color === null ? theme.content.meter : []
   const meter = (standard.length || !coloring ? standard : [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000]).map(c =>
     Color.hex(c))
   if (coloring && meter.length) {
@@ -87,9 +89,9 @@ function drawBars(r: R) {
   } else {
     // Keep the gradient fixed to the meter so each level has the same
     // color as bars rise and fall, in both the player and visualizer.
-    cg.fillStyle = meter.length ? ramp(r, meter) : skin(0xd6e6ff, 'spectrum').css
+    cg.fillStyle = meter.length ? ramp(r, meter) : inkOf(color, 0xd6e6ff)
     cg.fill(body)
   }
-  cg.fillStyle = skin(0xffffff, 'spectrum').css
+  cg.fillStyle = inkOf(color, 0xffffff)
   cg.fill(markers)
 }

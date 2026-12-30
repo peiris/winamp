@@ -152,7 +152,7 @@ export class VisualView {
   }
 
   private start = () => {
-    const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: false })
+    const gl = this.canvas.getContext('webgl2', { antialias: false, depth: true, stencil: false })
     if (!gl) return
     const gpu = new Gpu(gl)
     this.gpu = gpu
@@ -386,7 +386,7 @@ export class VisualView {
     const scatter = (target: Canvas | null, input: Canvas) => {
       if (!shader.dots) return
       aim(shader.dots, target, input)
-      gl.colorMask(true, true, true, false)
+      gl.colorMask(true, true, true, target === null)
       if (visual.blend === 'solid') {
         gl.enable(gl.DEPTH_TEST)
         gl.depthFunc(gl.LESS)
@@ -394,7 +394,8 @@ export class VisualView {
         gl.clear(gl.DEPTH_BUFFER_BIT)
       } else {
         gl.enable(gl.BLEND)
-        gl.blendFunc(gl.SRC_ALPHA, visual.blend === 'add' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA)
+        const under = visual.blend === 'add' ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA
+        gl.blendFuncSeparate(gl.SRC_ALPHA, under, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
       }
       gl.drawArrays({ points: gl.POINTS, lines: gl.LINES, triangles: gl.TRIANGLES }[visual.shape], 0, visual.points)
       gl.disable(gl.DEPTH_TEST)

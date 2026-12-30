@@ -111,6 +111,7 @@ export class ScopeView extends Surface {
     if (!this.visual) {
       this.visual = new VisualView(visualHost, problem => app.flash('Skin: ' + problem, 8))
       this.visual.onScene = scene => app.chooseScene(scene, false)
+      this.stage.element.classList.add('clear')
       this.stage.show(this.visual.canvas)
       this.invalidate()
     }
@@ -128,10 +129,6 @@ export class ScopeView extends Surface {
   down(event: Press) {
     if (event.clicks === 2 && this.target(event.p) === 'visual') app.toggleFullscreen()
     else super.down(event)
-  }
-  clicked(id: string, event: Press) {
-    if (id === 'visual' && app.wantsVisuals) app.action('nextScene')
-    else super.clicked(id, event)
   }
   rightDown(event: Press) {
     if (this.target(event.p) === 'visual') app.popup.open('Visualization', this, event.p)

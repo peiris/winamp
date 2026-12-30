@@ -461,6 +461,16 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Wireframe",
+      "shader": "wireframe.metal",
+      "points": 11970,
+      "shape": "triangles",
+      "blend": "solid",
+      "layer": "screen"
+    }
+  ],
   "layout": {
     "size": [
       628,

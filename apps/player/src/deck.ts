@@ -1,5 +1,6 @@
 import type { Decoder } from './codecs/index'
 import { LiveSound } from './live'
+import { SongSamples } from './songsamples'
 import { windowLength, type Samples } from './spectrum'
 import { app } from './state'
 
@@ -507,7 +508,7 @@ export class DecodedDeck extends Deck {
 // YouTube allows its videos to play only in its own visible player.
 export class YouTubeDeck extends Deck {
   readonly source = 'youtube'
-  readonly samples = null
+  readonly samples: Samples
   readonly pictures = document.createElement('iframe')
   duration = 0
   title = ''
@@ -524,6 +525,7 @@ export class YouTubeDeck extends Deck {
   constructor(readonly video: string, start: number) {
     super()
     this.time = start
+    this.samples = new SongSamples(video, () => this.elapsed)
     const query = new URLSearchParams({
       enablejsapi: '1', autoplay: '1', playsinline: '1', rel: '0', start: String(Math.floor(start)),
       origin: location.origin,

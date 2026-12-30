@@ -1,11 +1,4 @@
 const INK = "#1c2614";
-draw("canvas.bars", (g, width, height) => {
-  const step = width / 20;
-  g.color(INK).rect(0, height - 1, width, 1);
-  player.levels.forEach((v, i) => {
-    for (let n = 0; n < Math.round(v * 10); n++) g.rect(i * step + 0.7, height - 4 - n * 3, step - 1.4, 2);
-  });
-});
 // The sound written as one pen stroke across the writing area.
 let trail = [];
 draw("canvas.pen", (g, width, height) => {

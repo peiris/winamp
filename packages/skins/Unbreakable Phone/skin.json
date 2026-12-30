@@ -452,6 +452,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Snake",
+      "shader": "snake.metal"
+    }
+  ],
   "layout": {
     "size": [
       240,
@@ -521,12 +527,15 @@
         "color": "#22381a",
         "align": "right"
       },
-      "canvas.bars": [
-        67,
-        119,
-        106,
-        20
-      ],
+      "spectrum": {
+        "frame": [
+          67,
+          119,
+          106,
+          20
+        ],
+        "color": "#13240D"
+      },
       "canvas.snake": {
         "frame": [
           67,

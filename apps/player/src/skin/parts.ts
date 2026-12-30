@@ -226,7 +226,7 @@ function paintDisplay(view: Surface, part: LayoutPart) {
     case 'spectrum':
       if (part.style === 'fan') custom('fan', () => drawFan(view, r))
       else if (part.style === 'dots') custom('dots', () => drawDots(view, r))
-      else drawScope(r, part.style === 'wave' ? 1 : part.style === 'bars' ? 0 : undefined)
+      else drawScope(r, part.style === 'wave' ? 1 : part.style === 'bars' ? 0 : undefined, part.color)
       view.hit('visual', r)
       break
     case 'title':

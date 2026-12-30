@@ -71,6 +71,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var windows: [AmpWindow] { [main, lib, list, video] }
     var hotkeys: [EventHotKeyRef] = []
     let mediaKeys = MediaKeys()
+    let updates = Updates()
     let popup = PlayerMenu()
     let skins = SkinLibrary()
     let inspector = SkinInspector()
@@ -170,7 +171,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         configureWindows()
         installMenus()
         if !testing { installHotKeys() }
-        if !testing && !secondary { mediaKeys.connect() }
+        if !testing && !secondary {
+            mediaKeys.connect()
+            updates.start()
+        }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [
             .keyDown, .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .mouseMoved,
             .leftMouseDragged, .scrollWheel,

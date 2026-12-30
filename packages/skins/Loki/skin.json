@@ -304,6 +304,12 @@
       ]
     }
   },
+  "visualizers": [
+    {
+      "name": "Seidr",
+      "shader": "seidr.metal"
+    }
+  ],
   "layout": {
     "size": [
       460,

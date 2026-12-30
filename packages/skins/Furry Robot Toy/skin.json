@@ -451,6 +451,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Wide Awake",
+      "shader": "wide-awake.metal"
+    }
+  ],
   "layout": {
     "size": [
       380,

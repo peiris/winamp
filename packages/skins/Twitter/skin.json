@@ -438,6 +438,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Birds on a Wire",
+      "shader": "birds.metal"
+    }
+  ],
   "layout": {
     "size": [
       520,

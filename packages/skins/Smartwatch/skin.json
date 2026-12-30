@@ -61,7 +61,6 @@
     "menu": "art/FigtreeVF-500.ttf",
     "strong": "art/FigtreeVF-700.ttf"
   },
-  "script": "skin.js",
   "art": {
     "player": "none",
     "picture.base": "art/picture-base.webp",
@@ -443,6 +442,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Close Your Rings",
+      "shader": "rings.metal"
+    }
+  ],
   "layout": {
     "size": [
       290,
@@ -564,12 +569,12 @@
         "align": "center",
         "scroll": true
       },
-      "canvas.rings": {
+      "spectrum": {
         "frame": [
-          80,
-          157,
-          114,
-          114
+          48,
+          162,
+          178,
+          106
         ],
         "layer": -5
       },

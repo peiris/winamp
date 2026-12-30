@@ -79,6 +79,11 @@ body {
   height: 100%;
 }
 
+.stage.clear:not(:fullscreen, .filling),
+.stage.clear > canvas {
+  background: none;
+}
+
 .stage > .caption {
   height: auto;
   bottom: auto;

@@ -477,6 +477,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "One Bit",
+      "shader": "one-bit.metal"
+    }
+  ],
   "layout": {
     "size": [
       564,
@@ -792,7 +798,7 @@
         "color": "#000000",
         "align": "right"
       },
-      "canvas.levels": [
+      "spectrum": [
         107,
         238,
         172,

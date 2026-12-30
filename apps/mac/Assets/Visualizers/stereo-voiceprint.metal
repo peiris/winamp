@@ -1,5 +1,5 @@
 float3 tint(float value) {
-    float3 color = mix(float3(0.2, 0.37, 0.35), float3(0.72, 0.24, 0.27), smoothstep(0.2, 0.65, value));
+    float3 color = mix(float3(0), float3(0.72, 0.24, 0.27), smoothstep(0.2, 0.65, value));
     return mix(color, float3(0.95, 0.95, 0.45), smoothstep(0.55, 0.85, value));
 }
 

@@ -231,7 +231,11 @@ export class App extends Playback {
     if (id.startsWith('allBands:')) return `Set all bands to ${rest(id)} dB`
     const band = /^band(\d+)$/.exec(id)
     if (band) return Number(band[1]) ? frequencies[Number(band[1]) - 1] + ' Hz' : 'Preamp'
-    if (id === 'visual') return this.visualizationNames[this.prefs.visual] + ', click to change'
+    if (id === 'visual') {
+      const { prefs, skinVisual } = this
+      const plain = this.visualizationNames[prefs.visual]
+      return (skinVisual?.name ?? (prefs.milkdrop ? sceneNames[prefs.scene] : plain)) + ', click to change'
+    }
     if (id === 'filter') return this.library.filter ? 'Clear filter' : 'Filter library'
     return hints[id] ?? (plainHints.includes(id) ? id[0].toUpperCase() + id.slice(1) : null)
   }
@@ -496,6 +500,47 @@ export class App extends Playback {
     if (!announce) return
     this.flash(sceneNames[scene])
     this.fullscreen?.say(sceneNames[scene])
+  }
+
+  private choosePlain(mode: number) {
+    this.skinScene = null
+    this.prefs.classic = null
+    this.prefs.milkdrop = false
+    this.prefs.visual = mode
+    if (mode === 2) this.spectrum.reset()
+    this.scope.invalidate()
+  }
+  private chooseMilkdrop(scene: number) {
+    this.skinScene = null
+    this.prefs.classic = null
+    this.prefs.milkdrop = true
+    this.chooseScene(scene)
+    this.scope.invalidate()
+  }
+  // The display in the player draws only the first two, so the rest need the visualizer's own window.
+  private nextVisual() {
+    const { prefs, classics, skinScene, skinVisual } = this
+    const own = theme.content.visualizers.length
+    const isOpen = this.video.visible && this.video.surface === this.scope && VisualView.isAvailable
+    if (!isOpen) {
+      prefs.visual = prefs.visual === 0 ? 1 : 0
+      this.flash(this.visualizationNames[prefs.visual])
+      return
+    }
+    let place = prefs.visual === 2 ? 0 : prefs.visual + 1
+    if (skinVisual) {
+      const classic = classics.indexOf(skinVisual)
+      place = 3 + (classic < 0 ? skinScene! : own + classic)
+    } else if (prefs.milkdrop) {
+      place = 3 + own + classics.length + prefs.scene
+    }
+    place %= 2 + own + classics.length + sceneNames.length
+    if (place < 2) {
+      this.choosePlain(place)
+      this.flash(this.visualizationNames[place])
+    } else if (place < 2 + own) this.chooseVisual(place - 2)
+    else if (place < 2 + own + classics.length) this.chooseClassic(place - 2 - own)
+    else this.chooseMilkdrop(place - 2 - own - classics.length)
   }
 
   enter(text: string, enqueue = false) {
@@ -881,9 +926,7 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         }
         break
       case 'visual':
-        prefs.visual = (prefs.visual + 1) % 3
-        if (prefs.visual === 2) this.spectrum.reset()
-        this.flash(prefs.visual === 2 ? 'Visualization off' : this.visualizationNames[prefs.visual])
+        this.nextVisual()
         break
       case 'eq':
         prefs.eq = !prefs.eq
@@ -1021,10 +1064,8 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         showVisual()
         break
       case 'scene':
-        if (this.skinVisual) prefs.milkdrop = true
-        this.skinScene = null
-        prefs.classic = null
-        this.chooseScene(index)
+        this.chooseMilkdrop(index)
+        showVisual()
         break
       case 'analyzerColors':
         prefs.analyzerColors = value
@@ -1070,10 +1111,7 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
           prefs.scale = scales[place]
           this.relayout()
         } else if (/^vis\d$/.test(id)) {
-          prefs.visual = place
-          this.skinScene = null
-          prefs.classic = null
-          if (place === 2) this.spectrum.reset()
+          this.choosePlain(place)
         }
       }
     }

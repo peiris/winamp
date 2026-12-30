@@ -440,6 +440,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Zen Garden",
+      "shader": "zen-garden.metal"
+    }
+  ],
   "layout": {
     "size": [
       480,
@@ -472,6 +478,16 @@
           248,
           76
         ],
+        "layer": -11
+      },
+      "spectrum": {
+        "frame": [
+          75,
+          84,
+          150,
+          38
+        ],
+        "color": "#f6fbd8",
         "layer": -11
       },
       "canvas.whisk": {

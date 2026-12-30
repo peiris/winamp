@@ -363,10 +363,10 @@ extension Surface {
             }
             switch part.style {
             case .fan: custom("fan") { drawFan(r) }
-            case .wave: drawScope(r, style: 1)
+            case .wave: drawScope(r, style: 1, color: part.color)
             case .dots: custom("dots") { drawDots(r) }
-            case .bars: drawScope(r, style: 0)
-            default: drawScope(r)
+            case .bars: drawScope(r, style: 0, color: part.color)
+            default: drawScope(r, color: part.color)
             }
             hit("visual", r)
         case "title":

@@ -474,6 +474,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "RGB Ripple",
+      "shader": "ripple.metal"
+    }
+  ],
   "layout": {
     "size": [
       580,

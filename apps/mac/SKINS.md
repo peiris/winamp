@@ -309,7 +309,7 @@ The windows are `playlist`, `library`, `video`, `visualizer`, `windowshade`, `di
 | `seek`, `volume`, `balance` | Sliders. `thumb` is `[width, height]`, `track` is the thickness of the groove, `vertical: true` stands them up, and `style: "knob"` makes a round knob. A knob is only `thumb.volume` or the like, drawn at the size of the part and turned by the player, so put a dial that stays still in a `picture` or `canvas` behind it |
 | `equalizer`, `preamp`, `band.0` to `band.10` | All ten sliders side by side, the preamp, or one slider at a time. `band.0` is the preamp. `labels: true` adds frequencies in the 8 units below `equalizer` |
 | `curve` | Line through the equalizer settings |
-| `spectrum` | Analyzer. `style` is `bars`, `wave`, `dots` or `fan`. Without it, people choose by clicking |
+| `spectrum` | Analyzer. `style` is `bars`, `wave`, `dots` or `fan`. Without it, people choose by clicking. `color` draws it in one color instead of the skin's `spectrum` colors |
 | `title`, `clock` | Song title and play time |
 | `list` | Rows of the main window's playlist, the playlist or the library. `row` is the row height, `scrollbar` its width and `arrows: false` removes its arrows. The library's list includes its column headings |
 | `sidebar`, `search`, `screen` | Library sections, library search field, and the video picture |
@@ -565,6 +565,8 @@ float4 visual(float2 uv, constant Sound &sound, texture2d<float> last) {
     return float4(max(trail, color(sound, uv.x) * ring), 1);
 }
 ```
+
+The picture is see-through: black shows the visualizer window behind it, and brighter colors cover more of it. In fullscreen the background is black. To keep dark parts solid, return an alpha of 2 from `finish`.
 
 The file holds this function and any helpers it needs. `uv` runs from 0, 0 at the top left to 1, 1. `last` is the frame before, which makes trails and feedback. Read it with the sampler `smooth`.
 

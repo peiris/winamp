@@ -441,6 +441,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Dance Floor",
+      "shader": "dance-floor.metal"
+    }
+  ],
   "layout": {
     "size": [
       300,
@@ -556,11 +562,21 @@
         "color": "#33422a",
         "scroll": true
       },
-      "canvas.pet": {
+      "spectrum": {
         "frame": [
           79,
           158,
-          142,
+          84,
+          37
+        ],
+        "color": "#1C2718",
+        "layer": 1
+      },
+      "canvas.pet": {
+        "frame": [
+          165,
+          158,
+          56,
           37
         ],
         "layer": 1

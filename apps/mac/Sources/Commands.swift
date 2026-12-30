@@ -16,7 +16,7 @@ extension App: NSMenuDelegate {
             "pl": "Playlist Editor", "video": "Video / Visualization", "config": "Configuration drawer",
             "time": "Elapsed / remaining time", "shade": "Windowshade mode", "mute": "Toggle mute",
             "seek": "Seek", "info": "Click for lyrics, double-click for file info", "repeat": "Repeat • Off / Playlist / Track",
-            "shuffle": "Shuffle playlist", "visual": visualizationNames[prefs.visual] + " • Click to change",
+            "shuffle": "Shuffle playlist", "visual": visualName + ", click to change",
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
             "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
@@ -141,6 +141,7 @@ extension App: NSMenuDelegate {
         switch name {
         case "Winamp":
             item("About Winamp", "about")
+            item("Check for Updates…", "update", enabled: updates.canCheck)
             line()
             item("Hide Winamp", "hide", "h")
             item("Quit Winamp", "quit", "q")
@@ -287,10 +288,8 @@ extension App: NSMenuDelegate {
             if MilkdropView.isAvailable {
                 line()
                 sub("Winamp Classics")
-                item("Milkdrop", "milkdrop", on: prefs.milkdrop == true && skinVisual == nil)
-                item(
-                    "Next Scene", "nextScene",
-                    enabled: prefs.milkdrop == true || skinVisual != nil || fullscreen != nil)
+                item("Milkdrop", "milkdrop", on: showsMilkdrop && skinVisual == nil)
+                item("Next Scene", "nextScene", enabled: showsMilkdrop || fullscreen != nil)
                 sub("Scenes")
             }
             item("Fullscreen", "fullscreen", on: fullscreen != nil)
@@ -319,7 +318,7 @@ extension App: NSMenuDelegate {
             }
         case "Scenes":
             for (i, scene) in MilkdropScene.all.enumerated() {
-                item(scene.name, "scene:\(i)", on: skinVisual == nil && (prefs.scene ?? 0) == i)
+                item(scene.name, "scene:\(i)", on: showsMilkdrop && skinVisual == nil && (prefs.scene ?? 0) == i)
             }
         case "Presets", "Load Preset":
             if name == "Presets" {
@@ -335,6 +334,7 @@ extension App: NSMenuDelegate {
             item("Keyboard Shortcuts", "help")
             item("WinAmp Basics", "guide")
             item("About Winamp", "about")
+            item("Check for Updates…", "update", enabled: updates.canCheck)
         case "Playlist":
             sub("Add")
             sub("Remove", "Rem")
@@ -438,10 +438,10 @@ extension App: NSMenuDelegate {
             library.chosen = [nil, nil]
         case "details": catalog.store.details.toggle()
         case "milkdrop":
-            prefs.milkdrop = prefs.milkdrop != true || skinVisual != nil
+            prefs.milkdrop = !(showsMilkdrop && skinVisual == nil && video.isVisible)
             skinScene = nil
             prefs.classic = nil
-            if prefs.milkdrop == true && !video.isVisible { showVideo() }
+            if !video.isVisible { showVideo() }
             scope.needsDisplay = true
         case "nextScene":
             if let skinScene, SkinTheme.current.visualizers.indices.contains(skinScene) {
@@ -451,6 +451,7 @@ extension App: NSMenuDelegate {
             } else {
                 chooseScene((prefs.scene ?? 0) + 1)
             }
+            if !video.isVisible && fullscreen == nil { showVideo() }
         case "thinBands": prefs.thinBands = prefs.thinBands == true ? nil : true
         case "peaks": prefs.hidePeaks = prefs.hidePeaks == true ? nil : true
         case "loadEQF": loadEqualizerFile()
@@ -640,9 +641,7 @@ extension App: NSMenuDelegate {
             video.keepOnScreen()
         case "external": if let url = current?.url, current?.youtube != nil { NSWorkspace.shared.open(url) }
         case "visual":
-            prefs.visual = (prefs.visual + 1) % 3
-            if prefs.visual == 2 { spectrum.reset() }
-            flash(prefs.visual == 2 ? "Visualization off" : visualizationNames[prefs.visual])
+            nextVisual()
         case "eq", "autoEQ", "cross", "fadeDown", "fadeUp":
             if id == "eq" { prefs.eq.toggle() }
             if id == "autoEQ" {
@@ -675,6 +674,7 @@ extension App: NSMenuDelegate {
             }
         case "newSkin": newSkin()
         case "agentSkill": AgentSkill.toggle()
+        case "update": updates.check()
         case "skinSounds": skinSounds.toggle()
         case "pickPart": inspector.toggle()
         case "skinsFolder": NSWorkspace.shared.open(skins.folder)
@@ -764,11 +764,8 @@ extension App: NSMenuDelegate {
             if id.hasPrefix("barFall:") { prefs.barFall = Int(id.dropFirst(8)) }
             if id.hasPrefix("peakFall:") { prefs.peakFall = Int(id.dropFirst(9)) }
             if id.hasPrefix("scene:"), let i = Int(id.dropFirst(6)) {
-                if skinVisual != nil { prefs.milkdrop = true }
-                skinScene = nil
-                prefs.classic = nil
-                chooseScene(i)
-                scope.needsDisplay = true
+                showScene(i)
+                if !video.isVisible && fullscreen == nil { showVideo() }
             }
             if id.hasPrefix("unwatch:") { catalog.removeFolder(String(id.dropFirst(8))) }
             if id.hasPrefix("stars:"), let stars = Int(id.dropFirst(6)) { catalog.rate(chosen, stars) }
@@ -797,13 +794,7 @@ extension App: NSMenuDelegate {
                     resizeMain(width: logical * prefs.scale)
 
                 }
-                if id.hasPrefix("vis") {
-                    prefs.visual = i
-                    skinScene = nil
-                    prefs.classic = nil
-                    scope.needsDisplay = true
-                    if i == 2 { spectrum.reset() }
-                }
+                if id.hasPrefix("vis") { choosePlain(i) }
             }
         }
         refresh()

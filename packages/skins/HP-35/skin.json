@@ -500,6 +500,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Red Digits",
+      "shader": "red-digits.metal"
+    }
+  ],
   "layout": {
     "size": [
       244,

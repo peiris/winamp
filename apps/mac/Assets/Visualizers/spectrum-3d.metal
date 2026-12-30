@@ -1,6 +1,4 @@
-float4 visual(float2 uv, constant Sound &sound, Pictures from) {
-    return float4(mix(float3(0.01, 0.01, 0.04), float3(0.03, 0.05, 0.14), uv.y), 1);
-}
+float4 visual(float2 uv, constant Sound &sound, Pictures from) { return float4(0, 0, 0, 1); }
 
 // Each bar is a box of five sides, two triangles each.
 Dot point(uint i, constant Sound &sound, Pictures from) {

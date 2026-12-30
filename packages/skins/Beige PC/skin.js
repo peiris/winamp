@@ -1,12 +1,3 @@
-let soft = new Array(20).fill(0);
-draw("canvas.blocks", (g, w, h) => {
-  const live = player.status === "playing", cw = w / 20, rows = 6, rh = h / rows;
-  for (let i = 0; i < 20; i++) {
-    soft[i] += ((live ? player.levels[i] || 0 : 0) - soft[i]) * 0.5;
-    const lit = Math.max(1, Math.round(soft[i] * rows));
-    for (let r = 0; r < rows; r++) g.color(r >= 5 ? "#FF6A5A" : r >= 3 ? "#FFEF5A" : "#5FF2F5", r < lit ? 1 : 0.13).rect(i * cw, h - (r + 1) * rh, cw - 1.6, rh - 0.8);
-  }
-});
 const SEG = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "acdefg", "abc", "abcdefg", "abcdfg"];
 draw("canvas.speed", (g, w, h, time) => {
   const live = player.status === "playing", value = Math.min(99, Math.round(player.volume)), text = String(value).padStart(2, "0");

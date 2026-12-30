@@ -1,5 +1,5 @@
-const COLS = 18, ROWS = 7, BINS = 5;
-const GRID = { x: 3, y: 33, w: 240, h: 86 };
+const COLS = 18, ROWS = 4, BINS = 5;
+const GRID = { x: 3, y: 33, w: 240, h: 49 };
 const BIN = { y: 129, w: 43, h: 11, gap: 6.2 };
 const INK = "#C9F4FA", LINE = "#6FDDEC", LIT = "#FFFFFF", GLASS = "#0B1A1D";
 
@@ -41,7 +41,7 @@ draw("canvas.screen", (g, width, height, time) => {
 
   g.color(LINE, 1).width(1);
   g.box(3, 3, 122, 16);
-  for (const y of [23, 29, 122, 124.5]) g.line(0, y, width, y);
+  for (const y of [23, 29, 85, 122, 124.5]) g.line(0, y, width, y);
 
   digits.forEach((digit, i) => {
     const col = i % COLS, row = Math.floor(i / COLS);

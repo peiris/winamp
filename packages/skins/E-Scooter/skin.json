@@ -62,7 +62,6 @@
     "strong": "art/FigtreeVF-700.ttf",
     "digits": "art/DSEG7Classic-Bold.ttf"
   },
-  "script": "skin.js",
   "art": {
     "player": "none",
     "picture.base": "art/picture-base.webp",
@@ -448,6 +447,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Night Ride",
+      "shader": "night-ride.metal"
+    }
+  ],
   "layout": {
     "size": [
       540,
@@ -530,11 +535,11 @@
         "size": 9.5,
         "color": "#b9c6c8"
       },
-      "canvas.speed": [
+      "spectrum": [
         278,
-        110,
+        116,
         92,
-        52
+        42
       ],
       "seek": {
         "frame": [

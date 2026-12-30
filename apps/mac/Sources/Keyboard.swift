@@ -296,7 +296,7 @@ extension App {
             } else if video.isVisible {
                 hideVideo()
             } else {
-                if prefs.visual == 2 { prefs.visual = 0 }
+                if prefs.visual == 2 && !showsMilkdrop { prefs.visual = 0 }
                 showVideo()
             }
         case "rowUp", "rowDown", "start", "end", "extendUp", "extendDown", "pageUp", "pageDown":

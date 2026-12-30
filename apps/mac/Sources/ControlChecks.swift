@@ -533,11 +533,30 @@
             press(player, "shade")
             press(player, "config")
             precondition(!player.shaded && prefs.showEQ)
+            for i in [1, 0] {
+                press(player, "visual")
+                precondition(prefs.visual == i)
+            }
             press(player, "video")
             precondition(video.isVisible && video.contentView === scope)
-            for i in [1, 2, 0] {
+            if MilkdropView.isAvailable {
                 press(scope, "visual")
-                precondition(prefs.visual == i)
+                precondition(prefs.visual == 1 && !showsMilkdrop)
+                for (i, visual) in Self.classics.enumerated() {
+                    press(i % 2 == 0 ? player : scope, "visual")
+                    precondition(prefs.classic == visual.file, "Clicks don’t reach " + visual.name)
+                }
+                for (i, scene) in MilkdropScene.all.enumerated() {
+                    press(i % 2 == 0 ? player : scope, "visual")
+                    precondition(skinVisual == nil && showsMilkdrop && prefs.scene == i, "Clicks don’t reach " + scene.name)
+                }
+                press(scope, "visual")
+                precondition(prefs.visual == 0 && !showsMilkdrop, "Clicks don’t start over, or reach Off")
+                action("scene:0")
+                action("vis2")
+                precondition(prefs.visual == 2 && !showsMilkdrop)
+                press(scope, "visual")
+                precondition(prefs.visual == 0)
             }
             press(scope, "video")
             precondition(!video.isVisible)

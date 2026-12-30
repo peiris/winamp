@@ -452,6 +452,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Invader Party",
+      "shader": "invaders.metal"
+    }
+  ],
   "layout": {
     "size": [
       600,
@@ -654,12 +660,34 @@
         ],
         "layer": -21
       },
-      "canvas.world": [
-        152,
-        55,
-        296,
-        106
-      ],
+      "canvas.world": {
+        "frame": [
+          152,
+          55,
+          296,
+          106
+        ],
+        "layer": -3
+      },
+      "spectrum": {
+        "frame": [
+          152,
+          80,
+          296,
+          41
+        ],
+        "color": "#3C1F63",
+        "layer": -2
+      },
+      "canvas.ship": {
+        "frame": [
+          152,
+          55,
+          296,
+          106
+        ],
+        "layer": -1
+      },
       "text.bar": {
         "frame": [
           161,

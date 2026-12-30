@@ -31,8 +31,8 @@ find_app() {
     if grep -aq -e '--skin-from-image' "$app/Contents/MacOS/Winamp"; then echo "$app"; return; fi
     local old="$app"
   done
-  [ -n "${old:-}" ] && fail "$old is too old to make skins this way. Ask the person to update it from https://winamp-mac.vercel.app"
-  fail "Winamp for Mac is not installed. Ask the person to get it from https://winamp-mac.vercel.app"
+  [ -n "${old:-}" ] && fail "$old is too old to make skins this way. Ask the person to update it from https://winampformac.com"
+  fail "Winamp for Mac is not installed. Ask the person to get it from https://winampformac.com"
 }
 
 name_of() {

@@ -444,6 +444,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Pearl Tower",
+      "shader": "pearls.metal"
+    }
+  ],
   "layout": {
     "size": [
       290,
@@ -459,6 +465,16 @@
           472
         ],
         "layer": -20
+      },
+      "spectrum": {
+        "frame": [
+          66,
+          328,
+          158,
+          70
+        ],
+        "layer": -13,
+        "color": "#fff1dc"
       },
       "canvas.pearls": {
         "frame": [

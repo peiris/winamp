@@ -1,5 +1,5 @@
 float3 heat(float value) {
-    float3 color = mix(float3(0.13, 0.12, 0.2), float3(0.85, 0.36, 0.02), smoothstep(0.25, 0.7, value));
+    float3 color = mix(float3(0), float3(0.85, 0.36, 0.02), smoothstep(0.25, 0.7, value));
     return mix(color, float3(1, 0.95, 0.15), smoothstep(0.55, 0.85, value));
 }
 

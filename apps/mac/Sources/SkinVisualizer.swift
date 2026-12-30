@@ -111,12 +111,13 @@ final class SkinShader {
         plan.fragmentFunction = library.makeFunction(name: visual.shape == .points ? "skinDotRound" : "skinDotPaint")
         let paint = plan.colorAttachments[0]!
         paint.pixelFormat = visual.layer == .canvas ? .rgba16Float : .bgra8Unorm
-        paint.writeMask = [.red, .green, .blue]
+        paint.writeMask = visual.layer == .canvas ? [.red, .green, .blue] : .all
         plan.depthAttachmentPixelFormat = .depth32Float
         if visual.blend != .solid {
             paint.isBlendingEnabled = true
             paint.sourceRGBBlendFactor = .sourceAlpha
             paint.destinationRGBBlendFactor = visual.blend == .add ? .one : .oneMinusSourceAlpha
+            paint.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         }
         dots = try device.makeRenderPipelineState(descriptor: plan)
         let test = MTLDepthStencilDescriptor()
@@ -330,9 +331,10 @@ final class SkinShader {
             }
             fragment float4 skinShow(SkinPoint in [[stage_in]], \(inputs)) {
                 \(gather)
-                float3 result = \(finishes ? "float4(finish(in.uv, sound, from)).rgb" : "last.sample(smooth, in.uv).rgb");
+                float4 result = \(finishes ? "float4(finish(in.uv, sound, from))" : "float4(last.sample(smooth, in.uv).rgb, 1)");
                 float grain = fract(sin(dot(in.place.xy, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
-                return float4(result + grain / 255, 1);
+                float3 color = saturate(result.rgb + grain / 255);
+                return float4(color, max(max3(color.r, color.g, color.b), saturate(result.a - 1)));
             }
 
             """
@@ -379,6 +381,10 @@ extension App {
         let visuals = SkinTheme.current.visualizers
         return skinScene.flatMap { visuals.indices.contains($0) ? visuals[$0] : nil } ?? classicVisual
     }
+    var showsMilkdrop: Bool {
+        MilkdropView.isAvailable
+            && (skinVisual != nil || prefs.milkdrop ?? !SkinTheme.current.hasArt(for: "visualizer"))
+    }
     func adoptVisualizers() {
         let theme = SkinTheme.current
         guard visualTheme?.id != theme.id else { return }
@@ -399,6 +405,55 @@ extension App {
         skinScene = nil
         prefs.classic = Self.classics[index].file
         announceVisual()
+    }
+    func showScene(_ index: Int) {
+        skinScene = nil
+        prefs.classic = nil
+        prefs.milkdrop = true
+        chooseScene(index)
+        scope.needsDisplay = true
+    }
+    func choosePlain(_ mode: Int) {
+        skinScene = nil
+        prefs.classic = nil
+        prefs.milkdrop = false
+        prefs.visual = mode
+        if mode == 2 { spectrum.reset() }
+        scope.needsDisplay = true
+    }
+    var showsVisualizer: Bool { MilkdropView.isAvailable && video.isVisible && video.contentView === scope }
+    var visualName: String {
+        guard showsVisualizer, showsMilkdrop else { return visualizationNames[prefs.visual] }
+        return skinVisual?.name ?? MilkdropScene.all[(prefs.scene ?? 0) % MilkdropScene.all.count].name
+    }
+    func nextVisual() {
+        guard showsVisualizer else {
+            prefs.visual = prefs.visual == 0 ? 1 : 0
+            flash(visualizationNames[prefs.visual])
+            return
+        }
+        let own = SkinTheme.current.visualizers.count
+        let classics = Self.classics
+        let firstScene = 2 + own + classics.count
+        var place = prefs.visual == 2 ? 0 : prefs.visual + 1
+        if let skinScene, skinScene < own {
+            place = 3 + skinScene
+        } else if let index = classics.firstIndex(where: { $0.file == prefs.classic }) {
+            place = 3 + own + index
+        } else if showsMilkdrop {
+            place = firstScene + (prefs.scene ?? 0) % MilkdropScene.all.count + 1
+        }
+        place %= firstScene + MilkdropScene.all.count
+        if place < 2 {
+            choosePlain(place)
+            flash(visualizationNames[place])
+        } else if place < 2 + own {
+            chooseVisual(place - 2)
+        } else if place < firstScene {
+            chooseClassic(place - 2 - own)
+        } else {
+            showScene(place - firstScene)
+        }
     }
     private func announceVisual() {
         if let skinVisual {

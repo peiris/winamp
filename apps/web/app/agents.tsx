@@ -35,9 +35,12 @@ const skins = [
 
 export function Agents() {
   return (
-    <article className="flex flex-col items-center gap-10 rounded-md bg-panel p-6 sm:rounded-lg sm:p-15">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <h3 className="text-xl font-semibold">Ask your AI agent for a skin</h3>
+    <article className="flex flex-col items-center gap-10 rounded-md bg-panel p-6 sm:rounded-lg sm:p-15 sm:pb-20">
+      <div className="flex flex-col items-center gap-5 text-center">
+        <div className="flex flex-col gap-1 w-full">
+          <h2 className="text-base font-semibold">Install the App</h2>
+          <h3 className="text-xl font-semibold">Then, Ask your AI agent for a skin</h3>
+        </div>
         <p className="max-w-130 text-md text-balance text-muted">
           Winamp teaches Claude Code, Codex and other agents on your Mac how to make skins. Describe an idea or add a
           picture, and your agent does the rest.

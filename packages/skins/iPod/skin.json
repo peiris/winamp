@@ -435,6 +435,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Cover Flow",
+      "shader": "cover-flow.metal"
+    }
+  ],
   "layout": {
     "size": [
       250,

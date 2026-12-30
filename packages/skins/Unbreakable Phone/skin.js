@@ -1,4 +1,4 @@
-let soft = new Array(20).fill(0), seen = 0, crawl = 0, wave = 0;
+let seen = 0, crawl = 0, wave = 0;
 const D = "#13240D", N = 42, ROW = 6, COL = 26, cells = [];
 for (let c = 0; c < COL; c++) { if (c % 2) continue; const down = c % 4 === 0;
   for (let r = 0; r < ROW - 1; r++) cells.push([c, down ? r : ROW - 1 - r]);
@@ -21,11 +21,6 @@ draw("canvas.snake", (g, w, h, time) => {
   g.color("#C3E060", 1).rect(bx + 0.4, by + 0.9, 1.2, 1.2).rect(bx + 2.6, by + 0.9, 1.2, 1.2);
   const fx = ox + 25 * u - 3, fy = oy + 2 * u + 1, blink = !live || Math.floor(time * 3) % 2;
   if (blink && head < total - 6) g.color(D, 1).rect(fx + 1.6, fy, 1.6, 5).rect(fx, fy + 1.6, 5, 1.6);
-});
-draw("canvas.bars", (g, w, h) => {
-  const live = player.status === "playing";
-  soft = soft.map((v, i) => v + ((live ? player.levels[i] || 0 : 0) - v) * 0.4);
-  for (let i = 0; i < 20; i++) { const n = Math.max(1, Math.round(soft[i] * 6)); for (let r = 0; r < n; r++) g.color(D, 1).rect(1 + i * 5.25, h - 2.6 - r * 3.3, 4.2, 2.5); }
 });
 draw("canvas.signal", (g, w, h) => {
   const live = player.status === "playing";

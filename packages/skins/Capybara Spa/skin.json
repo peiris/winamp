@@ -465,6 +465,12 @@
     },
     "picture.yuzuTitle": "art/picture-yuzuTitle.webp"
   },
+  "visualizers": [
+    {
+      "name": "Hot Spring",
+      "shader": "hot-spring.metal"
+    }
+  ],
   "layout": {
     "size": [
       520,

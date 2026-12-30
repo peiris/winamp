@@ -443,6 +443,12 @@
     },
     "picture.smallBridge": "art/picture-smallBridge.webp"
   },
+  "visualizers": [
+    {
+      "name": "Fog Rolling In",
+      "shader": "fog.metal"
+    }
+  ],
   "layout": {
     "size": [
       640,

@@ -4,16 +4,21 @@ cd "$(dirname "$0")/.."
 app="${OUTPUT_DIR:-dist}/Winamp.app"
 res="$app/Contents/Resources"
 scripts/codecs.sh
+scripts/sparkle.sh
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$res"
 library="$app/Contents/Frameworks/libcodecs.dylib"
 cp .build/codecs/libcodecs.dylib "$library"
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+cp -R .build/sparkle/Sparkle.framework "$sparkle"
+rm -rf "$sparkle"/{Headers,PrivateHeaders,Modules} "$sparkle"/Versions/B/{Headers,PrivateHeaders,Modules,XPCServices/Downloader.xpc}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp Info.plist "$app/Contents/"
 cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Assets/ColorThemes.json Assets/ytms-License.txt \
   Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin \
   SKINS.md "$res/"
+cp .build/sparkle/LICENSE "$res/Sparkle-License.txt"
 cp -R Assets/Visualizers AgentSkill "$res/"
 {
   echo "Winamp uses FFmpeg 9.1, libopenmpt 0.8.11 and Game_Music_Emu 0.6.6, built by scripts/codecs.sh into"
@@ -32,23 +37,24 @@ rm "$iconInfo"
 pids=()
 for arch in arm64 x86_64; do
   swiftc -swift-version 5 -enable-bare-slash-regex -target "$arch-apple-macos14.0" ${SWIFT_FLAGS:--Osize -wmo} Sources/*.swift \
-    -import-objc-header Codecs/codecs.h -L .build/codecs -lcodecs \
+    -import-objc-header Codecs/codecs.h -L .build/codecs -lcodecs -F .build/sparkle -framework Sparkle \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -dead_strip -o "$tmp/$arch" &
   pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 lipo -create "$tmp/arm64" "$tmp/x86_64" -output "$app/Contents/MacOS/Winamp"
 strip -x "$app/Contents/MacOS/Winamp"
+inner=("$library" "$sparkle/Versions/B/XPCServices/Installer.xpc" "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle")
 identity=$(security find-identity -v -p codesigning | grep -o 'Developer ID Application: .*(2DRA3464QW)' | head -1 || true)
 if [ -n "$identity" ]; then
-  codesign --force --options runtime --timestamp --sign "$identity" "$library"
+  codesign --force --options runtime --timestamp --sign "$identity" "${inner[@]}"
   codesign --force --options runtime --timestamp --sign "$identity" "$app"
 else
   echo "No Developer ID certificate, so this build is ad hoc signed"
-  # Without a team, macOS sees the app and its library as strangers and refuses to load it.
+  # Without a team, macOS sees the app and its libraries as strangers and refuses to load them.
   plutil -create xml1 "$tmp/entitlements.plist"
   plutil -insert 'com\.apple\.security\.cs\.disable-library-validation' -bool true "$tmp/entitlements.plist"
-  codesign --force --options runtime --sign - "$library"
+  codesign --force --options runtime --sign - "${inner[@]}"
   codesign --force --options runtime --entitlements "$tmp/entitlements.plist" --sign - "$app"
 fi
-codesign --verify --strict "$app"
+codesign --verify --deep --strict "$app"

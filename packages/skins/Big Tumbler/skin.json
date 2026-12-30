@@ -437,6 +437,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "On Ice",
+      "shader": "on-ice.metal"
+    }
+  ],
   "layout": {
     "size": [
       336,

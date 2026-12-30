@@ -116,9 +116,10 @@ float4 skinPicture(float2 uv, ${inputs}) {
   return ${finishes ? 'clamp(result, -60000.0, 60000.0)' : 'float4(clamp(result.rgb, 0.0, 64.0), 1)'};
 }
 float4 skinShow(float2 uv, float2 place, ${inputs}) {
-  float3 result = ${finishes ? 'float4(finish(uv, sound, from)).rgb' : 'from.last.sample(smooth, uv).rgb'};
+  float4 result = ${finishes ? 'float4(finish(uv, sound, from))' : 'float4(from.last.sample(smooth, uv).rgb, 1)'};
   float grain = fract(sin(dot(place, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  return float4(result + grain / 255, 1);
+  float3 color = clamp(result.rgb + grain / 255, 0.0, 1.0);
+  return float4(color, max(max(color.r, max(color.g, color.b)), clamp(result.a - 1, 0.0, 1.0)));
 }
 ${points ? `Dot skinDot(uint i, ${inputs}) { return point(i, sound, from); }` : ''}
 ${points && paints ? `float4 skinPaint(Dot dot, ${inputs}) { return float4(paint(dot, sound, from)); }` : ''}

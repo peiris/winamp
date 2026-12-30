@@ -66,7 +66,7 @@ final class MilkdropView: NSView {
         metal.device = Self.device
         metal.pixelFormat = .bgra8Unorm
         metal.framebufferOnly = true
-        metal.backgroundColor = .black
+        metal.isOpaque = false
         commands = Self.device?.makeCommandQueue()
         warp = pipeline("fullscreen", "warp", .rgba16Float)
         draw = pipeline("waveVertex", "waveFragment", .rgba16Float, additive: true)
@@ -380,7 +380,8 @@ final class MilkdropView: NSView {
             float2 p = in.uv - 0.5;
             color *= 1 - dot(p, p) * 0.7;
             float grain = fract(sin(dot(in.place.xy, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
-            return float4(color + grain / 255, 1);
+            color = saturate(color + grain / 255);
+            return float4(color, max3(color.r, color.g, color.b));
         }
         """
 }

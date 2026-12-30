@@ -366,6 +366,12 @@
     "windowKey.shade:pressed": "art/window-shade-pressed.webp",
     "windowshade.player": "art/strip.webp"
   },
+  "visualizers": [
+    {
+      "name": "Macrodata",
+      "shader": "macrodata.metal"
+    }
+  ],
   "layout": {
     "size": [
       520,
@@ -401,6 +407,12 @@
         ],
         "layer": -5
       },
+      "spectrum": [
+        91,
+        152,
+        240,
+        30
+      ],
       "picture.globe": {
         "frame": [
           295,

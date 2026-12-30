@@ -6,8 +6,15 @@ const edges = [
 ]
 const fineEdges = Array.from({ length: detail + 1 }, (_, i) => 25 * (18000 / 25) ** (i / detail))
 // Low bands are narrower than a short window can resolve, high bands need its speed.
-const split = 8
+export const split = 8
 export const windowLength = 2048
+
+// Songs whose sound the browser keeps from the page are measured ahead of time, in halves of the wide bands.
+export const songEdges = [...edges.slice(1).flatMap((high, i) => [edges[i], Math.sqrt(edges[i] * high)]), edges[bands]]
+export const songBands = bands * 2
+export const songFrames = 25
+export const songRange = 72
+export const songSteps = 63
 
 export interface Samples {
   rate: number
@@ -16,7 +23,7 @@ export interface Samples {
   read(left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>): boolean
 }
 
-class Transform {
+export class Transform {
   private readonly window: Float32Array
   private readonly scale: number
   private readonly re: Float32Array

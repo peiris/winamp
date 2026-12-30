@@ -190,6 +190,12 @@
     "windowKey.shade:pressed": "art/window-shade-pressed.svg",
     "windowshade.player": "art/gauntlet.svg"
   },
+  "visualizers": [
+    {
+      "name": "Arc Reactor",
+      "shader": "arc-reactor.metal"
+    }
+  ],
   "layout": {
     "size": [
       560,

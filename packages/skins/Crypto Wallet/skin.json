@@ -444,6 +444,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "To the Moon",
+      "shader": "candles.metal"
+    }
+  ],
   "layout": {
     "size": [
       464,

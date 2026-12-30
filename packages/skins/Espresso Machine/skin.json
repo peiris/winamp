@@ -456,6 +456,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Latte Art",
+      "shader": "latte.metal"
+    }
+  ],
   "layout": {
     "size": [
       480,

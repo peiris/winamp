@@ -623,6 +623,8 @@ extension App {
         }
         func runChecks() {
             setbuf(stdout, nil)
+            precondition(showsMilkdrop == MilkdropView.isAvailable, "The visualization window starts without Milkdrop")
+            prefs.milkdrop = false
             if CommandLine.arguments.contains("--skins") {
                 checkDrawnSkins()
                 exit(0)

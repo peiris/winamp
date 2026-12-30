@@ -456,6 +456,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Rain on the Window",
+      "shader": "rain.metal"
+    }
+  ],
   "layout": {
     "size": [
       600,

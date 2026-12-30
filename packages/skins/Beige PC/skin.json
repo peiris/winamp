@@ -451,6 +451,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Disk Defragmenter",
+      "shader": "defrag.metal"
+    }
+  ],
   "layout": {
     "size": [
       440,
@@ -529,7 +535,7 @@
         "color": "#c9d4ff",
         "align": "right"
       },
-      "canvas.blocks": [
+      "spectrum": [
         111,
         119,
         218,

@@ -258,6 +258,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Amber Tube",
+      "shader": "amber.metal"
+    }
+  ],
   "layout": {
     "size": [
       616,

@@ -48,9 +48,7 @@
     "lampGlow": "#4fae5c",
     "activeIcon": "#1c2614",
     "logo": "#4fae5c",
-    "spectrum": [
-      "#1c2614"
-    ]
+    "spectrum": "#c2d1a8"
   },
   "fonts": {
     "text": {
@@ -473,6 +471,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Graffiti",
+      "shader": "graffiti.metal"
+    }
+  ],
   "layout": {
     "size": [
       240,
@@ -614,12 +618,15 @@
         "color": "#1c2614",
         "align": "right"
       },
-      "canvas.bars": [
-        30,
-        127,
-        152,
-        33
-      ],
+      "spectrum": {
+        "frame": [
+          30,
+          127,
+          152,
+          33
+        ],
+        "color": "#1c2614"
+      },
       "canvas.pen": [
         58,
         212,

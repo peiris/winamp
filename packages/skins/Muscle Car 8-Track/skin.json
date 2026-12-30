@@ -63,7 +63,6 @@
     "label": "art/Righteous.ttf",
     "odo": "art/ShareTechMono.ttf"
   },
-  "script": "skin.js",
   "art": {
     "player": "none",
     "picture.base": "art/picture-base.webp",
@@ -502,6 +501,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Hot Licks",
+      "shader": "hot-licks.metal"
+    }
+  ],
   "layout": {
     "size": [
       620,
@@ -889,7 +894,7 @@
         ],
         "action": "close"
       },
-      "canvas.lights": [
+      "spectrum": [
         213,
         225.5,
         194,

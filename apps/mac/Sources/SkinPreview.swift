@@ -249,6 +249,7 @@ enum SkinPreview {
         app.prefs.queue.select(1)
         app.prefs.queue.shuffle = true
         app.prefs.scrollTitle = false
+        app.prefs.milkdrop = false
         app.prefs.showEQ = true
         app.prefs.eq = true
         app.prefs.gains = [0, 5, 4, 1, -2, -3, -1, 2, 4, 5, 5]

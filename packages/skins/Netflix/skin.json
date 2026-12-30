@@ -458,6 +458,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Opening Titles",
+      "shader": "opening-titles.metal"
+    }
+  ],
   "layout": {
     "size": [
       520,
@@ -538,12 +544,25 @@
         "size": 9.5,
         "color": "#7A5F58"
       },
-      "canvas.barcode": [
-        28,
-        118,
-        212,
-        33
-      ],
+      "canvas.barcode": {
+        "frame": [
+          28,
+          118,
+          212,
+          33
+        ],
+        "when": "stopped"
+      },
+      "spectrum": {
+        "frame": [
+          28,
+          118,
+          212,
+          33
+        ],
+        "color": "#2A1312",
+        "when": "!stopped"
+      },
       "text.time": {
         "frame": [
           272,

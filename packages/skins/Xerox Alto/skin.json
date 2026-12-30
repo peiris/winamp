@@ -59,7 +59,6 @@
     "menu": "art/Tinos.ttf",
     "plain": "art/Tinos.ttf"
   },
-  "script": "skin.js",
   "art": {
     "player": "none",
     "picture.base": "art/picture-base.webp",
@@ -448,6 +447,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Overlapping Windows",
+      "shader": "windows.metal"
+    }
+  ],
   "layout": {
     "size": [
       344,
@@ -674,11 +679,11 @@
         "color": "#16130f",
         "align": "right"
       },
-      "canvas.bars": [
-        80,
-        161,
-        184,
-        58
+      "spectrum": [
+        84,
+        165,
+        176,
+        50
       ],
       "volume": {
         "frame": [

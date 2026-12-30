@@ -442,6 +442,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Hello, Human",
+      "shader": "hello-human.metal"
+    }
+  ],
   "layout": {
     "size": [
       364,
@@ -475,6 +481,15 @@
           90
         ],
         "layer": 1
+      },
+      "spectrum": {
+        "frame": [
+          145,
+          121,
+          74,
+          24
+        ],
+        "layer": 2
       },
       "text.title": {
         "frame": [

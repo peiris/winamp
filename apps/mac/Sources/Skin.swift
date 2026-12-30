@@ -570,14 +570,15 @@ class Surface: NSView, SkinHost {
     }
 }
 
-func drawScope(_ r: R, style: Int? = nil) {
-    if app.prefs.visual == 2 { return }
+func drawScope(_ r: R, style: Int? = nil, color: Int? = nil) {
+    guard app.prefs.visual != 2 else { return }
     let mode = (style ?? app.prefs.visual) == 1 ? "wave" : "bars"
     let art = SkinTheme.current.paint("spectrum", in: r, colors: [.spectrum], state: ["mode": mode])
     guard SkinTheme.current.keepsStandard(art, "spectrum") else { return }
+    func tint(_ standard: Int) -> NSColor { color.map { NSColor(srgb: $0) } ?? NSColor(standard, .spectrum) }
     let meter = app.spectrum
     if (style ?? app.prefs.visual) == 1 {
-        let ink = NSColor(0xffffff, .spectrum)
+        let ink = tint(0xffffff)
         if let style = app.prefs.scopeStyle {
             let width: CGFloat = r.height > 40 ? 1.5 : 1
             let count = max(2, Int(r.width / (width * (style == "dots" ? 1.5 : 1))))
@@ -618,7 +619,7 @@ func drawScope(_ r: R, style: Int? = nil) {
         let rows = Int(r.height / pitch) - (pitch >= 3 ? 1 : 0)
         let body = CGMutablePath()
         let markers = CGMutablePath()
-        let coloring = app.prefs.analyzerColors
+        let coloring = color == nil ? app.prefs.analyzerColors : nil
         var bars: [(R, CGFloat)] = []
         for column in 0..<bands {
             // The compact display has 18 columns. Include all 20 bands even here.
@@ -641,7 +642,7 @@ func drawScope(_ r: R, style: Int? = nil) {
         }
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.addPath(body)
-        let standard = SkinTheme.current.meter
+        let standard = color == nil ? SkinTheme.current.meter : []
         let meter = standard.isEmpty && coloring != nil ? [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000] : standard
         if let coloring, let ramp = NSGradient(colors: meter.map { NSColor(srgb: $0) }), !body.isEmpty {
             context.saveGState()
@@ -663,10 +664,10 @@ func drawScope(_ r: R, style: Int? = nil) {
             NSGradient(colors: meter.map { NSColor(srgb: $0) })?.draw(in: r, angle: 90)
             context.restoreGState()
         } else {
-            context.setFillColor(NSColor(0xd6e6ff, .spectrum).cgColor)
+            context.setFillColor(tint(0xd6e6ff).cgColor)
             context.fillPath()
         }
-        context.setFillColor(NSColor(0xffffff, .spectrum).cgColor)
+        context.setFillColor(tint(0xffffff).cgColor)
         context.addPath(markers)
         context.fillPath()
     }
@@ -674,7 +675,7 @@ func drawScope(_ r: R, style: Int? = nil) {
 final class ScopeView: Surface {
     private(set) var milkdrop: MilkdropView?
     private func placeMilkdrop(_ area: R) {
-        guard app.prefs.milkdrop == true || app.skinVisual != nil, MilkdropView.isAvailable else {
+        guard app.showsMilkdrop else {
             milkdrop?.removeFromSuperview()
             milkdrop = nil
             return
@@ -694,13 +695,6 @@ final class ScopeView: Surface {
             app.toggleFullscreen()
         } else {
             super.mouseDown(with: event)
-        }
-    }
-    override func clicked(_ id: String, _ event: NSEvent) {
-        if id == "visual", app.prefs.milkdrop == true || app.skinVisual != nil {
-            app.action("nextScene")
-        } else {
-            super.clicked(id, event)
         }
     }
     override var skinWindow: SkinWindow? { .visualizer }

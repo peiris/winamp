@@ -483,6 +483,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Six Strings",
+      "shader": "six-strings.metal"
+    }
+  ],
   "layout": {
     "size": [
       500,

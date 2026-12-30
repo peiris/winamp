@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { skins } from './skins'
 
 interface Props {
@@ -43,6 +43,23 @@ export function Carousel({ current, pending, onPick }: Props) {
   function turn(direction: number) {
     strip.current!.scrollBy({ left: direction * strip.current!.clientWidth * 0.8 })
   }
+  function center(item: Element) {
+    const list = strip.current!
+    const [view, box] = [list.getBoundingClientRect(), item.getBoundingClientRect()]
+    list.scrollTo({ left: list.scrollLeft + box.left + box.width / 2 - view.left - view.width / 2 })
+  }
+  function step(event: KeyboardEvent, index: number) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (!direction) return
+    event.preventDefault()
+    const next = index + direction
+    if (!skins[next]) return
+    const item = strip.current!.children[next]
+    item.querySelector('button')!.focus({ preventScroll: true })
+    center(item)
+    onPick(skins[next])
+  }
 
   useEffect(() => {
     const observer = new ResizeObserver(measure)
@@ -56,7 +73,7 @@ export function Carousel({ current, pending, onPick }: Props) {
     if (!chosen) return
     const [view, box] = [list.getBoundingClientRect(), chosen.getBoundingClientRect()]
     if (box.left >= view.left && box.right <= view.right) return
-    list.scrollBy({ left: box.left + box.width / 2 - view.left - view.width / 2 })
+    center(chosen)
   }, [current])
 
   return (
@@ -67,16 +84,17 @@ export function Carousel({ current, pending, onPick }: Props) {
         className="scrollbar-none flex gap-3 overflow-x-auto overscroll-x-contain scroll-smooth p-1 motion-reduce:scroll-auto"
         onScroll={measure}
       >
-        {skins.map(skin => (
+        {skins.map((skin, index) => (
           <li key={skin.name} className="flex-none">
             <button
-              className="group flex w-34 flex-col gap-2 cursor-pointer rounded-sm"
+              className="group flex w-34 flex-col gap-2 cursor-pointer rounded-sm outline-none!"
               aria-pressed={skin.name === current}
               aria-busy={skin.name === pending}
               onClick={() => onPick(skin)}
+              onKeyDown={event => step(event, index)}
             >
               <img
-                className="h-24 w-full rounded-sm object-contain p-2 transition-opacity duration-160 ease-[ease] group-aria-busy:opacity-40 group-aria-pressed:ring-2 group-aria-pressed:ring-accent motion-reduce:transition-none"
+                className="h-24 w-full rounded-sm object-contain p-2 transition-opacity duration-160 ease-[ease] group-aria-busy:opacity-40 group-aria-pressed:ring-2 group-aria-pressed:ring-accent group-focus-visible:outline-3 group-focus-visible:outline-accent motion-reduce:transition-none"
                 src={skin.picture}
                 alt=""
                 loading="lazy"

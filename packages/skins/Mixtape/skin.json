@@ -65,7 +65,6 @@
     "strong": "art/NunitoVF-800.ttf",
     "hand": "art/CaveatVF-700.ttf"
   },
-  "script": "skin.js",
   "art": {
     "player": "none",
     "picture.base": "art/picture-base.webp",
@@ -473,6 +472,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Felt Tips",
+      "shader": "felt-tips.metal"
+    }
+  ],
   "layout": {
     "size": [
       460,
@@ -595,7 +600,7 @@
         "color": "#4a5688",
         "align": "right"
       },
-      "canvas.pens": {
+      "spectrum": {
         "frame": [
           72,
           78,

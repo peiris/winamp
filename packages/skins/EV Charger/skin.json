@@ -449,6 +449,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Fast Charge",
+      "shader": "fast-charge.metal"
+    }
+  ],
   "layout": {
     "size": [
       330,

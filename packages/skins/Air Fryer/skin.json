@@ -442,6 +442,12 @@
       "scale": 4
     }
   },
+  "visualizers": [
+    {
+      "name": "Hot Air",
+      "shader": "hot-air.metal"
+    }
+  ],
   "layout": {
     "size": [
       340,

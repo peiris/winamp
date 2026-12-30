@@ -448,6 +448,12 @@
       ]
     }
   },
+  "visualizers": [
+    {
+      "name": "Latverian Seal",
+      "shader": "seal.metal"
+    }
+  ],
   "layout": {
     "size": [
       456,

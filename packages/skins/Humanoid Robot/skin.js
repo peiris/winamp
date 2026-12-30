@@ -1,4 +1,4 @@
-let last = 0, nextBlink = 2, blink = 0, lookX = 0, lookY = 0, wantX = 0, wantY = 0, nextLook = 1, open = 1, bars = new Array(12).fill(0);
+let last = 0, nextBlink = 2, blink = 0, lookX = 0, lookY = 0, wantX = 0, wantY = 0, nextLook = 1, open = 1;
 const pill = (g, x, y, w, h) => {
   const r = Math.min(w, h) / 2, pts = [], up = h > w;
   for (let i = 0; i <= 24; i++) { const a = Math.PI * (i / 12);
@@ -29,13 +29,5 @@ draw("canvas.face", (g, w, h, time) => {
     g.color("#E4F9FF", 0.95).circle(x - 3.5, cy - eh * 0.22, 3.4);
     g.color("#0A4A66", 0.35);
     pill(g, x - ew / 2 + 4, cy + eh * 0.16, ew - 8, eh * 0.18);
-  }
-  const levels = player.levels, gap = 6.2;
-  for (let i = 0; i < 12; i++) {
-    const band = Math.floor(Math.abs(i - 5.5) * 2.4), want = live ? levels[band] || 0 : 0;
-    bars[i] += (want - bars[i]) * 0.45;
-    const tall = 3 + bars[i] * 22;
-    g.color(i % 2 ? "#63D8FF" : "#A6EAFF", 1);
-    pill(g, w / 2 + (i - 5.5) * gap - 1.9, 73 - tall / 2, 3.8, tall);
   }
 });

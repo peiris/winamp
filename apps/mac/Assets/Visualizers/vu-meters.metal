@@ -1,4 +1,4 @@
-// The canvas holds where both needles are and how fast they move. finish() draws the meters.
+// The canvas holds where both needles are and how fast they move. finish() draws the meters, solid where alpha is 2.
 float loudness(constant Sound &sound, Pictures from, bool right) {
     float sum = 0;
     for (int i = 0; i < 64; i++) {
@@ -31,8 +31,8 @@ float4 finish(float2 uv, constant Sound &sound, Pictures from) {
     float2 p = (cell - 0.5) * float2(shape, 1) * fit;
     float2 edge = abs(p) - float2(0.66, 0.42);
     float outside = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0);
-    if (outside > 0.03) return float4(float3(0.05) + 0.03 * smoothstep(0.1, 0.03, outside), 1);
-    if (outside > 0) return float4(mix(float3(0.32), float3(0.1), outside / 0.03), 1);
+    if (outside > 0.03) return float4(0, 0, 0, 1);
+    if (outside > 0) return float4(mix(float3(0.32), float3(0.1), outside / 0.03), 2);
 
     float3 color = mix(float3(1, 0.9, 0.66), float3(0.86, 0.6, 0.28), smoothstep(0.0, 0.85, length(p - float2(0, 0.05))));
     float2 q = p - float2(0, 0.42);
@@ -56,5 +56,5 @@ float4 finish(float2 uv, constant Sound &sound, Pictures from) {
     color = mix(color, float3(0.12), smoothstep(0.105, 0.1, r));
     float lamp = smoothstep(0.035, 0.028, length(p - float2(0.55, 0.3)));
     color = mix(color, (right ? state.y : state.x) > zero ? float3(1, 0.15, 0.1) : float3(0.35, 0.08, 0.06), lamp);
-    return float4(color * (1.05 - 0.25 * smoothstep(-0.05, 0.0, outside)), 1);
+    return float4(color * (1.05 - 0.25 * smoothstep(-0.05, 0.0, outside)), 2);
 }

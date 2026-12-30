@@ -8,7 +8,7 @@ const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://winamp-mac.vercel.app'),
+  metadataBase: new URL('https://winampformac.com'),
   title: 'Winamp for Mac',
   description:
     'A free, independent music player for Mac with the Winamp Modern skin. Play local files, YouTube and internet radio with a 10-band EQ and 38 themes.',
