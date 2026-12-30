@@ -1,6 +1,7 @@
 'use client'
 
 import { type CSSProperties, useEffect, useState } from 'react'
+import { Desktop } from './desktop'
 import { themes } from './themes'
 
 const views = [
@@ -80,7 +81,7 @@ export function Preview() {
           </label>
         ))}
       </fieldset>
-      <div className="desktop">
+      <Desktop>
         <div className="screens">
           {views.map((view, i) => (
             <img
@@ -94,7 +95,7 @@ export function Preview() {
             />
           ))}
         </div>
-      </div>
+      </Desktop>
       <fieldset className="themes">
         <legend className="sr-only">Color theme</legend>
         {themes.map(theme => (
