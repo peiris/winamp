@@ -108,10 +108,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             prefs = restored
             prefs.migratePlayerScale()
             prefs.migrateMainWindowTitle()
-        } else if let file = Bundle.main.url(forResource: "Bookmarks", withExtension: "json"),
-            let data = try? Data(contentsOf: file)
-        {
-            prefs.bookmarks = (try? JSONDecoder().decode([Track].self, from: data)) ?? []
+        } else {
+            if let file = Bundle.main.url(forResource: "Bookmarks", withExtension: "json"),
+                let data = try? Data(contentsOf: file)
+            {
+                prefs.bookmarks = (try? JSONDecoder().decode([Track].self, from: data)) ?? []
+            }
+            if !testing {
+                var intro = Track(
+                    URL(string: "https://www.youtube.com/watch?v=HaF-nRS_CWM")!,
+                    title: "Winamp - It Really Whips the Llama's Ass")
+                intro.duration = 6
+                intro.video = true
+                prefs.queue.tracks = [intro]
+            }
         }
         Playlist.songs = Sound.songs
         offline.restore()

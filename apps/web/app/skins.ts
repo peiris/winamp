@@ -68,3 +68,5 @@ export const groups: { title: string; skins: Skin[] }[] = [
   { title: 'Winamp Modern colors', skins: colors },
 ]
 export const skins = groups.flatMap(group => group.skins)
+export const colorCount = colors.length
+export const skinCount = skins.length - colorCount

@@ -1,12 +1,13 @@
 import bookmarks from '../../mac/Assets/Bookmarks.json'
 import { makeTrack, Queue, type Track } from './model'
+import songs from './songs.json'
 
 export const scales = [1, 1.25, 1.5, 2]
 export const barFalls = [0.25, 0.5, 1, 1.4, 2.7]
 export const peakFalls = [0.25, 0.5, 1, 2, 3.2]
 
 export const defaults = () => ({
-  queue: new Queue(),
+  queue: Queue.from({ tracks: songs }),
   bookmarks: (bookmarks as { title: string; url: string }[]).map(({ title, url }) => makeTrack(url, title)),
   library: [] as Track[],
   recent: [] as Track[],

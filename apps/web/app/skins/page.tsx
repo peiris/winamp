@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
 import { Footer } from '../footer'
 import { Header } from '../header'
-import { madeWithAI, skins } from '../skins'
+import { madeWithAI, skinCount } from '../skins'
 import { Gallery } from './gallery'
 
 const title = 'Skins for Winamp for Mac'
-const description = `Try ${skins.length} skins in your browser, and download ${madeWithAI} of them for Winamp for Mac.`
+const description = `Try ${skinCount} skins in your browser, and download ${madeWithAI} of them for Winamp for Mac.`
 
 export const metadata: Metadata = {
   title,

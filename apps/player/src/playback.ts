@@ -529,7 +529,6 @@ export class Playback extends Desk {
       return
     }
     // Taking the picture away would end the video, so it only goes out of sight.
-    if (this.status === 'playing' || this.status === 'loading') this.pause()
     this.video.hide()
   }
 
