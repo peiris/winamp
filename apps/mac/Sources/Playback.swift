@@ -99,6 +99,8 @@ extension App {
         }
         playAt(prefs.queue.index)
     }
+    var isStarted: Bool { status == .playing || status == .loading }
+    func playPause() { if status == .stopped { play() } else { pause() } }
     func restorePlayback() {
         guard let track = current else { return }
         playlist.reveal(prefs.queue.index)

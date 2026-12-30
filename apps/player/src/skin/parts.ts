@@ -25,8 +25,11 @@ const toggles: Record<string, string> = {
   play: 'playing', pause: 'paused', stop: 'stopped', mute: 'muted', eq: 'eq', autoEQ: 'autoEQ', video: 'video',
   repeat: 'repeat', shuffle: 'shuffle', pl: 'playlist', ml: 'library', config: 'drawer',
 }
-const isOn = (view: Surface, id: string) =>
-  id === 'shade' ? view === app.player && app.player.shaded : !!toggles[id] && app.skinCondition(toggles[id], view)
+const isOn = (view: Surface, id: string) => {
+  if (id === 'shade') return view === app.player && app.player.shaded
+  if (id === 'playPause') return app.isStarted
+  return !!toggles[id] && app.skinCondition(toggles[id], view)
+}
 
 export function paintLayout(view: Surface, layout: SkinLayout) {
   const { content, skinWindow } = view

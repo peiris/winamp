@@ -4,6 +4,7 @@ import {
 } from './gfx'
 import { pt, rect, type P, type R } from './geometry'
 import { hardware } from './hardware'
+import { app } from './state'
 import { inks, shine, skin, theme, type ArtMatch, type SkinPart, type State } from './theme'
 import { fontFor, type FontRole } from './skin/font'
 
@@ -139,6 +140,7 @@ export const directions: Record<string, P> = { up: pt(0, -1), down: pt(0, 1), le
 export function transportGlyph(
   id: string, center: P, how: { compact?: boolean; active: boolean; down?: boolean; hot?: boolean },
 ) {
+  if (id === 'playPause') id = app.isStarted ? 'pause' : 'play'
   const ink = how.active ? skin(0x4488e0, 'active') : inks.key
   icon(id, center, how.compact ? 12 : 15, { down: how.down, on: how.active, hot: how.hot, ink }, () => {
     const scale = how.compact ? 0.78 : 1

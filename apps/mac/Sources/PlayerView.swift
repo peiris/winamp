@@ -12,7 +12,11 @@ final class PlayerView: Surface {
     var queueOffset = 0
     var queueCurrent = -1
     var queueGrab: CGFloat = 0
-    let commands = ["previous", "play", "pause", "stop", "next"]
+    var commands: [(place: Int, id: String)] {
+        SkinTheme.current.onePlayButton
+            ? [(0, "previous"), (2, "playPause"), (4, "next")]
+            : Array(["previous", "play", "pause", "stop", "next"].enumerated()).map { ($0.offset, $0.element) }
+    }
     var bodyHeight: CGFloat { shaded ? 30 : app.prefs.showEQ ? 336 : 197 }
     override var skinWindow: SkinWindow? { shaded ? .windowshade : .player }
     var canOpenDrawer: Bool { shaded || skinPlan == nil || (skinPlan?.drawer ?? 0) > 0 }
@@ -89,16 +93,14 @@ final class PlayerView: Surface {
     }
 
     private func paintTransport() {
-        for (i, id) in commands.enumerated() {
+        for (i, id) in commands {
             let outer = i == 0 || i == 4
             let x = 23 + CGFloat(i) * 36
             let center = P(x: x + (i == 0 ? 0.7 : i == 4 ? -0.7 : 0), y: outer ? 168 : 170.0)
             let radius: CGFloat = outer ? 15.5 : 17.5
             let down = pressed == id
             let hot = hover == id
-            let lit =
-                (id == "play" && app.status == .playing) || (id == "pause" && app.status == .paused)
-                || (id == "stop" && app.status == .stopped)
+            let lit = isOn(id)
             let socket = R(center.x - radius, center.y - radius, radius * 2, radius * 2)
             NSGraphicsContext.saveGraphicsState()
             let own = SkinTheme.current.hasArt(for: "transport." + id)

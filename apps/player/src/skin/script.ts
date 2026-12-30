@@ -15,7 +15,7 @@ import { actions, color as hex, skinWindows, type SkinChange, type SkinWindow } 
 import { prelude } from './prelude'
 
 const allowed = [
-  'previous', 'play', 'pause', 'stop', 'next', 'back', 'forward', 'shuffle', 'repeat', 'mute', 'playlist', 'library',
+  'previous', 'play', 'pause', 'stop', 'playPause', 'next', 'back', 'forward', 'shuffle', 'repeat', 'mute', 'playlist', 'library',
   'video', 'drawer', 'shade', 'eq', 'autoEQ', 'time', 'visualization', 'nextScene',
 ]
 

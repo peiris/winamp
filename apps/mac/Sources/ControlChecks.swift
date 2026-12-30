@@ -266,9 +266,39 @@
                     Data("{\"name\": \"A\", \"layout\": {\"size\": [300, 200], \"parts\": {\(part)}}}".utf8))
                 precondition(part.hasPrefix("\"nope") ? file?.warnings.count == 1 : file == nil)
             }
+            checkPlayButton(folder)
             selectSkin(nil)
             precondition(main.logicalSize == before && player.skinLayout == nil)
             playlist.selected = []
+        }
+
+        private func checkPlayButton(_ folder: URL) {
+            defer { status = .stopped }
+            for (skin, id) in [
+                ("\"onePlayButton\": true", "playPause"),
+                ("\"layout\": {\"size\": [300, 200], \"parts\": {\"transport.playPause\": [80, 155, 30, 30]}}", "playPause"),
+                (
+                    "\"layout\": {\"size\": [300, 200], \"parts\": {\"button.a\": {\"frame\": [80, 155, 30, 30], \"action\": \"playPause\"}}}",
+                    "button.a"
+                ),
+            ] {
+                try! Data("{\"name\": \"Check\", \(skin)}".utf8).write(to: folder.appendingPathComponent("skin.json"))
+                skinsChanged()
+                status = .playing
+                click(player, 95, 170, id)
+                precondition(status == .paused)
+                let point = player.convert(P(x: 95, y: 170), to: nil)
+                func send(_ type: NSEvent.EventType) -> NSEvent {
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: 0,
+                        windowNumber: main.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+                }
+                player.mouseDown(with: send(.leftMouseDown))
+                RunLoop.main.run(until: Date() + 0.7)
+                precondition(status == .stopped, "Holding \(id) did not stop")
+                player.mouseUp(with: send(.leftMouseUp))
+                precondition(status == .stopped, "Letting go of \(id) played again")
+            }
         }
 
         // A sheet of plain cells stands in for each picture of a classic skin.

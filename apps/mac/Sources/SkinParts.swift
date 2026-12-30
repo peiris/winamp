@@ -154,6 +154,7 @@ extension Surface {
             "ml": "library", "config": "drawer",
         ]
         if id == "shade" { return (self as? PlayerView)?.shaded == true }
+        if id == "playPause" { return app.isStarted }
         return names[id].map { app.skinCondition($0, in: self) } ?? false
     }
 
@@ -253,7 +254,7 @@ extension Surface {
         func scale(_ size: CGFloat) { cg.scaleBy(x: unit / size, y: unit / size) }
         switch id {
         case _ where part.label != nil: paintLabel(part, .keyInk, in: r.offsetBy(dx: -r.midX, dy: -r.midY))
-        case "previous", "play", "pause", "stop", "next":
+        case "previous", "play", "pause", "stop", "playPause", "next":
             scale(35)
             transportGlyph(id, center: .zero, active: on, down: down, hot: hot)
         case "mute":

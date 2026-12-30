@@ -32,6 +32,7 @@ The script draws with the player and opens it, which sandboxes block. If your co
 3. **Look at both previews,** then make it belong to its picture. Open `skin.json` and change what a designer would, usually two to five things:
    - Colors that miss the picture's mood, such as gray buttons for a colorful picture. `buttons`, `lamp`, `displayText` and `case` matter most.
    - The buttons. Draw `transport` and `transport:pressed` as 35 x 35 SVG files in a shape or material from the picture. The player adds the icons in `buttonText`.
+   - One button for play, pause and stop, if the picture or the person calls for it. Set `"onePlayButton": true`, or place `transport.playPause` in a layout.
    - The handles `thumb.seek` (39.5 x 12) and `thumb.volume` (20.5 x 10), and the small `logo` (19 x 20), as a detail from the picture.
    - Anything the person asked for.
 

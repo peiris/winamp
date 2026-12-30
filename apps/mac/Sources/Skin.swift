@@ -241,6 +241,7 @@ class Surface: NSView, SkinHost {
     var bandValue = 0.5
     var knob: (P, CGFloat)?
     var lastPressed = ""
+    private var hold: Timer?
     var shown: [String: String] = [:]
     private struct Live {
         let rect: R
@@ -362,8 +363,19 @@ class Surface: NSView, SkinHost {
             showHeading(pressed)
         } else if !dragPart(p, event) {
             started(p, event)
+            stopWhenHeld()
         }
         needsDisplay = true
+    }
+    private func stopWhenHeld() {
+        let id = pressed
+        guard id == "playPause" || id.hasPrefix("button.") && skinLayout?.part(id)?.action == "playPause" else { return }
+        hold = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+            guard let self, pressed == id, app.status != .stopped else { return }
+            pressed = "inactive"
+            app.stop()
+            needsDisplay = true
+        }
     }
     private var pressedDisplay: Bool {
         ["visual", "info", "time", "details"].contains(pressed) || pressed.hasPrefix("canvas.")
@@ -372,6 +384,7 @@ class Surface: NSView, SkinHost {
     func dragged(_ p: P, _ event: NSEvent) {}
     func doubleTitle() {}
     override func mouseDragged(with event: NSEvent) {
+        if target(point(event)) != pressed { hold?.invalidate() }
         let loc = NSEvent.mouseLocation
         let dx = loc.x - origin.x
         let dy = loc.y - origin.y
@@ -401,6 +414,7 @@ class Surface: NSView, SkinHost {
         (window as? AmpWindow)?.resize(NSSize(width: max(516, width), height: max(228, height)))
     }
     override func mouseUp(with event: NSEvent) {
+        hold?.invalidate()
         let id = pressed
         pressed = ""
         needsDisplay = true

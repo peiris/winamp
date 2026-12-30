@@ -20,7 +20,7 @@ extension App: NSMenuDelegate {
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
             "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
-            "about": "About Winamp",
+            "about": "About Winamp", "playPause": "Play or pause, hold to stop",
             "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
@@ -516,8 +516,8 @@ extension App: NSMenuDelegate {
                 "About Winamp",
                 text:
                     """
-                    Winamp
-                    Made by Kasun Peiris / @khpeiris
+                    Winamp for Mac
+                    Made by Kasun Peiris @khpeiris
 
                     A tribute to the original Winamp, created in 1997 by
                     Justin Frankel and Dmitry Boldyrev at Nullsoft.
@@ -548,6 +548,7 @@ extension App: NSMenuDelegate {
         case "next": next(1)
         case "play": play()
         case "pause": pause()
+        case "playPause": playPause()
         case "stop": stop()
         case "after":
             stopAfter.toggle()

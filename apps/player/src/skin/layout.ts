@@ -107,7 +107,7 @@ export class LayoutPart {
 
 export const controls: Record<string, string> = {
   'transport.previous': 'previous', 'transport.play': 'play', 'transport.pause': 'pause', 'transport.stop': 'stop',
-  'transport.next': 'next', 'key.mute': 'mute', 'key.eq': 'eq', 'key.autoEQ': 'autoEQ', 'key.presets': 'presets',
+  'transport.playPause': 'playPause', 'transport.next': 'next', 'key.mute': 'mute', 'key.eq': 'eq', 'key.autoEQ': 'autoEQ', 'key.presets': 'presets',
   'key.video': 'video', 'key.config': 'config', 'key.back': 'back', 'key.forward': 'forward',
   'panelKey.repeat': 'repeat', 'panelKey.shuffle': 'shuffle', 'cap.open': 'open', 'cap.playlist': 'pl',
   'cap.library': 'ml', 'windowKey.menu': 'system', 'windowKey.minimize': 'minimize', 'windowKey.shade': 'shade',
@@ -141,7 +141,8 @@ const custom = ['picture', 'button', 'text', 'canvas']
 
 // Commands a skin's own buttons can run, by the names people see.
 export const actions: Record<string, string> = {
-  previous: 'previous', play: 'play', pause: 'pause', stop: 'stop', next: 'next', back: 'back', forward: 'forward',
+  previous: 'previous', play: 'play', pause: 'pause', stop: 'stop', playPause: 'playPause', next: 'next', back: 'back',
+  forward: 'forward',
   shuffle: 'shuffle', repeat: 'repeat', mute: 'mute', open: 'open', folder: 'folder', url: 'url', savePlaylist: 'save',
   loadPlaylist: 'load', playlist: 'pl', library: 'ml', video: 'video', drawer: 'drawer', shade: 'shade',
   minimize: 'minimize', close: 'close', quit: 'quit', menu: 'system', time: 'time', onTop: 'top', eq: 'eq',

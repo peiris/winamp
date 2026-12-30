@@ -65,6 +65,7 @@ The player gives the agents on your Mac a skill with these steps, so you can ask
 | `name` | Required. 1 to 60 characters |
 | `author` | Optional. Shown when someone installs the skin |
 | `corners` | Optional. Window corner radius from 0 (square) to 12. The default is 7.6 |
+| `onePlayButton` | Optional. `true` replaces Play, Pause and Stop with [one button](#one-play-button) in the standard main window and windowshade |
 | `colors` | Optional. See [Colors](#colors) |
 | `art` | Optional. See [Artwork](#artwork) |
 | `layout`, `windows` | Optional. See [Layout](#layout) |
@@ -202,6 +203,15 @@ Sizes below are width x height in player units at the smallest player width, whi
 | `lamp` | 8.65 x 8.65 | `lamp` is unlit and `lamp:on` is lit |
 | `logo` | 18.7 x 20.05 | W-36, 164.9. Lightning bolt |
 
+#### One play button
+
+`transport.playPause` does the work of Play, Pause and Stop. A click plays or pauses, and holding it for half a second stops. Use it when the thing you draw has a single play button, or when someone asks for one.
+
+- With a layout, place `transport.playPause` and leave out `transport.play`, `transport.pause` and `transport.stop`. A `button.<name>` with the action `playPause` works the same way.
+- Without a layout, set `"onePlayButton": true`. The button is 35 x 35 and centered at x 95, y 170, with nothing at x 59 and 131.
+
+`:on` is while a song plays or loads. Draw the play symbol in `transport.playPause` and the pause symbol in `transport.playPause:on`, or one picture with both symbols. With only `transport` artwork the player switches between `icon.play` and `icon.pause` itself.
+
 #### Icons and words
 
 `icon.<name>` changes only the symbol and keeps the button under it. Draw icons in a square with the symbol filling most of it. They are 8 to 16 units.
@@ -318,7 +328,7 @@ Options for every part:
 
 Conditions for `when` and `on`: `playing`, `paused`, `stopped`, `loading`, `stereo`, `mono`, `shuffle`, `repeat`, `repeatOne`, `muted`, `eq`, `autoEQ`, `drawer`, `video`, `playlist`, `library`, `remaining`, `onTop`, `active`.
 
-Actions: `previous`, `play`, `pause`, `stop`, `next`, `back`, `forward`, `shuffle`, `repeat`, `mute`, `open`, `folder`, `url`, `savePlaylist`, `loadPlaylist`, `playlist`, `library`, `video`, `drawer`, `shade`, `minimize`, `close`, `quit`, `menu`, `menuFile`, `menuPlay`, `menuOptions`, `menuView`, `menuHelp`, `menuPlaylist`, `menuSort`, `playlistAdd`, `playlistRemove`, `playlistSelect`, `playlistMisc`, `playlistManage`, `time`, `onTop`, `eq`, `autoEQ`, `presets`, `stopAfter`, `jump`, `jumpTime`, `bookmark`, `info`, `about`, `search`, `visualization`, `nextScene`, `skins`, `none`.
+Actions: `previous`, `play`, `pause`, `stop`, `playPause`, `next`, `back`, `forward`, `shuffle`, `repeat`, `mute`, `open`, `folder`, `url`, `savePlaylist`, `loadPlaylist`, `playlist`, `library`, `video`, `drawer`, `shade`, `minimize`, `close`, `quit`, `menu`, `menuFile`, `menuPlay`, `menuOptions`, `menuView`, `menuHelp`, `menuPlaylist`, `menuSort`, `playlistAdd`, `playlistRemove`, `playlistSelect`, `playlistMisc`, `playlistManage`, `time`, `onTop`, `eq`, `autoEQ`, `presets`, `stopAfter`, `jump`, `jumpTime`, `bookmark`, `info`, `about`, `search`, `visualization`, `nextScene`, `skins`, `none`.
 
 Draw the panels, screens and slider slots into the picture. Then set `groove.seek` and others to `"none"` if the picture already shows them. People can drag the window by anything that is not a control. Include a close button and a way to the menu.
 

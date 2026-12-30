@@ -16,14 +16,12 @@ extension PlayerView {
         }
         hit("drag", content)
         windowKey("system", R(6.5, 4.0, 14.5, 13))
-        for (i, id) in commands.enumerated() {
+        for (i, id) in commands {
             let outer = i == 0 || i == 4
             let x: CGFloat = [43, 69.0, 95.5, 122.0, 147.5][i]
             let size: CGFloat = outer ? 19 : 23.5
             let key = R(x - size / 2, 15.0 - size / 2, size, size)
-            let active =
-                (id == "play" && app.status == .playing) || (id == "pause" && app.status == .paused)
-                || (id == "stop" && app.status == .stopped)
+            let active = isOn(id)
             let art = metalKey(
                 key, id, as: "transport", down: pressed == id, on: active, hot: hover == id)
             if art != .own {

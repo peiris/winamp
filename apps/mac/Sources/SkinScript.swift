@@ -14,7 +14,7 @@ final class SkinScript {
         UnsafeMutableRawPointer(bitPattern: -2), "JSContextGroupSetExecutionTimeLimit"
     ).map { unsafeBitCast($0, to: Limit.self) }
     private static let actions: Set<String> = [
-        "previous", "play", "pause", "stop", "next", "back", "forward", "shuffle", "repeat", "mute",
+        "previous", "play", "pause", "stop", "playPause", "next", "back", "forward", "shuffle", "repeat", "mute",
         "playlist", "library", "video", "drawer", "shade", "eq", "autoEQ", "time", "visualization",
         "nextScene",
     ]

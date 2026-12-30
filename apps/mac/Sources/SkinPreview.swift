@@ -141,8 +141,8 @@ enum SkinPreview {
         }.sorted { $0 < $1 }.map(\.text)
         if let layout = theme.layouts[.player] {
             let parts = Set(layout.parts.map(\.name))
-            for (name, use, actions) in [("transport.play", "play", ["play"]), ("windowKey.close", "close the player", ["close", "quit"])]
-            where !parts.contains(name) && !layout.parts.contains(where: { actions.contains($0.action ?? "") }) {
+            for (name, use, actions) in [("transport.play", "play", ["play", "playPause"]), ("windowKey.close", "close the player", ["close", "quit"])]
+            where !parts.contains(name) && !(name == "transport.play" && parts.contains("transport.playPause")) && !layout.parts.contains(where: { actions.contains($0.action ?? "") }) {
                 found.append("The main window has no way to \(use). Add \(name) to its layout")
             }
             for name in ["panelKey.shuffle", "panelKey.repeat", "key.mute", "key.eq"]
@@ -310,7 +310,10 @@ enum SkinPreview {
             return body()
         }
         func pressed(_ body: () -> NSSize) -> NSSize {
-            app.player.pressed = "play"
+            let theme = SkinTheme.current
+            app.player.pressed =
+                theme.onePlayButton || theme.layouts[.player]?.names.contains("transport.playPause") == true
+                ? "playPause" : "play"
             app.player.hover = "next"
             app.prefs.showEQ = false
             app.prefs.muted = true

@@ -29,8 +29,8 @@ export const oneLine = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, 
 const imageTypes = ['svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp']
 const soundTypes = ['wav', 'aif', 'aiff', 'mp3', 'm4a', 'caf']
 const settings = [
-  'format', 'name', 'author', 'colors', 'corners', 'art', 'layout', 'windows', 'fonts', 'sounds', 'script', 'rows',
-  'menu', 'visualizers',
+  'format', 'name', 'author', 'colors', 'corners', 'onePlayButton', 'art', 'layout', 'windows', 'fonts', 'sounds',
+  'script', 'rows', 'menu', 'visualizers',
 ]
 
 const isSafe = (path: unknown, types: string[]): path is string =>
@@ -74,6 +74,7 @@ export class SkinFile {
   private colors: Partial<Record<SkinPart, number[]>> = {}
   private meter: number[] = []
   private corners: number | undefined
+  private onePlayButton = false
   private margins: Partial<Record<SkinWindow, Edges>> = {}
   private art: ArtEntry[] = []
   private fonts = new Map<string, FaceEntry>()
@@ -105,6 +106,12 @@ export class SkinFile {
         throw new SkinError('skin.json: "corners" must be a number from 0 to 12')
       }
       this.corners = root.corners
+    }
+    if (root.onePlayButton !== undefined) {
+      if (typeof root.onePlayButton !== 'boolean') {
+        throw new SkinError('skin.json: "onePlayButton" must be true or false')
+      }
+      this.onePlayButton = root.onePlayButton
     }
     const object = (key: string) => {
       const value = root[key] ?? {}
@@ -441,6 +448,7 @@ export class SkinFile {
     const content = emptyContent()
     content.meter = this.meter
     content.corners = this.corners
+    content.onePlayButton = this.onePlayButton
     content.layouts = this.layouts
     content.margins = this.margins
     content.rows = this.rows

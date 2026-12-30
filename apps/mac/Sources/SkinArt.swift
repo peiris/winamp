@@ -395,7 +395,7 @@ extension SkinArt {
         "frame": ["player", "playlist", "library", "video", "visualizer", "dialog"],
         "menu": [], "menuItem": [], "menuRow": [], "menuLine": [], "menuCheck": [], "menuArrow": [],
         "menuTitle": ["file", "play", "options", "view", "help", "playlist", "sort"],
-        "transport": ["previous", "play", "pause", "stop", "next"],
+        "transport": ["previous", "play", "pause", "stop", "playPause", "next"],
         "key": [
             "mute", "video", "config", "eq", "autoEQ", "presets", "crossfade", "fadeDown", "fadeUp", "back",
             "forward", "top", "ticker", "hotkeys", "time", "themePrevious", "themeNext",

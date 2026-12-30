@@ -91,6 +91,7 @@ struct Tone {
 struct SkinContent {
     var meter = [Int]()
     var corners: CGFloat?
+    var onePlayButton = false
     var layouts = [SkinWindow: SkinLayout]()
     var margins = [SkinWindow: NSEdgeInsets]()
     var art = [String: SkinArt]()
@@ -183,6 +184,7 @@ final class SkinTheme {
     let art: [String: SkinArt]
     let meter: [Int]
     let corners: CGFloat?
+    let onePlayButton: Bool
     let layouts: [SkinWindow: SkinLayout]
     let margins: [SkinWindow: NSEdgeInsets]
     let fonts: [String: SkinFont]
@@ -207,6 +209,7 @@ final class SkinTheme {
         art = [:]
         meter = name == "Good Ol' Winamp" ? [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000] : []
         corners = nil
+        onePlayButton = false
         layouts = [:]
         margins = [:]
         fonts = [:]
@@ -224,6 +227,7 @@ final class SkinTheme {
         art = content.art
         meter = content.meter
         corners = content.corners
+        onePlayButton = content.onePlayButton
         layouts = content.layouts
         margins = content.margins
         fonts = content.fonts

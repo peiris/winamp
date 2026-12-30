@@ -85,6 +85,7 @@ struct SkinFile {
     private var colors = [SkinPart: [Int]]()
     private var meter: [Int] = []
     private var corners: CGFloat?
+    private var onePlayButton = false
     private(set) var layouts = [SkinWindow: SkinLayout]()
     private var margins = [SkinWindow: NSEdgeInsets]()
     private struct Art {
@@ -141,7 +142,7 @@ struct SkinFile {
         author = String((root["author"] as? String ?? "").oneLine.prefix(200))
         for key in root.keys.sorted()
         where ![
-            "format", "name", "author", "colors", "corners", "art", "layout", "windows", "fonts", "sounds",
+            "format", "name", "author", "colors", "corners", "onePlayButton", "art", "layout", "windows", "fonts", "sounds",
             "script", "rows", "menu", "visualizers",
         ]
         .contains(key) {
@@ -152,6 +153,12 @@ struct SkinFile {
                 throw SkinError("skin.json: \"corners\" must be a number from 0 to 12")
             }
             corners = radius
+        }
+        if let value = root["onePlayButton"] {
+            guard let value = value as? Bool else {
+                throw SkinError("skin.json: \"onePlayButton\" must be true or false")
+            }
+            onePlayButton = value
         }
         try readColors(root["colors"] ?? [String: Any]())
         try readArt(root["art"] ?? [String: Any]())
@@ -491,7 +498,8 @@ struct SkinFile {
                 throw SkinError(file + " " + error.localizedDescription)
             }
         }
-        var content = SkinContent(meter: meter, corners: corners, layouts: layouts, margins: margins)
+        var content = SkinContent(
+            meter: meter, corners: corners, onePlayButton: onePlayButton, layouts: layouts, margins: margins)
         for (i, entry) in art.enumerated() {
             progress?(Double(i) / Double(art.count))
             guard let image = entry.image else {

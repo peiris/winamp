@@ -161,7 +161,7 @@ export class AmpWindow {
       const field = document.activeElement
       if (field instanceof HTMLInputElement && !view.keepsFocus(view.target(press.p))) field.blur()
       view.down(press)
-      if (event.pointerType !== 'touch') return
+      if (event.pointerType !== 'touch' || view.stopsWhenHeld) return
       this.longPress = window.setTimeout(() => {
         release()
         view.pressed = ''

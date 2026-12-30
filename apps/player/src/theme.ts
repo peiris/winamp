@@ -122,6 +122,7 @@ export const standardMenu: MenuStyle = { row: 21.5, separator: 8.5, edge: 3.5, t
 export interface SkinContent {
   meter: number[]
   corners?: number
+  onePlayButton: boolean
   layouts: Partial<Record<SkinWindow, SkinLayout>>
   margins: Partial<Record<SkinWindow, Edges>>
   art: Map<string, SkinArt>
@@ -136,6 +137,7 @@ export interface SkinContent {
 
 export const emptyContent = (): SkinContent => ({
   meter: [],
+  onePlayButton: false,
   layouts: {},
   margins: {},
   art: new Map(),

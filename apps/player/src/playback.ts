@@ -183,6 +183,13 @@ export class Playback extends Desk {
     else if (this.status === 'paused') this.pause()
     else this.playAt(this.prefs.queue.index)
   }
+  get isStarted() {
+    return this.status === 'playing' || this.status === 'loading'
+  }
+  playPause() {
+    if (this.status === 'stopped') this.play()
+    else this.pause()
+  }
   protected restorePlayback() {
     const { current: track, prefs } = this
     if (!track) return

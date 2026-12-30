@@ -225,8 +225,7 @@ function perform(id: string, view: LibraryView | null) {
       app.changeVolume(prefs.volume + (id === 'volumeUp' ? 5 : -5))
       break
     case 'space':
-      if (app.status === 'stopped') app.play()
-      else app.pause()
+      app.playPause()
       break
     case 'fade':
       app.fadeStop()

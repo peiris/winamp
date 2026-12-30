@@ -37,7 +37,7 @@ const standardPresets: Record<string, number[]> = {
 const hints: Record<string, string> = {
   open: 'Open files, right-click for URL', quit: 'Close Winamp', ml: 'Media Library', pl: 'Playlist Editor',
   video: 'Video / Visualization', config: 'Configuration drawer', time: 'Elapsed / remaining time', shade: 'Windowshade mode',
-  mute: 'Toggle mute', seek: 'Seek', info: 'Click for lyrics, double-click for file info',
+  playPause: 'Play or pause, hold to stop', mute: 'Toggle mute', seek: 'Seek', info: 'Click for lyrics, double-click for file info',
   repeat: 'Repeat: Off / Playlist / Track', shuffle: 'Shuffle playlist', eq: 'Equalizer for local files and compatible streams',
   cross: 'Crossfade local tracks', autoEQ: 'Remember EQ for this file', fadeUp: 'Increase fade time',
   fadeDown: 'Decrease fade time', system: 'Main menu', about: 'About Winamp', ticker: 'Scroll title',
@@ -574,8 +574,8 @@ export class App extends Playback {
     }
   }
   private about() {
-    return tell('About Winamp', `Winamp
-Made by Kasun Peiris / @khpeiris
+    return tell('About Winamp', `Winamp for Mac
+Made by Kasun Peiris @khpeiris
 
 A tribute to the original Winamp, created in 1997 by
 Justin Frankel and Dmitry Boldyrev at Nullsoft.
@@ -760,6 +760,9 @@ Uses FFmpeg, libopenmpt and Game_Music_Emu`, [
         break
       case 'pause':
         this.pause()
+        break
+      case 'playPause':
+        this.playPause()
         break
       case 'stop':
         this.stop()

@@ -155,6 +155,7 @@ func transportGlyph(
     _ id: String, center: P, compact: Bool = false, active: Bool, down: Bool = false, hot: Bool = false
 ) {
     let ink = active ? NSColor(0x4488e0, .active) : .keyInk
+    let id = id == "playPause" ? (app.isStarted ? "pause" : "play") : id
     icon(id, center, compact ? 12 : 15, down: down, on: active, hot: hot, ink: ink) {
         transportShape(id, center: center, compact: compact, active: active)
     }

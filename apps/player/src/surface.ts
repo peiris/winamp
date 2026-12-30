@@ -58,6 +58,7 @@ export abstract class Surface extends View {
   bandValue = 0.5
   knob: [P, number] | null = null
   lastPressed = ''
+  private hold = 0
   private pressStart: Press | null = null
   shown: Record<string, string> = {}
   private live: Live[] = []
@@ -210,8 +211,23 @@ export abstract class Surface extends View {
       this.showHeading(this.pressed)
     } else if (!dragPart(this, event)) {
       this.started(event)
+      if (this.stopsWhenHeld) this.stopWhenHeld()
     }
     this.invalidate()
+  }
+  get stopsWhenHeld() {
+    const { pressed } = this
+    return pressed === 'playPause' ||
+      (pressed.startsWith('button.') && this.skinLayout?.part(pressed)?.action === 'playPause')
+  }
+  private stopWhenHeld() {
+    const id = this.pressed
+    this.hold = window.setTimeout(() => {
+      if (this.pressed !== id || app.status === 'stopped') return
+      this.pressed = 'inactive'
+      app.stop()
+      this.invalidate()
+    }, 500)
   }
   protected started(event: Press) {
     this.dragged(event)
@@ -219,6 +235,7 @@ export abstract class Surface extends View {
   protected dragged(_event: Press) {}
   doubleTitle() {}
   drag(event: Press) {
+    if (this.target(event.p) !== this.pressed) clearTimeout(this.hold)
     const { pressStart } = this
     if (pressStart && isDisplay(this.pressed)) {
       const { screen } = pressStart
@@ -243,6 +260,7 @@ export abstract class Surface extends View {
     this.window.resize({ w: Math.max(516, width), h: Math.max(228, height) })
   }
   up(event: Press) {
+    clearTimeout(this.hold)
     const id = this.pressed
     this.pressed = ''
     this.invalidate()

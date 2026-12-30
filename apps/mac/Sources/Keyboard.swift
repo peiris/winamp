@@ -217,7 +217,7 @@ extension App {
         }
         switch id {
         case "volumeDown", "volumeUp": changeVolume(prefs.volume + (id == "volumeUp" ? 5 : -5))
-        case "space": if status == .stopped { play() } else { pause() }
+        case "space": playPause()
         case "fade": fadeStop()
         case "first", "last":
             prepareTransport()

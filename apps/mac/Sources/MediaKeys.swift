@@ -91,8 +91,7 @@ final class MediaKeys {
             if app.status == .paused || app.status == .stopped { app.play() }
         case .pause:
             if app.status == .playing || app.status == .loading { app.pause() }
-        case .toggle:
-            if app.status == .stopped { app.play() } else { app.pause() }
+        case .toggle: app.playPause()
         case .stop: app.stop()
         case .previous: app.next(-1)
         case .next: app.next(1)

@@ -25,7 +25,7 @@ export function paintShade(view: PlayerView) {
   }
   view.hit('drag', content)
   view.windowKey('system', rect(6.5, 4, 14.5, 13))
-  commands.forEach((id, i) => {
+  commands().forEach(([i, id]) => {
     const x = [43, 69, 95.5, 122, 147.5][i]
     const size = i === 0 || i === 4 ? 19 : 23.5
     const down = view.pressed === id

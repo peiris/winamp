@@ -20,7 +20,9 @@ import { inks, legible, shine, skin, theme } from './theme'
 import { micro } from './type'
 import type { Press } from './view'
 
-export const commands = ['previous', 'play', 'pause', 'stop', 'next']
+const fiveKeys: [number, string][] = [[0, 'previous'], [1, 'play'], [2, 'pause'], [3, 'stop'], [4, 'next']]
+const threeKeys: [number, string][] = [[0, 'previous'], [2, 'playPause'], [4, 'next']]
+export const commands = () => (theme.content.onePlayButton ? threeKeys : fiveKeys)
 
 export class PlayerView extends Surface {
   shaded = false
@@ -118,11 +120,12 @@ export class PlayerView extends Surface {
   }
 
   isLit(id: string) {
+    if (id === 'playPause') return app.isStarted
     const states: Record<string, string> = { play: 'playing', pause: 'paused', stop: 'stopped' }
     return states[id] === app.status
   }
   private paintTransport() {
-    commands.forEach((id, i) => {
+    commands().forEach(([i, id]) => {
       const outer = i === 0 || i === 4
       const x = 23 + i * 36
       const cx = x + (i === 0 ? 0.7 : i === 4 ? -0.7 : 0)
