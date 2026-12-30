@@ -86,8 +86,8 @@ export default function Page() {
       <main>
         <section className="intro" aria-labelledby="hero-title">
           <h1 id="hero-title">
-            The Classic Player, <br />
-            Rebuilt for Mac.
+            The classic player, <br />
+            rebuilt for Mac.
           </h1>
           <p className="lead">
             <span>
@@ -96,7 +96,7 @@ export default function Page() {
             </span>{' '}
             <span>
               <img src="/assets/music.svg" width="20" height="20" alt="" />
-              local music,
+              Local Music,
             </span>{' '}
             <span>
               <img className="apple" src="/assets/apple.svg" width="17" height="20" alt="Apple" />
@@ -106,10 +106,9 @@ export default function Page() {
               <img src="/assets/youtube.svg" width="25" height="18" alt="" />
               YouTube,
             </span>{' '}
-            and{' '}
             <span>
-              <img src="/assets/radio.svg" width="20" height="20" alt="" />
-              internet radio.
+              and <img src="/assets/radio.svg" width="20" height="20" alt="" />
+              Internet Radio.
             </span>
           </p>
           <a className="download" href="/winamp-1.0.dmg" download>
@@ -135,28 +134,32 @@ export default function Page() {
           <p>Drop a skin on the player or ask your AI agent to create a new one from a reference image</p>
           <div className="kinds">
             <article>
-              <div className="pictures">
+              <div className="pictures stacked">
                 <img src={picture('Winamp Classic')} alt="Winamp Classic skin" loading="lazy" />
                 <img src={picture('Winamp Modern')} alt="Winamp Modern skin" loading="lazy" />
               </div>
-              <h3>Your old Winamp skins</h3>
-              <p>
-                Double click and open the <code>.wsz</code> and <code>.wal</code> skins you saved years ago. Classic skins are sharpened for Retina
-                displays as they install.
-              </p>
-              <a className="more" href="https://skins.webamp.org">Find your favourite on skins.webamp.org ↗</a>
+              <div className="copy">
+                <h3>Your old Winamp skins</h3>
+                <p>
+                  Double click and open the <code>.wsz</code> and <code>.wal</code> skins you saved years ago. Classic skins are sharpened for Retina
+                  displays as they install.
+                </p>
+                <a className="more" href="https://skins.webamp.org" target="_blank" rel="noopener">Find your favourite on skins.webamp.org ↗</a>
+              </div>
             </article>
             <article>
               <div className="pictures">
                 <img src={picture('Severance')} alt="Severance skin" loading="lazy" />
                 <img src={picture('Dr Doom')} alt="Dr Doom skin" loading="lazy" />
               </div>
-              <h3>New skins gallery</h3>
-              <p>
-                Try {madeWithAI} of them in the player above. A new skin can change the shape of every window, and bring its own
-                buttons, motion, sounds and visualizers.
-              </p>
-              <Link className="more" href="/skins">See all new skins</Link>
+              <div className="copy">
+                <h3>New skins gallery</h3>
+                <p>
+                  Try {madeWithAI} of them in the player above. A new skin can change the shape of every window, and bring its own
+                  buttons, motion, sounds and visualizers.
+                </p>
+                <Link className="more" href="/skins">See all new skins</Link>
+              </div>
             </article>
           </div>
           <Agents />
@@ -183,9 +186,9 @@ export default function Page() {
             <h2 id="tribute-title">A tribute to the original Winamp.</h2>
             <p>
               Winamp for Mac is an independent player built from scratch keeping the feature parity. It’s inspired by the original Winamp, created in 1997 by{' '}
-              <a href="https://www.1014.org/">Justin Frankel</a> and{' '}
+              <a href="https://www.1014.org/" target="_blank" rel="noopener">Justin Frankel</a> and{' '}
               Dmitry Boldyrev at{' '}
-              <a href="https://en.wikipedia.org/wiki/Nullsoft">Nullsoft</a>.
+              <a href="https://en.wikipedia.org/wiki/Nullsoft" target="_blank" rel="noopener">Nullsoft</a>.
             </p>
           </div>
           <div>
@@ -193,7 +196,7 @@ export default function Page() {
             <ul>
               {official.map(link => (
                 <li key={link.href}>
-                  <a href={link.href}>
+                  <a href={link.href} target="_blank" rel="noopener">
                     <strong>{link.name}</strong>
                     <span>{link.about}</span>
                   </a>

@@ -24,6 +24,11 @@ const skins = [
 export function Agents() {
   return (
     <article className="agents">
+      <h3>Ask your AI agent for a skin</h3>
+      <p>
+        Winamp teaches Claude Code, Codex and other agents on your Mac how to make skins. Describe an idea or add a
+        picture, and your agent does the rest.
+      </p>
       <div
         className="chat"
         role="img"
@@ -99,11 +104,6 @@ export function Agents() {
           />
         ))}
       </div>
-      <h3>Ask your AI agent for a skin</h3>
-      <p>
-        Winamp teaches Claude Code, Codex and other agents on your Mac how to make skins. Describe an idea or add a
-        picture, and your agent does the rest.
-      </p>
     </article>
   )
 }
