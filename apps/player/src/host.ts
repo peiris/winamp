@@ -1,5 +1,6 @@
 import { rect } from './geometry'
 import { music } from './online'
+import songs from './songs.json'
 import { app } from './state'
 import { theme, themes } from './theme'
 
@@ -16,6 +17,8 @@ export interface Wish {
   prepare?: string[]
   view?: View
   search?: string
+  // Plays the song that whips the llama.
+  greet?: boolean
 }
 
 const isFramed = window.parent !== window
@@ -23,7 +26,8 @@ const isFramed = window.parent !== window
 const frame = window.frameElement as HTMLElement | null
 
 // A page of the same site can lay the player over all of itself. This element marks where the windows start.
-export const home = frame?.ownerDocument.querySelector<HTMLElement>('[data-player-home]') ?? null
+// Next.js keeps earlier pages hidden in the document, so only the one beside the frame counts.
+export const home = frame?.parentElement?.querySelector<HTMLElement>('[data-player-home]') ?? null
 
 export function pageNow() {
   const { clientWidth, clientHeight } = document.documentElement
@@ -89,6 +93,23 @@ async function show(view: View, search = '') {
   }
 }
 
+function greet() {
+  const index = app.prefs.queue.tracks.findIndex(({ url }) => url === songs[0].url)
+  if (index < 0) return
+  app.playAt(index)
+  app.stopAfter = true
+  const { deck } = app
+  const waiting = new AbortController()
+  // A browser can hold sound back until the visitor's first click or key press.
+  const start = () => {
+    waiting.abort()
+    if (app.deck === deck && app.status === 'loading') deck?.play()
+  }
+  for (const page of [document, frame?.ownerDocument]) {
+    for (const name of ['pointerup', 'keydown']) page?.addEventListener(name, start, { capture: true, signal: waiting.signal })
+  }
+}
+
 function tell(message: object) {
   window.parent.postMessage({ winamp: message }, location.origin)
 }
@@ -133,6 +154,7 @@ export function connectHost() {
     if (wish.warm) app.skins.warm(wish.warm, wish.later)
     if (wish.prepare) void app.skins.prepare(wish.prepare)
     if (wish.view) void show(wish.view, wish.search)
+    if (wish.greet) greet()
   })
   tell({ ready: true, isNew: app.isNew })
   tellTheme()

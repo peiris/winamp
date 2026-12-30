@@ -1,9 +1,13 @@
+import { cacheLife } from 'next/cache'
 import Link from 'next/link'
 import { asset } from './assets'
+import { download, source } from './site'
 
 async function countStars() {
+  'use cache'
+  cacheLife({ revalidate: 3600 })
   try {
-    const reply = await fetch('https://api.github.com/repos/peiris/winamp', { next: { revalidate: 3600 } })
+    const reply = await fetch('https://api.github.com/repos/peiris/winamp')
     if (!reply.ok) return null
     const { stargazers_count: stars } = await reply.json()
     return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(stars)
@@ -18,13 +22,13 @@ export async function Header() {
     <header className="sticky top-0 z-3 bg-canvas/82 py-4 backdrop-blur-[20px] backdrop-saturate-180">
       <div className="container flex items-center justify-between">
         <Link className="flex items-center gap-2 font-semibold" href="/">
-          <img src={asset('/assets/icon.png')} alt="" width="44" height="44" />
+          <img src={asset('/assets/icon.webp')} alt="" width="44" height="44" />
           Winamp for Mac
         </Link>
         <nav className="flex items-center gap-4 sm:gap-6">
           <a
             className="flex min-h-11 items-center gap-3 text-sm hover:text-link"
-            href="https://github.com/peiris/winamp"
+            href={source}
             target="_blank"
             rel="noopener"
           >
@@ -44,7 +48,7 @@ export async function Header() {
           </a>
           <a
             className="flex min-h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm text-white hover:bg-ink-soft"
-            href={asset('/winamp-1.0.dmg')}
+            href={download}
             download
           >
             <img className="-mt-[3px]" src={asset('/assets/apple.svg')} width="15" height="18" alt="" />

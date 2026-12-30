@@ -77,11 +77,12 @@ async function upload(keys: string[]) {
 vercel(site, 'pull', '--yes', '--environment', 'production')
 vercel(site, 'build', '--prod')
 
-const isPage = (file: string) => file.startsWith('_next/') || /\.(html|js|css)$/.test(file)
+const isAsset = (file: string) =>
+  existsSync(join(site, 'public', file)) && !/\.(html|js|css)$/.test(file)
 const assets = readdirSync(pages, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile())
   .map(entry => relative(pages, join(entry.parentPath, entry.name)))
-  .filter(file => !isPage(file))
+  .filter(isAsset)
 await upload(assets)
 for (const file of assets) rmSync(join(pages, file))
 

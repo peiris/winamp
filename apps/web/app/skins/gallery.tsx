@@ -1,16 +1,17 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { usePlayer } from '../player-frame'
 import { groups, type Skin } from '../skins'
-import { asset } from '../assets'
 
 function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const { player } = usePlayer(() => skin)
 
-  useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal()
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
   }, [])
 
   return (
@@ -18,7 +19,7 @@ function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
       ref={dialog}
       className="size-full max-h-none max-w-none grid-cols-1 place-items-center overflow-hidden bg-transparent backdrop:bg-black/50 open:grid"
       aria-label={`${skin.name} skin`}
-      onClose={onClose}
+      onClose={() => !dialog.current?.open && onClose()}
       onClick={event => event.target === dialog.current && dialog.current.close()}
     >
       <div className="container relative h-[min(664px,100%-32px)] rounded-md bg-panel sm:rounded-lg">
@@ -26,21 +27,14 @@ function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
         <p className="absolute inset-x-4 bottom-4 flex gap-2 sm:inset-x-auto sm:top-4 sm:right-16 sm:bottom-auto">
           {skin.file && (
             <a
-              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm/6 whitespace-nowrap sm:flex-initial sm:px-4 bg-control text-ink hover:bg-control-hover"
+              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm/6 whitespace-nowrap sm:flex-initial sm:px-4 bg-ink text-white hover:bg-ink-soft"
               href={skin.file}
               download
             >
+              <svg className="-mt-0.5 size-4 fill-none stroke-white stroke-[1.8]" viewBox="0 0 16 16" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.5v8m-3.5-3.5L8 10.5 11.5 7M3 13.5h10" /></svg>
               Download Skin
             </a>
           )}
-          <a
-            className="flex h-9 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm/6 whitespace-nowrap sm:flex-initial sm:px-4 bg-accent text-white hover:bg-accent-hover"
-            href={asset('/winamp-1.0.dmg')}
-            download
-          >
-            <img className="-mt-0.5" src={asset('/assets/apple.svg')} width="13" height="15" alt="" />
-            Download App
-          </a>
         </p>
         <button
           className="absolute top-4 right-4 grid size-9 cursor-pointer place-items-center rounded-full bg-control hover:bg-control-hover"
@@ -77,10 +71,10 @@ export function Gallery() {
                     <img
                       className="col-span-full h-32 w-full rounded-md bg-panel object-contain p-3 transition-colors duration-160 ease-[ease] group-hover:bg-panel-hover motion-reduce:transition-none sm:h-42 sm:p-4"
                       src={skin.picture}
-                      alt=""
+                      alt={`${skin.name} skin`}
                       loading="lazy"
                     />
-                    <span className="truncate">{skin.name}</span>
+                    <span className="truncate" aria-hidden="true">{skin.name}</span>
                   </button>
                   {skin.file && (
                     <a

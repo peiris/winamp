@@ -26,7 +26,7 @@ function Tile({ name, about, className = '', children }: { name: string; about: 
 export function Drawings() {
   return (
     <>
-      <h2 className="text-title font-semibold text-balance" id="features-title">
+      <h2 className="text-title font-semibold text-balance text-center" id="features-title">
         All the good parts.
       </h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[961px]:grid-cols-4">

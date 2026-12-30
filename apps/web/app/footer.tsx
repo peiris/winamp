@@ -1,11 +1,13 @@
 import { asset } from './assets'
+import { author, source } from './site'
+
 export function Footer() {
   return (
     <footer className="bg-panel py-6 text-xs text-muted [&_a]:text-ink-soft [&_a]:hover:underline">
       <div className="container flex flex-col gap-1">
         <p>
-          Made by Kasun Peiris / <a href="https://x.com/khpeiris" target="_blank" rel="noopener">@khpeiris</a>.{' '}
-          <a href="https://github.com/peiris/winamp" target="_blank" rel="noopener">Source on GitHub</a>.
+          Made by {author.name} / <a href={author.url} target="_blank" rel="noopener">@khpeiris</a>.{' '}
+          <a href={source} target="_blank" rel="noopener">Source on GitHub</a>.
         </p>
         <p>
           Winamp for Mac is an independent player, not affiliated with or endorsed by Winamp or YouTube. Winamp

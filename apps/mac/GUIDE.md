@@ -153,7 +153,7 @@ scripts/site.sh
 
 `scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. It also writes `appcast.xml` there, the feed that installed copies read once a day and on **Check for Updates…**. Build 21 is ad hoc signed, has no Apple notarization and can’t update itself. Copies built since then can.
 
-When releasing a new build, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/app/page.tsx` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
+When releasing a new build, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/app/site.ts` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
 
 Then deploy the site from `apps/web`:
 

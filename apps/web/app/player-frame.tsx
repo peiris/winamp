@@ -8,6 +8,7 @@ interface Wish {
   isOnSite?: boolean
   view?: string
   search?: string
+  greet?: boolean
   warm?: string[]
   later?: string[]
   prepare?: string[]
@@ -15,7 +16,7 @@ interface Wish {
 
 const namesOnSite = (skins: Skin[]) => skins.filter(({ file }) => file).map(({ name }) => name)
 
-export function usePlayer(findFirst: () => Skin | undefined) {
+export function usePlayer(findFirst: () => Skin | undefined, { greets = false } = {}) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [current, setCurrent] = useState<string | null>(null)
   const [pending, setPending] = useState<string | null>(null)
@@ -49,15 +50,23 @@ export function usePlayer(findFirst: () => Skin | undefined) {
       }
       if (!data.winamp.ready) return
       if (data.winamp.isNew) tell({ view: 'player', search: 'dj mike llama' })
+      if (greets) tell({ greet: true })
       const first = findFirst()
       if (first) wear(first)
       isReady.current = true
       tell(wanted.current)
     }
     addEventListener('message', hear)
-    // The player starts here so that it cannot be ready before anyone listens.
-    frame.current!.src = '/player/index.html'
-    return () => removeEventListener('message', hear)
+    const element = frame.current!
+    // The player starts here so that it cannot be ready before anyone listens. Setting src instead would add
+    // a step to the browser's history each time the page comes back.
+    element.contentWindow!.location.replace('/player/index.html')
+    return () => {
+      removeEventListener('message', hear)
+      isReady.current = false
+      // Next.js hides a page someone leaves and keeps its frame, which would play on.
+      element.contentWindow?.location.replace('about:blank')
+    }
   }, [])
 
   const player = (

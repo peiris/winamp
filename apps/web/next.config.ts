@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import type { NextConfig } from 'next'
 
 const image = '/winamp-1.0.dmg'
@@ -45,7 +46,15 @@ const player = [
   'frame-src https://www.youtube.com',
 ].join('; ')
 
+const lastChange = execFileSync('git', ['log', '-1', '--format=%cI', '--', '.', '../../packages/skins'], {
+  cwd: import.meta.dirname, encoding: 'utf8',
+}).trim()
+
 const config: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  typedRoutes: true,
+  env: { LAST_CHANGE: lastChange },
   poweredByHeader: false,
   turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   redirects: async () => {
@@ -69,7 +78,13 @@ const config: NextConfig = {
         { key: 'Content-Security-Policy', value: site },
       ],
     },
-    { source: '/player/:path*', headers: [{ key: 'Content-Security-Policy', value: player }] },
+    {
+      source: '/player/:path*',
+      headers: [
+        { key: 'Content-Security-Policy', value: player },
+        { key: 'X-Robots-Tag', value: 'noindex' },
+      ],
+    },
     {
       source: '/player/assets/:path*',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
