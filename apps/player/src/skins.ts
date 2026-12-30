@@ -120,6 +120,17 @@ export class Skins {
     return { json, files: contents, note: null }
   }
 
+  async download(key: string, url: string) {
+    const reply = await fetch(url)
+    if (!reply.ok) throw new Error()
+    const { note, ...saved } = await this.unpack(new File([await reply.blob()], key + '.wampskin'), () => {})
+    this.sources.set(key, this.source(saved))
+    const outline = new SkinFile(saved.json).outline(key)
+    this.replace(outline)
+    await files.put('skins', key, saved)
+    return outline
+  }
+
   // Redrawing the pictures of an old skin takes a few seconds, so the player keeps going meanwhile.
   async install(file: File) {
     app.flash(`Installing ${stem(file.name)}...`, 60)

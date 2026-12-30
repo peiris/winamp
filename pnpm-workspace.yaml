@@ -2,3 +2,5 @@ packages:
   - apps/player
   - apps/web
   - packages/*
+minimumReleaseAgeExclude:
+  - visual0@0.1.0-alpha.39

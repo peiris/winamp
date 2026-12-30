@@ -82,8 +82,8 @@ export class Notifier {
     const [down, across] = plan?.corner ?? ['bottom', 'right']
     const { viewport } = app
     const { w, h } = panel.frame
-    const x = across === 'left' ? 16 : across === 'center' ? (viewport.w - w) / 2 : viewport.w - w - 16
-    panel.moveTo(x, down === 'top' ? 16 : viewport.h - h - 16)
+    const x = across === 'left' ? viewport.x + 16 : across === 'center' ? viewport.midX - w / 2 : viewport.maxX - w - 16
+    panel.moveTo(x, down === 'top' ? viewport.y + 16 : viewport.maxY - h - 16)
     const away = !plan?.slides ? '0 0'
       : across === 'left' ? `${-w - 16}px 0`
         : across === 'center' ? `0 ${down === 'top' ? -h - 16 : h + 16}px` : `${w + 16}px 0`

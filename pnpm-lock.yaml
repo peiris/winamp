@@ -54,6 +54,9 @@ importers:
       typescript:
         specifier: 7.1.2
         version: 7.1.2
+      visual0:
+        specifier: 0.1.0-alpha.39
+        version: 0.1.0-alpha.39(react@19.3.1)
 
   packages/skins: {}
 
@@ -843,6 +846,16 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  visual0@0.1.0-alpha.39:
+    resolution: {integrity: sha512-+eCLLuYppPH5/96nTIo7MnZ9CisG+MkIuTNppSSLv8meOqhCxjDJiKbnrlsRnvSg5FW3mxj7FHLwUSby9DPZFQ==}
+    engines: {node: '>=20'}
+    hasBin: true
+    peerDependencies:
+      react: '>=19'
+    peerDependenciesMeta:
+      react:
+        optional: true
+
   vite@8.4.6:
     resolution: {integrity: sha512-b1z0zEJbkB03Zew5iB1JBhEDjfukt/W8pSMyfe+nkXt6H5Etws8QMNrupnu2+sbvy8zwHmW7He47DrYXSgpdAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -1466,6 +1479,10 @@ snapshots:
       '@typescript/typescript-win32-x64': 7.1.2
 
   undici-types@8.9.0: {}
+
+  visual0@0.1.0-alpha.39(react@19.3.1):
+    optionalDependencies:
+      react: 19.3.1
 
   vite@8.4.6(@types/node@26.6.12):
     dependencies:

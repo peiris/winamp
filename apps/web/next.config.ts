@@ -1,7 +1,32 @@
 import type { NextConfig } from 'next'
 
 const image = '/winamp-1.0.dmg'
-const scripts = process.env.NODE_ENV === 'development' ? "'unsafe-inline' 'unsafe-eval'" : "'unsafe-inline'"
+const visual0Port = process.env.VISUAL0_PORT ?? 4577
+const visual0 = `http://localhost:${visual0Port} http://127.0.0.1:${visual0Port}`
+
+const site = (
+  process.env.NODE_ENV === 'development'
+    ? [
+        "default-src 'self'",
+        "base-uri 'none'",
+        "frame-ancestors 'self'",
+        "object-src 'none'",
+        `style-src 'self' 'unsafe-inline' ${visual0} https://fonts.googleapis.com`,
+        `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: ${visual0}`,
+        `connect-src 'self' blob: data: ${visual0} ${visual0.replaceAll('http:', 'ws:')}`,
+        `img-src 'self' blob: data: ${visual0}`,
+        `font-src 'self' data: ${visual0} https://fonts.gstatic.com`,
+        "worker-src 'self' blob:",
+      ]
+    : [
+        "default-src 'self'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+        "style-src 'self' 'unsafe-inline'",
+        "script-src 'self' 'unsafe-inline'",
+      ]
+).join('; ')
 
 const player = [
   "default-src 'self'",
@@ -32,10 +57,7 @@ const config: NextConfig = {
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        {
-          key: 'Content-Security-Policy',
-          value: `default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' ${scripts}`,
-        },
+        { key: 'Content-Security-Policy', value: site },
       ],
     },
     { source: '/player/:path*', headers: [{ key: 'Content-Security-Policy', value: player }] },

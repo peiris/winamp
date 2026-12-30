@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import './globals.css'
+import { Visual0 } from 'visual0/host'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://winamp-mac.vercel.app'),
@@ -34,7 +35,10 @@ export const viewport: Viewport = { themeColor: '#ffffff' }
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {process.env.NODE_ENV === 'development' && <Visual0 />}
+        {children}
+      </body>
     </html>
   )
 }

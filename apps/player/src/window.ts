@@ -1,4 +1,4 @@
-import { clamp, pt, rect, type P, type Size } from './geometry'
+import { clamp, pt, rect, type P, type R, type Size } from './geometry'
 import { isIdle } from './host'
 import { app } from './state'
 import type { Surface } from './surface'
@@ -113,15 +113,13 @@ export class AmpWindow {
     const { w, h } = this.logicalSize
     this.surface.fit(w, h, this.zoom, this.surface.skinMargins)
   }
-  keepOnScreen() {
-    const { viewport } = app
+  keepOnScreen({ x, y, maxX, maxY }: R = app.page) {
     const { w, h } = this.frame
-    this.moveTo(clamp(this.x, 0, Math.max(0, viewport.w - w)), clamp(this.y, 0, Math.max(0, viewport.h - h)))
+    this.moveTo(clamp(this.x, x, Math.max(x, maxX - w)), clamp(this.y, y, Math.max(y, maxY - h)))
   }
   center() {
-    const { viewport } = app
-    const { w, h } = this.frame
-    this.moveTo((viewport.w - w) / 2, Math.max(0, (viewport.h - h) / 2))
+    const { x, y } = app.center(this.frame)
+    this.moveTo(x, y)
   }
 
   private press(event: MouseEvent): Press {

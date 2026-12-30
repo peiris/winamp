@@ -108,10 +108,10 @@ body {
 
 .reopen {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 72px;
   height: 72px;
-  margin: auto;
   padding: 0;
   border: 0;
   background: none;
@@ -139,10 +139,10 @@ body {
 
 .stage.filling {
   position: fixed;
-  inset: 0 !important;
+  inset: var(--screen) !important;
   z-index: 2000000;
-  width: 100% !important;
-  height: 100% !important;
+  width: auto !important;
+  height: auto !important;
 }
 
 .window:has(.stage.filling) {

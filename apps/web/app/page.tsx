@@ -1,4 +1,5 @@
-import { Preview } from './preview'
+import { Desktop } from './desktop'
+import { Player } from './preview'
 
 const official = [
   { href: 'https://winamp.com/', name: 'winamp.com', about: 'The official website' },
@@ -15,7 +16,7 @@ export default function Page() {
     <>
       <header>
         <div className="brand">
-          <img src="/assets/bolt.svg" alt="" width="24" height="24" />
+          <img src="/assets/icon.png" alt="" width="44" height="44" />
           Winamp for Mac
         </div>
         <a className="github" href="https://github.com/peiris/winamp" target="_blank" rel="noopener">
@@ -57,23 +58,28 @@ export default function Page() {
             <img src="/assets/apple.svg" width="18" height="21" alt="" />
             Download for Free
           </a>
-          <p className="requirements">macOS 14 or later, Apple silicon or Intel</p>
+          <p className="requirements">Supports macOS 14 or later, Apple silicon or Intel</p>
         </section>
 
-        <Preview />
+        <div className="showcase">
+          <Desktop>
+            <div className="screen" data-player-home />
+          </Desktop>
+          <Player />
+        </div>
 
         <section className="tribute" aria-labelledby="tribute-title">
           <div>
-            <h2 id="tribute-title">A tribute to Winamp, not the official app.</h2>
+            <h2 id="tribute-title">A tribute to the original Winamp.</h2>
             <p>
-              Winamp for Mac is an independent player. It’s inspired by the original Winamp, created in 1997 by{' '}
+              Winamp for Mac is an independent player built from scratch keeping the feature parity. It’s inspired by the original Winamp, created in 1997 by{' '}
               <a href="https://www.1014.org/">Justin Frankel</a> and{' '}
               <a href="https://en.wikipedia.org/wiki/MacAmp">Dmitry Boldyrev</a> at{' '}
               <a href="https://en.wikipedia.org/wiki/Nullsoft">Nullsoft</a>.
             </p>
           </div>
           <div>
-            <h3>Looking for the official Winamp?</h3>
+            <h3>Official links for classic Winamp</h3>
             <ul>
               {official.map(link => (
                 <li key={link.href}>

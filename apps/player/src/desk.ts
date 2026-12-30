@@ -1,5 +1,6 @@
-import { clamp, pt, type P, type R, type Size } from './geometry'
 import type { Deck } from './deck'
+import { clamp, pt, type P, type R, type Size } from './geometry'
+import { home, pageNow, sightNow, viewportNow } from './host'
 import { LibraryView } from './library'
 import { PlayerView } from './player'
 import { defaults } from './settings'
@@ -9,12 +10,13 @@ import { ScopeView, VideoView, normalSize, type Stage } from './video'
 import type { Press } from './view'
 import { AmpWindow } from './window'
 
-const viewportNow = () => ({ w: document.documentElement.clientWidth, h: document.documentElement.clientHeight })
 const near = (a: number, b: number, reach = 5) => Math.abs(a - b) < reach
 
 export class Desk {
   prefs = defaults()
+  // Where the windows start out, and all of the page they can be moved over.
   viewport = viewportNow()
+  page = pageNow()
   keyWindow: AmpWindow | null = null
   fullscreen: Stage | null = null
   main!: AmpWindow
@@ -39,6 +41,14 @@ export class Desk {
   }
   get surfaces(): Surface[] {
     return this.windows.map(window => window.surface)
+  }
+
+  get area() {
+    return !this.isPlaced || this.viewport.holds(this.main.frame) ? this.viewport : this.page
+  }
+  center({ w, h }: Size) {
+    const room = this.area === this.viewport ? this.viewport : sightNow()
+    return pt(room.midX - w / 2, Math.max(room.y, room.midY - h / 2))
   }
 
   get isRoomy() {
@@ -72,8 +82,8 @@ export class Desk {
     const saved = Object.keys(prefs.frames).length > 0
     for (const window of this.windows) {
       const frame = prefs.frames[window.title]
+      window.moveTo(this.viewport.x + (frame?.x ?? 0), this.viewport.y + (frame?.y ?? 0))
       if (!frame) continue
-      window.moveTo(frame.x, frame.y)
       window.resize({ w: frame.w, h: frame.h })
       this.isPlaced = true
     }
@@ -84,28 +94,45 @@ export class Desk {
     if (!this.isPlaced) this.position()
     else for (const window of this.windows) window.keepOnScreen()
     if (this.list.visible) this.fitPlaylist()
-    window.addEventListener('resize', () => this.fitPage())
+    const fit = () => this.fitPage()
+    window.addEventListener('resize', fit)
+    document.addEventListener('fullscreenchange', fit)
+    home?.ownerDocument.defaultView?.addEventListener('resize', fit)
   }
   private fitPage() {
+    if (document.fullscreenElement) return
+    const { viewport: old, page } = this
     const next = viewportNow()
-    if (next.w === this.viewport.w && next.h === this.viewport.h) return
+    const nextPage = pageNow()
+    const isSame = (a: R, b: R) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+    if (isSame(next, old) && isSame(nextPage, page)) return
     this.viewport = next
+    this.page = nextPage
     if (!next.w || !next.h) return
-    for (const window of this.windows) window.applyZoom()
+    const [dx, dy] = [next.x - old.x, next.y - old.y]
+    for (const window of this.windows) {
+      window.applyZoom()
+      window.moveTo(window.x + dx, window.y + dy)
+    }
+    if (this.displacedLibrary) {
+      const [from, to] = this.displacedLibrary
+      this.displacedLibrary = [pt(from.x + dx, from.y + dy), pt(to.x + dx, to.y + dy)]
+    }
+    if (!this.badge.hidden) this.placeBadge()
     if (this.isPlaced) for (const window of this.windows) window.keepOnScreen()
     else this.position()
     for (const view of this.surfaces) view.invalidate()
   }
   saveFrames() {
-    const { prefs, lib } = this
+    const { prefs, lib, viewport } = this
     if (!this.isPlaced) return
     for (const window of this.windows) {
       const { w, h } = window.standardSize ?? window.logicalSize
-      prefs.frames[window.title] = { x: window.x, y: window.y, w, h }
+      prefs.frames[window.title] = { x: window.x - viewport.x, y: window.y - viewport.y, w, h }
     }
     if (this.playlist.expandedHeight) prefs.frames[this.list.title].h = this.playlist.expandedHeight
     const moved = this.displacedLibrary?.[1]
-    if (moved && moved.x === lib.x && moved.y === lib.y) prefs.frames[lib.title].y = this.main.frame.maxY
+    if (moved && moved.x === lib.x && moved.y === lib.y) prefs.frames[lib.title].y = this.main.frame.maxY - viewport.y
   }
 
   arrange() {
@@ -129,8 +156,8 @@ export class Desk {
     const right = [...(video.visible ? [video] : []), ...(list.visible && lib.visible ? [lib] : [])]
     const total = width(left) + width(right)
     if (total <= viewport.w) {
-      const top = Math.max(0, Math.round((viewport.h - Math.max(height(left), height(right))) / 2))
-      const x = Math.round((viewport.w - total) / 2)
+      const top = viewport.y + Math.max(0, Math.round((viewport.h - Math.max(height(left), height(right))) / 2))
+      const x = viewport.x + Math.round((viewport.w - total) / 2)
       place(left, x, top)
       place(right, x + width(left), top)
     } else {
@@ -138,22 +165,22 @@ export class Desk {
       const stacked = video.visible ? [main, video] : left
       const fits = video.visible && under.length > 0 && height([...stacked, ...under]) <= viewport.h
       if (fits) stacked.push(...under)
-      const top = Math.max(0, Math.round((viewport.h - Math.max(height(left), height(stacked))) / 2))
-      const x = Math.max(0, Math.round((viewport.w - width(stacked)) / 2))
+      const top = viewport.y + Math.max(0, Math.round((viewport.h - Math.max(height(left), height(stacked))) / 2))
+      const x = viewport.x + Math.max(0, Math.round((viewport.w - width(stacked)) / 2))
       if (!fits) place(left, x, top)
       place(stacked, x, top)
-      if (right.includes(lib)) lib.moveTo(viewport.w - lib.frame.w, main.frame.maxY)
+      if (right.includes(lib)) lib.moveTo(viewport.maxX - lib.frame.w, main.frame.maxY)
     }
     if (list.visible) this.fitPlaylist()
     else if (lib.visible) this.fitLibrary()
-    lib.keepOnScreen()
-    video.keepOnScreen()
+    lib.keepOnScreen(viewport)
+    video.keepOnScreen(viewport)
   }
   // A short page keeps the library whole by making it lower, down to its smallest size.
   private fitLibrary() {
-    const { lib, main, viewport } = this
-    if (!this.isDockedBelow(lib, main.frame) || lib.frame.maxY <= viewport.h || lib.surface.skinPlan) return
-    const height = Math.max(342, (viewport.h - main.frame.maxY) / lib.zoom)
+    const { lib, main, area } = this
+    if (!this.isDockedBelow(lib, main.frame) || lib.frame.maxY <= area.maxY || lib.surface.skinPlan) return
+    const height = Math.max(342, (area.maxY - main.frame.maxY) / lib.zoom)
     lib.resize({ w: lib.logicalSize.w, h: Math.min(height, lib.logicalSize.h) })
     this.library.rebuild()
   }
@@ -215,16 +242,16 @@ export class Desk {
     player.invalidate()
   }
   fitPlaylist() {
-    const { main, lib, list, playlist, player, viewport } = this
+    const { main, lib, list, playlist, player, area } = this
     if (this.isDockedBelow(list, main.frame)) {
-      const lift = Math.min(Math.max(0, list.frame.maxY - viewport.h), Math.max(0, main.y))
+      const lift = Math.min(Math.max(0, list.frame.maxY - area.maxY), Math.max(0, main.y - area.y))
       if (lift > 0) {
         main.moveTo(main.x, main.y - lift)
         list.moveTo(main.x, main.frame.maxY)
       }
-      if (list.frame.maxY > viewport.h && playlist.expandedHeight === null) {
+      if (list.frame.maxY > area.maxY && playlist.expandedHeight === null) {
         const width = playlist.skinPlan ? list.logicalSize.w : Math.max(startWidth, player.w)
-        list.resize({ w: width, h: Math.max(197, (viewport.h - main.frame.maxY) / list.zoom) })
+        list.resize({ w: width, h: Math.max(197, (area.maxY - main.frame.maxY) / list.zoom) })
         playlist.rebuild()
       }
     } else {
@@ -232,7 +259,7 @@ export class Desk {
     }
     if (this.isPlaced && lib.visible && lib.frame.intersects(list.frame) && !lib.frame.intersects(main.frame)) {
       lib.moveTo(main.frame.maxX, main.y)
-      lib.keepOnScreen()
+      lib.keepOnScreen(area)
     }
   }
   toggleLibrary() {
@@ -240,7 +267,7 @@ export class Desk {
     prefs.showLibrary = !lib.visible
     if (!lib.visible) {
       this.fitLibrary()
-      lib.keepOnScreen()
+      lib.keepOnScreen(this.isDockedBelow(lib, this.main.frame) ? this.area : this.page)
       lib.show()
       this.focus(this.library)
       if (list.visible) this.fitPlaylist()
@@ -282,7 +309,7 @@ export class Desk {
     this.grip = { screen, frame: window.frame, size: window.logicalSize }
   }
   drag(window: AmpWindow, { screen, shift }: Press) {
-    const { grip, viewport } = this
+    const { grip, page } = this
     if (!grip) return
     const [dx, dy] = [screen.x - grip.screen.x, screen.y - grip.screen.y]
     if (dx || dy) this.isPlaced = true
@@ -301,8 +328,8 @@ export class Desk {
       }
     }
     // The title bar has to stay where a hand can reach it.
-    x = clamp(x, 60 - r.w, Math.max(0, viewport.w - 60))
-    y = clamp(y, 0, Math.max(0, viewport.h - 20))
+    x = clamp(x, 60 - r.w, Math.max(0, page.w - 60))
+    y = clamp(y, 0, Math.max(0, page.h - 20))
     window.moveTo(x, y)
     for (const [other, old] of this.grouped) other.moveTo(old.x + x - grip.frame.x, old.y + y - grip.frame.y)
   }
@@ -348,7 +375,7 @@ export class Desk {
     this.visualsBehindVideo = false
   }
   showVideo(pictures: Deck['pictures'] = null) {
-    const { video, main, lib, list, viewport } = this
+    const { video, main, lib, list } = this
     if (pictures) {
       if (!(video.surface instanceof VideoView && video.surface.pictures === pictures)) {
         if (!(video.surface instanceof VideoView) && video.visible) this.visualsBehindVideo = true
@@ -368,19 +395,20 @@ export class Desk {
       return
     }
     if (video.frame.intersects(main.frame) || !video.visible) {
+      const { area } = this
       const wide = list.visible ? list.frame.maxX : main.frame.maxX
-      let x = Math.min(viewport.w - video.frame.w, wide)
-      let y = Math.max(0, Math.min(viewport.h - video.frame.h, main.y))
+      let x = Math.min(area.maxX - video.frame.w, wide)
+      let y = Math.max(area.y, Math.min(area.maxY - video.frame.h, main.y))
       if (x < main.frame.maxX) {
-        y = Math.max(0, Math.min(viewport.h - video.frame.h, main.frame.maxY))
+        y = Math.max(area.y, Math.min(area.maxY - video.frame.h, main.frame.maxY))
         if (y === main.frame.maxY) x = main.x
       }
-      video.moveTo(Math.max(0, x), y)
+      video.moveTo(Math.max(area.x, x), y)
       if (lib.visible && lib.frame.intersects(video.frame) && near(lib.y, main.frame.maxY)) {
         const old = pt(lib.x, lib.y)
-        if (viewport.h >= video.frame.h + lib.frame.h) {
-          const lift = Math.max(0, video.frame.maxY + lib.frame.h - viewport.h)
-          if (lift > 0) for (const window of [main, list, video]) window.moveTo(window.x, Math.max(0, window.y - lift))
+        if (area.h >= video.frame.h + lib.frame.h) {
+          const lift = Math.max(0, video.frame.maxY + lib.frame.h - area.maxY)
+          if (lift > 0) for (const window of [main, list, video]) window.moveTo(window.x, Math.max(area.y, window.y - lift))
           lib.moveTo(old.x, video.frame.maxY)
           this.displacedLibrary = [old, pt(lib.x, lib.y)]
         }
@@ -398,6 +426,11 @@ export class Desk {
     })
     for (const window of this.hidden) window.hide()
     this.badge.hidden = false
+    this.placeBadge()
+  }
+  private placeBadge() {
+    const { x, y } = this.center({ w: this.badge.offsetWidth, h: this.badge.offsetHeight })
+    this.badge.style.transform = `translate(${x}px, ${y}px)`
   }
   reopen() {
     this.badge.hidden = true
@@ -418,7 +451,11 @@ export class Desk {
     stage.element.hidden = false
     this.fullscreen = stage
     const fill = () => {
-      if (this.fullscreen === stage) stage.element.classList.add('filling')
+      if (this.fullscreen !== stage) return
+      const { viewport: v, page } = this
+      const screen = `${v.y}px ${page.w - v.maxX}px ${page.h - v.maxY}px ${v.x}px`
+      document.documentElement.style.setProperty('--screen', screen)
+      stage.element.classList.add('filling')
     }
     if (stage.element.requestFullscreen) stage.element.requestFullscreen().catch(fill)
     else fill()

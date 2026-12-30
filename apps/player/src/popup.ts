@@ -1,5 +1,6 @@
 import { clipped, fill, outline, Path, textWidth } from './gfx'
 import { clamp, pt, rect, type P, type R } from './geometry'
+import { sightNow } from './host'
 import { checkMark, label, metal, triangle } from './metalwork'
 import { alias } from './skin/art'
 import { app } from './state'
@@ -208,14 +209,14 @@ export class PlayerMenu {
     return this.lists.findLast(list => list.frame.contains(p))
   }
   private append(name: string, anchor: P, parent?: R) {
-    const { viewport } = app
-    const limit = { w: Math.floor((viewport.w - 4) / this.zoom), h: Math.floor((viewport.h - 4) / this.zoom) }
+    const sight = sightNow()
+    const limit = { w: Math.floor((sight.w - 4) / this.zoom), h: Math.floor((sight.h - 4) / this.zoom) }
     const list = new MenuList(name, app.menu(name), limit, this.zoom)
     const { w, h } = list.outer
     let { x, y } = anchor
-    if (x + w > viewport.w - 2 && parent) x = parent.x - w + 2
-    x = clamp(x, 2, Math.max(2, viewport.w - 2 - w))
-    y = clamp(y, 2, Math.max(2, viewport.h - 2 - h))
+    if (x + w > sight.maxX - 2 && parent) x = parent.x - w + 2
+    x = clamp(x, sight.x + 2, Math.max(sight.x + 2, sight.maxX - 2 - w))
+    y = clamp(y, sight.y + 2, Math.max(sight.y + 2, sight.maxY - 2 - h))
     list.element.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
     list.element.style.zIndex = '1000000'
     this.lists.push(list)

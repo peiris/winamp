@@ -35,7 +35,7 @@ const dock: { name: string; src?: string; running?: boolean }[][] = [
 
 export function Desktop({ children }: { children: ReactNode }) {
   return (
-    <div className="desktop">
+    <div className="desktop container mx-auto">
       <div className="menubar" aria-hidden="true">
         <img src="/assets/apple.svg" alt="" />
         <b>{app}</b>

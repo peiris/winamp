@@ -4,8 +4,8 @@ import { JumpDialog, SmartListDialog, SongDialog } from './dialogs'
 import { frequencies } from './deck'
 import { loadEqualizerFile, saveEqualizerFile, savePlaylist, saveWebPage } from './exchange'
 import { choose, dropped, files } from './files'
-import { tellTheme } from './host'
 import { pt, rect } from './geometry'
+import { home, tellTheme } from './host'
 import { SkinInspector } from './inspector'
 import { connectKeyboard, helpPages } from './keyboard'
 import { LibraryView } from './library'
@@ -119,20 +119,23 @@ export class App extends Playback {
         this.leaveFullscreen()
       }
     })
-    document.addEventListener('dragover', event => event.preventDefault())
-    document.addEventListener('drop', event => {
+    const drop = (event: DragEvent) => {
       event.preventDefault()
       const { dataTransfer: data } = event
       if (!data) return
       const place = pt(event.clientX, event.clientY)
-      const append = this.list.visible && this.list.frame.contains(place)
+      const append = event.view === window && this.list.visible && this.list.frame.contains(place)
       const link = linkTrack(data.getData('text/uri-list').split('\n')[0] || data.getData('text/plain'))
       if (![...data.items].some(item => item.kind === 'file')) {
         if (link) void this.add([link], !append)
         return
       }
       void dropped(data).then(found => this.receive(found, !append))
-    })
+    }
+    for (const place of [document, home]) {
+      place?.addEventListener('dragover', event => event.preventDefault())
+      place?.addEventListener('drop', event => drop(event as DragEvent))
+    }
     document.fonts.addEventListener('loadingdone', () => {
       for (const view of this.surfaces) view.invalidate()
     })
