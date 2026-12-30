@@ -34,7 +34,7 @@ export async function Header() {
           )}
         </a>
         <a className="get" href="/winamp-1.0.dmg" download>
-          <img className="apple" src="/assets/apple.svg" width="15" height="18" alt="" />
+          <img src="/assets/apple.svg" width="15" height="18" alt="" />
           <span>Download</span>
         </a>
       </nav>
