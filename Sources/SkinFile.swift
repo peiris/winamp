@@ -114,11 +114,11 @@ struct SkinFile {
     private var rows = [SkinRow.Kind: SkinLayout]()
     private var heights = [SkinRow.Kind: CGFloat]()
     private var menu = SkinMenuStyle()
-    private var shaders: [(name: String, file: String)] = []
+    private var shaders: [(visual: SkinVisualizer, images: [String])] = []
     // Everything an installed copy needs.
     var files: [String] {
         Set(art.compactMap(\.image) + fonts.values.map(\.file) + sounds.values + [script].compactMap { $0 }
-            + shaders.map(\.file))
+            + shaders.flatMap { [$0.visual.file] + $0.images })
             .sorted()
     }
 
@@ -231,8 +231,35 @@ struct SkinFile {
             guard let file = options["shader"] as? String, Self.isSafe(file, ["metal"]) else {
                 throw SkinError("skin.json: each visualizer needs a \"shader\" ending in .metal inside the skin folder")
             }
-            let name = options["name"] as? String ?? (file as NSString).lastPathComponent
-            return (String(name.prefix(60)), file)
+            let name = String((options["name"] as? String ?? (file as NSString).lastPathComponent).prefix(60))
+            func wrong(_ message: String) -> SkinError { SkinError("skin.json: visualizer \"\(name)\" \(message)") }
+            var visual = SkinVisualizer(name: name, file: file, source: "")
+            for key in options.keys.sorted()
+            where !["name", "shader", "images", "points", "shape", "blend", "layer"].contains(key) {
+                warnings.append("Visualizer \"\(name)\" has an unknown setting \"\(key)\"")
+            }
+            let images = options["images"] as? [String] ?? []
+            guard options["images"] == nil || (1...4).contains(images.count),
+                images.allSatisfy({ Self.isSafe($0, Self.imageTypes.filter { $0 != "svg" }) })
+            else { throw wrong("needs images as a list of 1 to 4 pictures, not SVG, inside the skin folder") }
+            if let value = options["points"] {
+                guard let points = value as? Int, (1...SkinVisualizer.mostPoints).contains(points) else {
+                    throw wrong("needs points from 1 to \(SkinVisualizer.mostPoints)")
+                }
+                visual.points = points
+            }
+            func choice<T: CaseIterable & RawRepresentable>(_ key: String, _ standard: T) throws -> T
+            where T.RawValue == String {
+                guard let value = options[key] else { return standard }
+                guard let found = (value as? String).flatMap(T.init) else {
+                    throw wrong("needs \(key) to be one of " + T.allCases.map(\.rawValue).joined(separator: ", "))
+                }
+                return found
+            }
+            visual.shape = try choice("shape", visual.shape)
+            visual.blend = try choice("blend", visual.blend)
+            visual.layer = try choice("layer", visual.layer)
+            return (visual, images)
         }
     }
 
@@ -502,11 +529,14 @@ struct SkinFile {
         content.rows = rows
         content.heights = heights
         content.menu = menu
-        content.visualizers = try shaders.map { name, file in
-            guard let text = String(data: contents[file]!, encoding: .utf8), text.utf8.count <= 1 << 18 else {
-                throw SkinError(file + " must be UTF-8 text up to 256 KB")
+        content.visualizers = try shaders.map { visual, images in
+            var visual = visual
+            guard let text = String(data: contents[visual.file]!, encoding: .utf8), text.utf8.count <= 1 << 18 else {
+                throw SkinError(visual.file + " must be UTF-8 text up to 256 KB")
             }
-            return SkinVisualizer(name: name, file: file, source: text)
+            visual.source = text
+            visual.images = try images.map { try reading($0) { try SkinPicture($0) } }
+            return visual
         }
         return SkinTheme(name, folder: folder, tones: tones(), content: content)
     }

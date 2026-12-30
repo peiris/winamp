@@ -4,6 +4,7 @@ import Accelerate
 // reads its own loudness wherever it lands, and 1 is a full-scale sine.
 final class Spectrum {
     static let bands = 20
+    static let detail = 256
     static let floor: Float = -60
     private static let frequencies = [
         20.0, 65, 108, 151, 215, 301, 409, 560, 754, 1012, 1357, 1809, 2412,
@@ -55,6 +56,12 @@ final class Spectrum {
             }
             return sum * scale
         }
+        func density(at frequency: Double, rate: Double) -> Float {
+            let place = max(1, min(Double(real.count - 2), frequency * Double(count) / rate))
+            let k = Int(place)
+            func bin(_ k: Int) -> Float { real[k] * real[k] + imag[k] * imag[k] }
+            return (bin(k) + (bin(k + 1) - bin(k)) * Float(place - Double(k))) * scale
+        }
     }
     private var transforms: [Int: Transform] = [:]
     private var strongest = [Float](repeating: 0, count: bands)
@@ -70,6 +77,15 @@ final class Spectrum {
     private var match = [Float](repeating: 0, count: 768)
     private(set) var measured = false
     private var wavePower: Float = 0
+    var fall: Float = 1
+    var peakFall: Float = 1
+    var isDetailed = false
+    private(set) var fine = [[Float]](repeating: [Float](repeating: 0, count: detail), count: 2)
+    private(set) var sides = [[Float]](repeating: [Float](repeating: 0, count: detail), count: 2)
+    private(set) var finePeaks = [Float](repeating: 0, count: detail)
+    private var fineHold = [Double](repeating: 0, count: detail)
+    private var finePowers = [[Float]](repeating: [Float](repeating: 0, count: detail), count: 2)
+    private static let edges = (0...detail).map { 25 * pow(18000.0 / 25, Double($0) / Double(detail)) }
 
     private func trace(_ samples: [Float], rate: Double, gain: Float) {
         let power = vDSP.sumOfSquares(samples) * gain * gain
@@ -100,8 +116,24 @@ final class Spectrum {
             }
         }
         for i in wave.indices { wave[i] = min(1, max(-1, samples[first + (best + i) * step] * gain)) }
+        guard isDetailed else { return }
+        for (side, data) in [left, right].enumerated() {
+            for i in 0..<Self.detail { sides[side][i] = min(1, max(-1, data[first + (best + i * 2) * step] * gain)) }
+        }
     }
-    private func analyze(_ samples: [Float], bands: Range<Int>, rate: Double) {
+    // Each fine band holds the power of about a third of a wide one, so both read alike on music.
+    private func analyzeDetail(_ transform: Transform, side: Int, below: Bool, rate: Double, gain: Float) {
+        for i in 0..<Self.detail {
+            let (low, high) = (Self.edges[i], Self.edges[i + 1])
+            guard (high < Self.frequencies[Self.split]) == below else { continue }
+            let bins = (high - low) * Double(transform.count) / rate
+            let power = bins < 1.5
+                ? transform.density(at: (low + high) / 2, rate: rate) * Float(bins)
+                : transform.power(from: low, to: high, rate: rate)
+            if power.isFinite { finePowers[side][i] += power * 5 * gain * gain }
+        }
+    }
+    private func analyze(_ samples: [Float], bands: Range<Int>, rate: Double, side: Int, gain: Float, both: Bool) {
         let transform = transforms[samples.count] ?? Transform(samples.count)
         transforms[samples.count] = transform
         transform.run(samples)
@@ -110,20 +142,28 @@ final class Spectrum {
             // Mixing left and right would hide phase-inverted stereo, so show the stronger one.
             if power.isFinite { strongest[i] = max(strongest[i], power) }
         }
+        guard isDetailed else { return }
+        for side in both ? [0, 1] : [side] {
+            analyzeDetail(transform, side: side, below: bands.lowerBound == 0, rate: rate, gain: gain)
+        }
     }
     private func measure(_ input: SampleWindow?, at time: Double?, gain: Float) {
         guard gain > 0, let input, let format = input.read(at: time, left: &left, right: &right) else { return }
         measured = true
+        if !format.stereo { right = left }
+        let mono = !format.stereo
         for i in strongest.indices { strongest[i] = 0 }
         trace(left, rate: format.rate, gain: gain)
-        analyze(left, bands: Self.split..<Self.bands, rate: format.rate)
+        analyze(left, bands: Self.split..<Self.bands, rate: format.rate, side: 0, gain: gain, both: mono)
         if format.stereo {
             trace(right, rate: format.rate, gain: gain)
-            analyze(right, bands: Self.split..<Self.bands, rate: format.rate)
+            analyze(right, bands: Self.split..<Self.bands, rate: format.rate, side: 1, gain: gain, both: false)
         }
         if let format = input.read(at: time, windows: 2, left: &longLeft, right: &longRight) {
-            analyze(longLeft, bands: 0..<Self.split, rate: format.rate)
-            if format.stereo { analyze(longRight, bands: 0..<Self.split, rate: format.rate) }
+            analyze(longLeft, bands: 0..<Self.split, rate: format.rate, side: 0, gain: gain, both: mono)
+            if format.stereo {
+                analyze(longRight, bands: 0..<Self.split, rate: format.rate, side: 1, gain: gain, both: false)
+            }
         }
         for i in powers.indices { powers[i] += strongest[i] * gain * gain }
     }
@@ -139,6 +179,16 @@ final class Spectrum {
             wave[i] = 0
             shown[i] = 0
         }
+        for i in 0..<Self.detail {
+            finePeaks[i] = 0
+            fineHold[i] = 0
+        }
+        for side in 0..<2 {
+            for i in 0..<Self.detail {
+                fine[side][i] = 0
+                sides[side][i] = 0
+            }
+        }
     }
 
     func update(
@@ -148,6 +198,7 @@ final class Spectrum {
         measured = false
         wavePower = 0
         for i in powers.indices { powers[i] = 0 }
+        if isDetailed { for side in 0..<2 { for i in 0..<Self.detail { finePowers[side][i] = 0 } } }
         measure(input, at: time, gain: mix)
         measure(outgoing, at: nil, gain: 1 - mix)
         guard measured else {
@@ -156,16 +207,29 @@ final class Spectrum {
         }
         if wavePower == 0 { for i in wave.indices { wave[i] = 0 } }
         shown = wave
+        for i in levels.indices { levels[i] = fallen(levels[i], powers[i], step) }
+        lift(&peaks, &hold, over: levels, step)
+        guard isDetailed else { return }
+        for side in 0..<2 {
+            for i in 0..<Self.detail {
+                fine[side][i] = fallen(fine[side][i], finePowers[side][i], step)
+            }
+        }
+        lift(&finePeaks, &fineHold, over: zip(fine[0], fine[1]).map(max), step)
+    }
+    private func fallen(_ old: Float, _ power: Float, _ step: Double) -> Float {
+        let level = 1 - 10 * log10(max(1e-12, power)) / Self.floor
+        return max(min(1, max(0, level)), old - Float(step) * 2.6 * fall)
+    }
+    private func lift(_ peaks: inout [Float], _ hold: inout [Double], over levels: [Float], _ step: Double) {
         for i in levels.indices {
-            let level = 1 - 10 * log10(max(1e-12, powers[i])) / Self.floor
-            levels[i] = max(min(1, max(0, level)), levels[i] - Float(step) * 2.6)
             if levels[i] >= peaks[i] {
                 peaks[i] = levels[i]
                 hold[i] = 0.25
             } else if hold[i] > 0 {
                 hold[i] -= step
             } else {
-                peaks[i] = max(levels[i], peaks[i] - Float(step) * 1.2)
+                peaks[i] = max(levels[i], peaks[i] - Float(step) * 1.2 * peakFall)
             }
         }
     }

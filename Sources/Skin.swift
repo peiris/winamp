@@ -548,6 +548,26 @@ func drawScope(_ r: R, style: Int? = nil) {
     guard SkinTheme.current.keepsStandard(art, "spectrum") else { return }
     let meter = app.spectrum
     if (style ?? app.prefs.visual) == 1 {
+        let ink = NSColor(0xffffff, .spectrum)
+        if let style = app.prefs.scopeStyle {
+            let width: CGFloat = r.height > 40 ? 1.5 : 1
+            let count = max(2, Int(r.width / (width * (style == "dots" ? 1.5 : 1))))
+            let marks = CGMutablePath()
+            for i in 0..<count {
+                let sample = CGFloat(meter.wave[i * (meter.wave.count - 1) / (count - 1)])
+                let x = r.minX + CGFloat(i) * (r.width - width) / CGFloat(count - 1)
+                let y = r.midY - sample * r.height / 2
+                if style == "dots" {
+                    marks.addRect(R(x, min(r.maxY - width, y - width / 2), width, width))
+                } else {
+                    marks.addRect(R(x, min(y, r.midY) - 0.25, width, abs(y - r.midY) + 0.5))
+                }
+            }
+            NSGraphicsContext.current?.cgContext.setFillColor(ink.cgColor)
+            NSGraphicsContext.current?.cgContext.addPath(marks)
+            NSGraphicsContext.current?.cgContext.fillPath()
+            return
+        }
         let path = NSBezierPath()
         path.lineJoinStyle = .round
         for (i, sample) in meter.wave.enumerated() {
@@ -556,34 +576,57 @@ func drawScope(_ r: R, style: Int? = nil) {
                 y: r.midY - CGFloat(sample) * r.height / 2)
             if i == 0 { path.move(to: p) } else { path.line(to: p) }
         }
-        NSColor(0xffffff, .spectrum).setStroke()
+        ink.setStroke()
         path.stroke()
     } else {
-        let gap: CGFloat = r.height > 40 ? 1.5 : 1
-        let bands = r.height == 30 ? 18 : Spectrum.bands
+        let thin = app.prefs.thinBands == true
+        let gap: CGFloat = thin || r.height <= 40 ? 1 : 1.5
+        let bands = thin ? min(75, Int((r.width + 1) / 2)) : r.height == 30 ? 18 : Spectrum.bands
+        let source = thin ? zip(meter.fine[0], meter.fine[1]).map(max) : meter.levels
+        let tops = thin ? meter.finePeaks : meter.peaks
         let step = (r.width + gap) / CGFloat(bands)
         let pitch: CGFloat = r.height == 30 ? 2.5 : max(2, floor(r.height / 36))
         let rows = Int(r.height / pitch) - (pitch >= 3 ? 1 : 0)
         let body = CGMutablePath()
         let markers = CGMutablePath()
+        let coloring = app.prefs.analyzerColors
+        var bars: [(R, CGFloat)] = []
         for column in 0..<bands {
             // The compact display has 18 columns. Include all 20 bands even here.
-            let bins = (column * Spectrum.bands / bands)..<((column + 1) * Spectrum.bands / bands)
-            let x = r.minX + CGFloat(column) * step
-            let width = max(1, step - gap)
-            let count = Int((CGFloat(rows) * CGFloat(meter.levels[bins].max() ?? 0)).rounded())
+            let bins = (column * source.count / bands)..<((column + 1) * source.count / bands)
+            var x = r.minX + CGFloat(column) * step
+            var width = max(1, step - gap)
+            if thin { (x, width) = (x.rounded(), floor(width)) }
+            let count = Int((CGFloat(rows) * CGFloat(source[bins].max() ?? 0)).rounded())
+            if coloring != nil, count > 0 {
+                let height = CGFloat(count) * pitch
+                bars.append((R(x, r.maxY - height, width, height), CGFloat(count) / CGFloat(max(1, rows))))
+            }
             for j in 0..<count {
                 body.addRect(R(x, r.maxY - pitch + 1 - CGFloat(j) * pitch, width, pitch - 1))
             }
-            let peak = CGFloat((CGFloat(rows) * CGFloat(meter.peaks[bins].max() ?? 0)).rounded())
-            if peak > 0 {
+            let peak = CGFloat((CGFloat(rows) * CGFloat(tops[bins].max() ?? 0)).rounded())
+            if peak > 0, app.prefs.hidePeaks != true {
                 markers.addRect(R(x, r.maxY - pitch + 1 - peak * pitch, width, pitch - 1))
             }
         }
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.addPath(body)
-        let meter = SkinTheme.current.meter
-        if !meter.isEmpty, !body.isEmpty {
+        let standard = SkinTheme.current.meter
+        let meter = standard.isEmpty && coloring != nil ? [0xed1e00, 0xe9a600, 0xf4e800, 0x53e600, 0x00e000] : standard
+        if let coloring, let ramp = NSGradient(colors: meter.map { NSColor(srgb: $0) }), !body.isEmpty {
+            context.saveGState()
+            context.clip()
+            for (bar, level) in bars {
+                if coloring == "fire" {
+                    ramp.draw(in: R(bar.minX, bar.minY, bar.width, r.height), angle: 90)
+                } else {
+                    ramp.interpolatedColor(atLocation: 1 - level).setFill()
+                    bar.fill()
+                }
+            }
+            context.restoreGState()
+        } else if !meter.isEmpty, !body.isEmpty {
             // Keep the gradient fixed to the meter so each level has the same
             // color as bars rise and fall, in both the player and visualizer.
             context.saveGState()

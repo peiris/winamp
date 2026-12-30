@@ -627,6 +627,9 @@ extension App {
         if prefs.visual != 2 || visualsRunning {
             let active = status == .playing && (stream == nil || stream?.timeControlStatus == .playing)
             if active {
+                spectrum.fall = Settings.barFalls[prefs.barFall ?? 2]
+                spectrum.peakFall = Settings.peakFalls[prefs.peakFall ?? 2]
+                spectrum.isDetailed = visualsRunning || prefs.thinBands == true
                 let mix = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
                 spectrum.update(
                     input: deck?.samples ?? streamSamples, at: stream == nil ? nil : elapsed,

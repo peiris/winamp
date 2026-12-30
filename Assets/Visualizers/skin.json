@@ -1,0 +1,16 @@
+{
+  "name": "Winamp Classics",
+  "visualizers": [
+    { "name": "Random Intelligent Visualization", "shader": "random-intelligent.metal", "points": 2160, "shape": "triangles", "blend": "over" },
+    { "name": "Scrolling Voiceprint", "shader": "scrolling-voiceprint.metal" },
+    { "name": "Spectrum and Voiceprint", "shader": "spectrum-voiceprint.metal" },
+    { "name": "Spectrum and Oscilloscope", "shader": "spectrum-oscilloscope.metal" },
+    { "name": "Stereo Voiceprint", "shader": "stereo-voiceprint.metal" },
+    { "name": "Dot Fountain", "shader": "dot-fountain.metal", "points": 7200, "blend": "solid" },
+    { "name": "Dot Plane", "shader": "dot-plane.metal", "points": 4096, "blend": "solid" },
+    { "name": "3D Spectrum", "shader": "spectrum-3d.metal", "points": 11520, "shape": "triangles", "blend": "solid", "layer": "screen" },
+    { "name": "VU Meters", "shader": "vu-meters.metal" },
+    { "name": "Trippy Picture", "shader": "trippy-picture.metal" },
+    { "name": "Superscope", "shader": "superscope.metal", "points": 4608, "shape": "triangles" }
+  ]
+}

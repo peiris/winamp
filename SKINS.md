@@ -354,7 +354,7 @@ The player still handles selecting, dragging, double-clicking and scrolling. `ro
 
 - **Files:** `open`, `folder`, `url`, `load`, `save`, `saveWeb`, `addFiles`, `addFolder`, `addURL`, `close`, `quit`, `hide`
 - **Playing:** `play`, `pause`, `stop`, `next`, `previous`, `back`, `forward`, `shuffle`, `all`, `one`, `mute`, `after`, `manual`, `jump`, `jumpTime`, `bookmarkCurrent`, `bookmarks`, `evenVolume`
-- **Windows:** `playlist`, `library`, `video`, `config`, `shade`, `top`, `time`, `ticker`, `hotkeys`, `arrange`, `notifications`, `fullscreen`, `milkdrop`, `nextScene`, `skinScene`, `vis0` to `vis2`, `scene`, `scale0` to `scale3`
+- **Windows:** `playlist`, `library`, `video`, `config`, `shade`, `top`, `time`, `ticker`, `hotkeys`, `arrange`, `notifications`, `fullscreen`, `milkdrop`, `nextScene`, `skinScene`, `classic`, `vis0` to `vis2`, `analyzerColors`, `thinBands`, `peaks`, `barFall`, `peakFall`, `scopeStyle`, `scene`, `scale0` to `scale3`
 - **Songs:** `enqueue`, `info`, `details`, `bookmark`, `edit`, `delete`, `crop`, `clear`, `selectAll`, `invert`, `none`, `reverse`, `random`, `sortTitle`, `sortFile`, `sortPath`, `copyURL`, `reveal`, `stars`, `addTo`
 - **Library:** `newPlaylist`, `newSmart`, `newPodcast`, `watchFolder`, `rescan`, `updatePodcasts`, `browsing`, `column`, `navPlay`, `navEnqueue`, `navRename`, `navDelete`
 - **Rest:** `skin`, `newSkin`, `pickPart`, `skinSounds`, `skinsFolder`, `preset`, `saveEQ`, `loadEQF`, `saveEQF`, `search`, `help`, `guide`, `about`
@@ -529,7 +529,7 @@ float4 visual(float2 uv, constant Sound &sound, texture2d<float> last) {
 }
 ```
 
-The file holds this one function and any helpers it needs. `uv` runs from 0, 0 at the top left to 1, 1. `last` is the frame before, which makes trails and feedback. Read it with the sampler `smooth`.
+The file holds this function and any helpers it needs. `uv` runs from 0, 0 at the top left to 1, 1. `last` is the frame before, which makes trails and feedback. Read it with the sampler `smooth`.
 
 | In `sound` | Meaning |
 | --- | --- |
@@ -540,7 +540,88 @@ The file holds this one function and any helpers it needs. `uv` runs from 0, 0 a
 | `position`, `duration` | Of the song, in seconds |
 | `levels[20]`, `peaks[20]`, `wave[256]` | Bands from low to high, their peaks, and the waveform from -1 to 1 |
 
-`band(sound, x)` and `wave(sound, x)` read the bands and the waveform smoothly for `x` from 0 to 1. `color(sound, x)` is the skin's `spectrum` color from top to bottom, and `hue(x)` runs through the rainbow. These names, `smooth` and `Sound` are taken. `#include`, `#import`, `#embed` and `#line` are not allowed, and neither are the words include, import, embed and module in comments. The preview shows each visualizer after a second and a half of a test tone, and prints shader errors with their line.
+`band(sound, x)` and `wave(sound, x)` read the bands and the waveform smoothly for `x` from 0 to 1. `color(sound, x)` is the skin's `spectrum` color from top to bottom, and `hue(x)` runs through the rainbow. These names, `smooth` and `Sound` are taken. `#include`, `#import`, `#embed` and `#line` are not allowed, and neither are the words include, import, embed and module in comments. The preview shows each visualizer after a second and a half of a test song, and prints shader errors with their line.
+
+### Go beyond trails
+
+Bars, rings and glowing trails are only one kind of visualizer. Pick an idea that belongs to the skin first, such as a tape deck, a city at night, a weather map or a creature, and then the parts below that it needs. If a skin has several visualizers, make each one work in a different way.
+
+| To make | Use |
+| --- | --- |
+| Voiceprints, tunnels of sound, landscapes that scroll with the song | `past` |
+| Records, posters, broken or melting pictures | `from.cover` and `from.images` |
+| Simulations, needles with weight, palettes that change over a still picture | `finish` |
+| Sparks, crowds, solid 3D shapes, ribbons | `point` |
+
+The player's own visualizers are written this way. Read them as examples in `/Applications/winamp.app/Contents/Resources/Visualizers`, which is a skin folder of its own: `random-intelligent.metal` (palette and ribbon), `stereo-voiceprint.metal` (history), `dot-fountain.metal` (particles), `spectrum-3d.metal` (solid boxes), `vu-meters.metal` (needles with weight) and `trippy-picture.metal` (cover art).
+
+### Pictures
+
+Take `Pictures from` instead of `texture2d<float> last` to read more than the last frame. Everything from here on needs a file that uses `Pictures`.
+
+```metal
+float4 visual(float2 uv, constant Sound &sound, Pictures from) {
+    float2 loud = past(sound, from, 1 - uv.y, (1 - uv.x) * 12);
+    return float4(loud.x, 0.2 * loud.x, loud.y, 1);
+}
+```
+
+| Name | Meaning |
+| --- | --- |
+| `from.last` | The frame before |
+| `from.cover` | The cover of the song. `sound.hasCover` is 0 when there is none, and the picture is then the app's icon. |
+| `from.images[0]` to `[3]` | Up to four of your own pictures, listed as `"images": ["paper.webp"]` in the visualizer's settings. PNG, JPEG or WebP, shrunk to 2048 pixels. Colors are already multiplied by the alpha. |
+| `past(sound, from, x, seconds)` | How loud the pitch `x` was that many seconds ago, up to 12.6. `.x` is the left channel and `.y` the right. `x` runs from low to high in 256 steps, much finer than `band`. |
+| `pastWave(sound, from, x, seconds)` | The waveform from -1 to 1, left and right |
+| `random(n)` | The same number from 0 to 1 every time for the same `n` |
+
+### A canvas that isn't the picture
+
+With a second function named `finish`, what `visual` returns is no longer shown. It is kept as it is for the next frame, with all four channels and values from -60000 to 60000, and `finish` turns it into the picture. Use it for simulations, for smooth needles and for palettes.
+
+```metal
+float4 visual(float2 uv, constant Sound &sound, Pictures from) {
+    float heat = from.last.sample(smooth, uv + float2(0, 0.006)).x * 0.985;
+    return float4(uv.y > 0.98 ? past(sound, from, uv.x, 0).x : heat, 0, 0, 1);
+}
+float4 finish(float2 uv, constant Sound &sound, Pictures from) {
+    float heat = from.last.sample(smooth, uv).x;
+    return float4(smoothstep(0.1, 0.5, heat), smoothstep(0.35, 0.8, heat), smoothstep(0.7, 1.0, heat), 1);
+}
+```
+
+### Points, lines and solid shapes
+
+```json
+{ "name": "Swarm", "shader": "swarm.metal", "points": 4000, "shape": "points", "blend": "add" }
+```
+
+```metal
+float4 visual(float2 uv, constant Sound &sound, Pictures from) {
+    return float4(from.last.sample(smooth, uv).rgb * 0.9, 1);
+}
+Dot point(uint i, constant Sound &sound, Pictures from) {
+    float x = random(i), angle = random(i + 0.5) * 6.2831853 + sound.time * (0.2 + x);
+    float loud = past(sound, from, x, 0).x;
+    Dot dot;
+    dot.place = camera(sound, float3(cos(angle), loud - 0.3, sin(angle)) * (0.4 + x), float3(0, 1, -2.5), float3(0));
+    dot.color = float4(hue(x), loud);
+    dot.size = sound.height * 0.03 * loud / dot.place.w;
+    return dot;
+}
+```
+
+`point` runs once for each `i` from 0 to `points` - 1, up to 200000, and returns where that corner goes. Nothing is remembered between frames, so work out each place from `i`, `sound.time` and `past`.
+
+| Setting | Values |
+| --- | --- |
+| `shape` | `points` are round. `lines` joins every two corners with a thin line, and `triangles` fills every three. Build ribbons and thick lines from triangles. |
+| `blend` | `add` for light, `over` for paint, `solid` for 3D shapes where the nearest one hides the rest |
+| `layer` | `canvas` draws after `visual`, so `last` sees it and it can leave trails. `screen` draws on top of the finished picture. |
+
+In a `Dot`, `place` goes from -1, -1 at the bottom left to 1, 1 at the top right. `camera(sound, at, eye, target)` works it out for a point in space, with y up, and leaves the distance in `place.w`. `color` has its alpha last, `size` is the width of a round point in pixels, up to 200, and a `size` of 0 leaves the corner out. `uv` is free for your own use.
+
+To color each pixel of a shape, add `float4 paint(Dot dot, constant Sound &sound, Pictures from)`. In it, `dot.uv` is your `uv` blended across the triangle or line, and for points the place inside the square around it, from 0 to 1. Inside `point`, write `.sample(smooth, at, level(0))` to read a picture, and `metal::dot` for the dot product when a variable is named `dot`.
 
 ## Old Winamp skins
 

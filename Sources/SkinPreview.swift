@@ -195,6 +195,7 @@ enum SkinPreview {
         }
         let window = SampleWindow()
         window.push(buffer.mutableAudioBufferList, frames: 4096, rate: 44100)
+        app.spectrum.isDetailed = true
         app.spectrum.update(input: window)
     }
 

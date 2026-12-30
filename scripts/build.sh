@@ -14,6 +14,7 @@ cp Info.plist "$app/Contents/"
 cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Assets/ColorThemes.json Assets/ytms-License.txt \
   Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin \
   SKINS.md "$res/"
+cp -R Assets/Visualizers "$res/"
 {
   echo "winamp uses FFmpeg 9.1, libopenmpt 0.8.11 and Game_Music_Emu 0.6.6, built by scripts/codecs.sh into"
   echo "Contents/Frameworks/libcodecs.dylib. That script names the source of each one and can rebuild the library."

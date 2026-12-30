@@ -51,7 +51,7 @@ final class MilkdropView: NSView {
     private var commands: MTLCommandQueue?
     private var warp, draw, show: MTLRenderPipelineState?
     private var canvases: [MTLTexture] = []
-    private var shown = ""
+    private let stage = SkinStage()
     private var link: CADisplayLink?
     private var last = 0.0, time: Float = Float.random(in: 0..<100)
     private var from = 0, to = 0
@@ -199,21 +199,12 @@ final class MilkdropView: NSView {
         if metal.drawableSize != size { metal.drawableSize = size }
         let shrink = min(1, 1600 / size.width)
         let wide = Int(size.width * shrink), tall = Int(size.height * shrink)
-        if canvases.first?.width != wide || canvases.first?.height != tall || shown != visual.source {
-            let plan = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .rgba16Float, width: wide, height: tall, mipmapped: false)
-            plan.usage = [.renderTarget, .shaderRead]
-            plan.storageMode = .private
-            canvases = (0..<2).compactMap { _ in Self.device?.makeTexture(descriptor: plan) }
-            shown = visual.source
-            guard canvases.count == 2, let buffer = commands.makeCommandBuffer() else { return }
-            for canvas in canvases { encoder(buffer, canvas, clear: true)?.endEncoding() }
-            buffer.commit()
-        }
-        guard canvases.count == 2, let drawable = metal.nextDrawable(), let buffer = commands.makeCommandBuffer()
+        guard stage.prepare(visual, wide, tall, commands), let drawable = metal.nextDrawable(),
+            let buffer = commands.makeCommandBuffer()
         else { return }
+        stage.listen(step)
         let moment = SkinShader.Moment(time: time, step: step, beat: beat, bass: bass, mid: mid, treble: treble)
-        shader.encode(buffer, moment, canvases: canvases, to: drawable.texture)
+        shader.encode(buffer, visual, moment, stage, to: drawable.texture)
         buffer.addCompletedHandler { done in
             guard done.error != nil else { return }
             DispatchQueue.main.async {
@@ -223,7 +214,6 @@ final class MilkdropView: NSView {
         }
         buffer.present(drawable)
         buffer.commit()
-        canvases.swapAt(0, 1)
     }
     private func encoder(_ buffer: MTLCommandBuffer, _ target: MTLTexture, clear: Bool) -> MTLRenderCommandEncoder? {
         let pass = MTLRenderPassDescriptor()

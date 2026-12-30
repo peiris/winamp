@@ -157,6 +157,15 @@ struct Settings: Codable {
     var closedVideo: Bool?
     var lyrics: Bool?
     var scene: Int?
+    var classic: String?
+    var analyzerColors: String?
+    var scopeStyle: String?
+    var thinBands: Bool?
+    var hidePeaks: Bool?
+    var barFall: Int?
+    var peakFall: Int?
+    static let barFalls: [Float] = [0.25, 0.5, 1, 1.4, 2.7]
+    static let peakFalls: [Float] = [0.25, 0.5, 1, 2, 3.2]
     var skin: String?
     var eq = false
     var autoEQ = false

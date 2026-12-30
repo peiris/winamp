@@ -109,6 +109,15 @@ Click **ON** or the LCD's **EQ** indicator to toggle the equalizer. Drag the pre
 
 Audio continues when you hide or minimize the app. Video files and TV stations open the native video window. Close it to keep only the sound. Use **VIDEO/VIS** to open it again, or when YouTube supplies a video stream. The video footer has Play and Pause, an elapsed or remaining time display, 1× and 2× window sizes, a seek bar for timed tracks, and **Open on YouTube** for YouTube tracks. For a track with separate AAC audio, the video runs muted and follows the existing audio clock. This keeps the EQ and analyzer active when you open or close the video window. When no video is available the button opens the visualization. The analyzer reads both channels after equalization. It matches buffered audio to the playback time and uses the sample rate to locate frequency bands. The oscilloscope shows the stronger channel. If a stream supplies no audio samples, the bars stay empty. Right-click the analyzer to check its mode. Live streams may lack seeking.
 
+### Visualizations
+
+Choose them under **Options → Visualization**, or right-click the picture in the visualization window. Double-click it for fullscreen. Click it or press **N** in fullscreen for the next one.
+
+- **Analyzer Options** colors the bars Normal, Fire or Line, switches to thin bands, hides the peaks, and sets how fast bars and peaks fall.
+- **Oscilloscope Options** draws the waveform as lines, dots or solid.
+- **Winamp Classics** has eleven visualizations modeled on the ones that came with Winamp: Random Intelligent Visualization, Scrolling Voiceprint, Spectrum and Voiceprint, Spectrum and Oscilloscope, Stereo Voiceprint, Dot Fountain, Dot Plane, 3D Spectrum, VU Meters, Trippy Picture and Superscope. They are new versions, and AVS or MilkDrop preset files don't load.
+- **Milkdrop** has its own scenes, and a skin can bring more visualizations.
+
 ## Build and test
 
 Run these from the project root on macOS with Xcode 26 or newer installed.

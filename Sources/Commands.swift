@@ -274,11 +274,14 @@ extension App: NSMenuDelegate {
             for (i, n) in visualizationNames.enumerated() {
                 item(n, "vis\(i)", on: prefs.visual == i)
             }
+            sub("Analyzer Options")
+            sub("Oscilloscope Options")
             let own = MilkdropView.isAvailable ? SkinTheme.current.visualizers : []
             if !own.isEmpty { line() }
             for (i, visual) in own.enumerated() { item(visual.name, "skinScene:\(i)", on: skinScene == i) }
             if MilkdropView.isAvailable {
                 line()
+                sub("Winamp Classics")
                 item("Milkdrop", "milkdrop", on: prefs.milkdrop == true && skinVisual == nil)
                 item(
                     "Next Scene", "nextScene",
@@ -286,6 +289,29 @@ extension App: NSMenuDelegate {
                 sub("Scenes")
             }
             item("Fullscreen", "fullscreen", on: fullscreen != nil)
+        case "Analyzer Options":
+            for (title, id) in [("Normal", ""), ("Fire", "fire"), ("Line", "line")] {
+                item(title, "analyzerColors:" + id, on: prefs.analyzerColors ?? "" == id)
+            }
+            line()
+            item("Thin Bands", "thinBands", on: prefs.thinBands == true)
+            item("Peaks", "peaks", on: prefs.hidePeaks != true)
+            line()
+            sub("Bar Falloff")
+            sub("Peak Falloff")
+        case "Bar Falloff", "Peak Falloff":
+            let isBar = name == "Bar Falloff"
+            for (i, title) in ["Slowest", "Slow", "Medium", "Fast", "Fastest"].enumerated() {
+                item(title, "\(isBar ? "barFall" : "peakFall"):\(i)", on: (isBar ? prefs.barFall : prefs.peakFall) ?? 2 == i)
+            }
+        case "Oscilloscope Options":
+            for (title, id) in [("Lines", ""), ("Dots", "dots"), ("Solid", "solid")] {
+                item(title, "scopeStyle:" + id, on: prefs.scopeStyle ?? "" == id)
+            }
+        case "Winamp Classics":
+            for (i, visual) in Self.classics.enumerated() {
+                item(visual.name, "classic:\(i)", on: skinVisual?.key == visual.key)
+            }
         case "Scenes":
             for (i, scene) in MilkdropScene.all.enumerated() {
                 item(scene.name, "scene:\(i)", on: skinVisual == nil && (prefs.scene ?? 0) == i)
@@ -409,14 +435,19 @@ extension App: NSMenuDelegate {
         case "milkdrop":
             prefs.milkdrop = prefs.milkdrop != true || skinVisual != nil
             skinScene = nil
+            prefs.classic = nil
             if prefs.milkdrop == true && !video.isVisible { showVideo() }
             scope.needsDisplay = true
         case "nextScene":
-            if let skinScene, skinVisual != nil {
+            if let skinScene, SkinTheme.current.visualizers.indices.contains(skinScene) {
                 chooseVisual((skinScene + 1) % SkinTheme.current.visualizers.count)
+            } else if let index = Self.classics.firstIndex(where: { $0.file == prefs.classic }) {
+                chooseClassic((index + 1) % Self.classics.count)
             } else {
                 chooseScene((prefs.scene ?? 0) + 1)
             }
+        case "thinBands": prefs.thinBands = prefs.thinBands == true ? nil : true
+        case "peaks": prefs.hidePeaks = prefs.hidePeaks == true ? nil : true
         case "loadEQF": loadEqualizerFile()
         case "saveEQF": saveEqualizerFile()
         case "saveWeb": saveWebPage()
@@ -717,9 +748,18 @@ extension App: NSMenuDelegate {
                 chooseVisual(i)
                 if !video.isVisible { showVideo() }
             }
+            if id.hasPrefix("classic:"), let i = Int(id.dropFirst(8)), Self.classics.indices.contains(i) {
+                chooseClassic(i)
+                if !video.isVisible { showVideo() }
+            }
+            if id.hasPrefix("analyzerColors:") { prefs.analyzerColors = id.last == ":" ? nil : String(id.dropFirst(15)) }
+            if id.hasPrefix("scopeStyle:") { prefs.scopeStyle = id.last == ":" ? nil : String(id.dropFirst(11)) }
+            if id.hasPrefix("barFall:") { prefs.barFall = Int(id.dropFirst(8)) }
+            if id.hasPrefix("peakFall:") { prefs.peakFall = Int(id.dropFirst(9)) }
             if id.hasPrefix("scene:"), let i = Int(id.dropFirst(6)) {
                 if skinVisual != nil { prefs.milkdrop = true }
                 skinScene = nil
+                prefs.classic = nil
                 chooseScene(i)
                 scope.needsDisplay = true
             }
@@ -753,6 +793,7 @@ extension App: NSMenuDelegate {
                 if id.hasPrefix("vis") {
                     prefs.visual = i
                     skinScene = nil
+                    prefs.classic = nil
                     scope.needsDisplay = true
                     if i == 2 { spectrum.reset() }
                 }
