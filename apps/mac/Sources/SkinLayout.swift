@@ -361,6 +361,12 @@ extension SkinLayout.Part {
             : (p.x - frame.minX - handle.width / 2) / max(1, frame.width - handle.width)
         return min(1, max(0, share))
     }
+    // The share of a knob's range between two points around its center, positive when clockwise.
+    func turn(from a: P, to b: P) -> CGFloat {
+        let (ax, ay, bx, by) = (a.x - frame.midX, a.y - frame.midY, b.x - frame.midX, b.y - frame.midY)
+        guard min(hypot(ax, ay), hypot(bx, by)) > frame.width * 0.1 else { return 0 }
+        return atan2(ax * by - ay * bx, ax * bx + ay * by) / (1.5 * .pi)
+    }
     func gain(at p: P) -> Double {
         let travel = max(1, frame.height - handle.height)
         return 12 - 24 * Double(min(1, max(0, (p.y - frame.minY - handle.height / 2) / travel)))

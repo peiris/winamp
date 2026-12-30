@@ -14,6 +14,8 @@ import { VisualView, type VisualHost } from './visual/view'
 
 export const normalSize = { w: 614, h: 378 }
 export const doubleSize = { w: 1162, h: 692 }
+export const leastVideo = { w: 586, h: 369 }
+const leastVisual = { w: 220, h: 120 }
 
 const bolt = new Image()
 bolt.src = icon
@@ -135,6 +137,9 @@ export class ScopeView extends Surface {
     if (this.target(event.p) === 'visual') app.popup.open('Visualization', this, event.p)
     else super.rightDown(event)
   }
+  resizeWindow(width: number, height: number) {
+    this.window.resize({ w: Math.max(leastVisual.w, width), h: Math.max(leastVisual.h, height) })
+  }
   protected paint() {
     const { w, h, content } = this
     const window = theme.hasArt('window.visualizer') ? 'visualizer' : 'video'
@@ -248,6 +253,6 @@ export class VideoView extends Surface {
     super.up(event)
   }
   resizeWindow(width: number, height: number) {
-    this.window.resize({ w: Math.max(586, width), h: Math.max(369, height) })
+    this.window.resize({ w: Math.max(leastVideo.w, width), h: Math.max(leastVideo.h, height) })
   }
 }

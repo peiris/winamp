@@ -4,6 +4,7 @@ import AppKit
 final class VideoView: Surface {
     static let normalSize = NSSize(width: 614, height: 378)
     static let doubleSize = NSSize(width: 1162, height: 692)
+    static let leastSize = NSSize(width: 586, height: 369)
     let movie = AVPlayerLayer()
     private var preview: CGFloat?
     private var travel: ClosedRange<CGFloat> = 0...1
@@ -161,6 +162,6 @@ final class VideoView: Surface {
         super.mouseUp(with: event)
     }
     override func resizeWindow(_ width: CGFloat, _ height: CGFloat) {
-        super.resizeWindow(max(586, width), max(369, height))
+        super.resizeWindow(max(Self.leastSize.width, width), max(Self.leastSize.height, height))
     }
 }

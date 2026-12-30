@@ -384,8 +384,10 @@ class Surface: NSView, SkinHost {
         case "drag", "": app.drag(window!, to: P(x: initial.minX + dx, y: initial.minY + dy))
         case "resize":
             let scale = (window as? AmpWindow)?.zoomFactor ?? 1
-            let width = (initial.width + dx) / scale - margins.left - margins.right
-            let height = (initial.height - dy) / scale - margins.top - margins.bottom
+            var extent = NSSize(width: initial.width + dx, height: initial.height - dy)
+            if window === app.video { extent = app.snapped(extent, of: app.video, from: P(x: initial.minX, y: initial.maxY)) }
+            let width = extent.width / scale - margins.left - margins.right
+            let height = extent.height / scale - margins.top - margins.bottom
             if skinPlan != nil {
                 app.resizeLayout(self, NSSize(width: width, height: height))
             } else {
@@ -688,6 +690,9 @@ final class ScopeView: Surface {
         }
     }
     override var skinWindow: SkinWindow? { .visualizer }
+    override func resizeWindow(_ width: CGFloat, _ height: CGFloat) {
+        (window as? AmpWindow)?.resize(NSSize(width: max(220, width), height: max(120, height)))
+    }
     override func rightMouseDown(with event: NSEvent) {
         if target(point(event)) == "visual" {
             app.popup.open("Visualization", in: self, at: point(event))

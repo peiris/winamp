@@ -563,7 +563,7 @@ export class YouTubeDeck extends Deck {
       if (!this.wanted) this.pause()
       // Safari starts sound inside another site's frame only after a click in that frame.
       this.reminder = window.setTimeout(() => {
-        if (this.wanted && !this.hasStarted) app.flash('Click Play in the video', 10)
+        if (this.wanted && !this.hasStarted) app.flash('Click Play in the video window', 10)
       }, 2500)
     }
     if (message.event === 'onError') {
@@ -593,7 +593,7 @@ export class YouTubeDeck extends Deck {
     if (state === 0) {
       if (this.hasStarted) this.finished?.()
     } else if (state === 1) {
-      if (!this.hasStarted && app.message === 'Click Play in the video') app.messageUntil = 0
+      if (!this.hasStarted && app.message === 'Click Play in the video window') app.messageUntil = 0
       this.hasStarted = true
       this.wanted = true
       this.started?.()

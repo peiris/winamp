@@ -6,7 +6,7 @@ import { PlayerView } from './player'
 import { defaults } from './settings'
 import { app, startWidth } from './state'
 import type { Surface } from './surface'
-import { ScopeView, VideoView, normalSize, type Stage } from './video'
+import { leastVideo, ScopeView, VideoView, normalSize, type Stage } from './video'
 import type { Press } from './view'
 import { AmpWindow } from './window'
 
@@ -53,6 +53,9 @@ export class Desk {
   // The arrangement to return to while someone tries skins without moving a window.
   private arrangement: { joints: Joint[]; place: P; isInside: boolean; result: string } | null = null
   private visualsBehindVideo = false
+  private loadedVideo: VideoView | null = null
+  private visualSize: Size | null = null
+  private videoSize: Size | null = null
   private hidden: AmpWindow[] = []
   // The windows stay in the middle of the page until someone moves them.
   private isPlaced = false
@@ -491,14 +494,39 @@ export class Desk {
     window.moveTo(x, y)
     for (const [other, old] of this.grouped) other.moveTo(old.x + x - grip.frame.x, old.y + y - grip.frame.y)
   }
-  resized(window: AmpWindow, { screen }: Press): [number, number] {
+  resized(window: AmpWindow, { screen, shift }: Press): [number, number] {
     const { grip, prefs, viewport } = this
     if (!grip) return [window.logicalSize.w, window.logicalSize.h]
     this.isPlaced = true
     const { zoom } = window
-    const width = Math.min(viewport.w / prefs.scale, grip.size.w + (screen.x - grip.screen.x) / zoom)
+    let [dx, dy] = [screen.x - grip.screen.x, screen.y - grip.screen.y]
+    if (window === this.video && !shift) {
+      const { maxX, maxY } = grip.frame
+      for (const { frame: o } of this.windows.filter(other => other !== window && other.visible)) {
+        for (const x of [o.x, o.maxX]) if (near(maxX + dx, x, 9)) dx = x - maxX
+        for (const y of [o.y, o.maxY]) if (near(maxY + dy, y, 9)) dy = y - maxY
+      }
+    }
+    const width = Math.min(viewport.w / prefs.scale, grip.size.w + dx / zoom)
     if (window === this.list) this.isListMatched = near(width, this.main.logicalSize.w, 2)
-    return [width, grip.size.h + (screen.y - grip.screen.y) / zoom]
+    return [width, grip.size.h + dy / zoom]
+  }
+
+  // Videos and visualizations share a window, and each keeps its own size.
+  private fillVideo(view: ScopeView | VideoView) {
+    const { video } = this
+    const isVideo = view instanceof VideoView
+    const isSwitch = isVideo !== video.surface instanceof VideoView
+    if (isSwitch && !video.surface.skinPlan) {
+      const size = video.preferredSize ?? video.logicalSize
+      if (isVideo) this.visualSize = size
+      else this.videoSize = size
+    }
+    if (video.surface !== view) video.setSurface(view)
+    video.adoptSkin(size => video.resize(size))
+    if (!isSwitch || view.skinPlan) return
+    const { w, h } = (isVideo ? this.videoSize : this.visualSize) ?? video.logicalSize
+    video.resizeToFit(isVideo ? { w: Math.max(leastVideo.w, w), h: Math.max(leastVideo.h, h) } : { w, h })
   }
 
   isVideoSize(id: string) {
@@ -512,13 +540,21 @@ export class Desk {
     if (this.fullscreen && this.fullscreen !== this.scope.stage) this.leaveFullscreen()
     if (video.surface instanceof VideoView) {
       video.surface.stage.element.remove()
-      video.setSurface(this.scope)
-      video.adoptSkin(size => video.resize(size))
+      this.fillVideo(this.scope)
     }
     this.settle()
   }
   endVideo() {
     if (this.video.surface instanceof VideoView) this.hideVideo()
+    this.loadedVideo?.stage.element.remove()
+    this.loadedVideo = null
+  }
+  // A YouTube frame plays only while it is on the page, and starts over when it moves to another place on it.
+  loadVideo(pictures: HTMLElement) {
+    const view = new VideoView(pictures)
+    view.stage.element.hidden = true
+    this.video.element.append(view.stage.element)
+    this.loadedVideo = view
   }
   resumeVisuals() {
     if (this.visualsBehindVideo && !this.video.visible) this.showVideo()
@@ -532,15 +568,17 @@ export class Desk {
       if (!(video.surface instanceof VideoView && video.surface.pictures === pictures)) {
         if (!(video.surface instanceof VideoView) && video.visible) this.visualsBehindVideo = true
         if (video.surface instanceof VideoView) video.surface.stage.element.remove()
-        const view = new VideoView(pictures)
-        video.setSurface(view)
+        const view = this.loadedVideo?.pictures === pictures ? this.loadedVideo : new VideoView(pictures)
+        this.fillVideo(view)
         view.place()
+      } else {
+        this.fillVideo(video.surface)
       }
     } else {
       this.visualsBehindVideo = false
-      if (video.surface !== this.scope) video.setSurface(this.scope)
+      if (video.surface instanceof VideoView) video.surface.stage.element.hidden = true
+      this.fillVideo(this.scope)
     }
-    video.adoptSkin(size => video.resize(size))
     const isNew = !video.visible
     if (this.isPlaced && (isNew || video.frame.intersects(main.frame))) {
       if (!isNew) video.hide()

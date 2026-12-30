@@ -20,7 +20,10 @@ export async function Header() {
         Winamp for Mac
       </Link>
       <nav>
-        <Link href="/skins">Skins</Link>
+        <Link href="/skins">
+          <img src="/assets/palette.svg" width="18" height="18" alt="" />
+          <span>Skins</span>
+        </Link>
         <a href="https://github.com/peiris/winamp" target="_blank" rel="noopener">
           <img src="/assets/github.svg" width="18" height="18" alt="" />
           <span>GitHub</span>

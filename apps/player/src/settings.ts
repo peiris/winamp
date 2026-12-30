@@ -30,7 +30,6 @@ export const defaults = () => ({
   manualAdvance: false,
   notifications: false,
   milkdrop: false,
-  closedVideo: false,
   lyrics: false,
   scene: 0,
   classic: null as string | null,

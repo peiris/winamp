@@ -412,8 +412,9 @@ export function dragPart(view: Surface, event: Press) {
   if (!part) return false
   let value = part.fraction(p)
   if (part.style === 'knob') {
-    const [start, first] = (view.knob ??= [p, app.skinValue(pressed)])
-    value = clamp(first + (start.y - p.y + p.x - start.x) / 90, 0, 1)
+    const [last, before] = view.knob ?? [p, app.skinValue(pressed)]
+    value = clamp(before + part.turn(last, p), 0, 1)
+    view.knob = [p, value]
   }
   if (pressed === 'volume') {
     app.changeVolume(Math.round(value * 100))

@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <linearGradient id="a" x2="0" y2="1"><stop stop-color="#fb5c74"/><stop offset="1" stop-color="#fa233b"/></linearGradient>
-  <rect width="24" height="24" rx="5.4" fill="url(#a)"/>
-  <path fill="#fff" transform="translate(4.6 4.5) scale(.62)" d="M20 3.2v12.9a3.4 3.1 0 1 1-2-2.8V7.6L10 9.3v9a3.4 3.1 0 1 1-2-2.8V5.7a1 1 0 0 1 .8-1l10-2.1A1 1 0 0 1 20 3.2Z"/>
-</svg>

@@ -1,3 +1,5 @@
+import Link from 'next/link'
+import { Agents } from './agents'
 import { Footer } from './footer'
 import { Header } from './header'
 import { Player } from './preview'
@@ -14,12 +16,6 @@ const official = [
 ]
 
 const picture = (skin: string) => `/assets/skins/${encodeURIComponent(skin)}.webp`
-
-const requests = [
-  { ask: 'Design a Winamp skin that looks like a boombox', skin: 'Boombox' },
-  { ask: 'Make my Winamp look like a cup of boba tea', skin: 'Boba Cup' },
-  { ask: 'Turn this photo of my espresso machine into a Winamp skin', skin: 'Espresso Machine' },
-]
 
 const features = [
   {
@@ -90,8 +86,8 @@ export default function Page() {
       <main>
         <section className="intro" aria-labelledby="hero-title">
           <h1 id="hero-title">
-            The classic player, <br />
-            rebuilt for Mac.
+            The Classic Player, <br />
+            Rebuilt for Mac.
           </h1>
           <p className="lead">
             <span>
@@ -103,7 +99,7 @@ export default function Page() {
               local music,
             </span>{' '}
             <span>
-              <img src="/assets/apple-music.svg" width="20" height="20" alt="Apple" />
+              <img className="apple" src="/assets/apple.svg" width="17" height="20" alt="Apple" />
               Music,
             </span>{' '}
             <span>
@@ -132,9 +128,9 @@ export default function Page() {
 
         <section className="about-skins" aria-labelledby="skins-title">
           <h2 id="skins-title">
-            Supports all original skins
+            Use any original skin, or
             <br />
-            and you can create new skins with AI
+            Create new skins with AI
           </h2>
           <p>Drop a skin on the player or ask your AI agent to create a new one from a reference image</p>
           <div className="kinds">
@@ -148,42 +144,22 @@ export default function Page() {
                 Double click and open the <code>.wsz</code> and <code>.wal</code> skins you saved years ago. Classic skins are sharpened for Retina
                 displays as they install.
               </p>
+              <a className="more" href="https://skins.webamp.org">Find your favourite on skins.webamp.org ↗</a>
             </article>
             <article>
               <div className="pictures">
-                <img src={picture('Virtual Pet Egg')} alt="Virtual Pet Egg skin" loading="lazy" />
-                <img src={picture('Guitar Amp')} alt="Guitar Amp skin" loading="lazy" />
-                <img src={picture('Cassette Walkman')} alt="Cassette Walkman skin" loading="lazy" />
+                <img src={picture('Severance')} alt="Severance skin" loading="lazy" />
+                <img src={picture('Dr Doom')} alt="Dr Doom skin" loading="lazy" />
               </div>
               <h3>New skins gallery</h3>
               <p>
                 Try {madeWithAI} of them in the player above. A new skin can change the shape of every window, and bring its own
                 buttons, motion, sounds and visualizers.
               </p>
+              <Link className="more" href="/skins">See all new skins</Link>
             </article>
           </div>
-          <article className="agents">
-            <div>
-              <h3>Ask your AI agent for a skin</h3>
-              <p>
-                Winamp teaches Claude Code, Codex and other agents on your Mac how to make skins. Describe an idea or add a
-                picture, and your agent does the rest.
-              </p>
-              <ol>
-                <li>Open Winamp once, so your agents learn how.</li>
-                <li>Ask for a skin in a new chat.</li>
-                <li>Your agent draws it, checks it and puts it on your player.</li>
-              </ol>
-            </div>
-            <ul>
-              {requests.map(({ ask, skin }) => (
-                <li key={skin}>
-                  <q>{ask}</q>
-                  <img src={picture(skin)} alt={`${skin} skin`} loading="lazy" />
-                </li>
-              ))}
-            </ul>
-          </article>
+          <Agents />
         </section>
 
         <section className="features" aria-labelledby="features-title">

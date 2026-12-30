@@ -89,6 +89,13 @@ export class LayoutPart {
       : (p.x - frame.x - handle.w / 2) / Math.max(1, frame.w - handle.w)
     return clamp(share, 0, 1)
   }
+  // The share of a knob's range between two points around its center, positive when clockwise.
+  turn(a: P, b: P) {
+    const { midX, midY, w } = this.frame
+    const [ax, ay, bx, by] = [a.x - midX, a.y - midY, b.x - midX, b.y - midY]
+    if (Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) <= w * 0.1) return 0
+    return Math.atan2(ax * by - ay * bx, ax * bx + ay * by) / (1.5 * Math.PI)
+  }
   gain(p: P) {
     const travel = Math.max(1, this.frame.h - this.handle.h)
     return 12 - 24 * clamp((p.y - this.frame.y - this.handle.h / 2) / travel, 0, 1)

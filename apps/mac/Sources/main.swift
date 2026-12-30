@@ -37,6 +37,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var videoWanted = false
     var measuredAt = 0.0
     var visualsBehindVideo = false
+    private var visualSize: NSSize?
+    private var videoSize: NSSize?
     var playingTrack: Track?
     var resolution: Task<Void, Never>?
     var preparing: Task<Void, Never>?
@@ -472,13 +474,37 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
     }
+    func snapped(_ size: NSSize, of win: NSWindow, from corner: P) -> NSSize {
+        guard !NSEvent.modifierFlags.contains(.shift) else { return size }
+        var (right, bottom) = (corner.x + size.width, corner.y - size.height)
+        for other in windows where other !== win && other.isVisible {
+            let o = other.frame
+            for x in [o.minX, o.maxX] where abs(right - x) < 9 { right = x }
+            for y in [o.minY, o.maxY] where abs(bottom - y) < 9 { bottom = y }
+        }
+        return NSSize(width: right - corner.x, height: corner.y - bottom)
+    }
+    // Videos and visualizations share a window, and each keeps its own size.
+    private func fillVideo(_ view: Surface) {
+        let isVideo = view is VideoView
+        let isSwitch = isVideo != (video.contentView is VideoView)
+        if isSwitch, (video.contentView as? Surface)?.skinPlan == nil {
+            let size = video.preferredSize ?? video.logicalSize
+            if isVideo { visualSize = size } else { videoSize = size }
+        }
+        video.contentView = view
+        video.adoptSkin { video.resize($0) }
+        guard isSwitch, view.skinPlan == nil else { return }
+        let size = (isVideo ? videoSize : visualSize) ?? video.logicalSize
+        let least = isVideo ? VideoView.leastSize : .zero
+        video.resizeToFit(NSSize(width: max(least.width, size.width), height: max(least.height, size.height)))
+    }
     func hideVideo() {
         unlinkWindows()
         video.orderOut(nil)
         if let container = video.contentView as? VideoView {
             container.detach()
-            video.contentView = scope
-            video.adoptSkin { video.resize($0) }
+            fillVideo(scope)
         }
         if let (old, moved) = displacedLibrary, lib.top == moved {
             lib.setFrameTopLeftPoint(P(x: old.x, y: main.frame.minY))
@@ -491,12 +517,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
             (video.contentView as? VideoView)?.detach()
             let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
-            video.contentView = container
+            fillVideo(container)
             container.show(film)
         } else if movie, let hls = source?.hls {
             if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
             let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
-            video.contentView = container
+            fillVideo(container)
             if usingHLS {
                 container.movie.player = stream
             } else {
@@ -504,9 +530,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         } else {
             visualsBehindVideo = false
-            video.contentView = scope
+            fillVideo(scope)
         }
-        video.adoptSkin { video.resize($0) }
         if video.frame.intersects(main.frame) || !video.isVisible {
             let screen = main.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
             let preferred = list.isVisible ? list.frame.maxX : main.frame.maxX

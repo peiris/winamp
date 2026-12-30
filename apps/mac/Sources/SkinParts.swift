@@ -575,9 +575,9 @@ extension Surface {
         }
         var value = part.fraction(at: p)
         if part.style == .knob {
-            let start = knob ?? (p, CGFloat(app.skinValue(pressed)))
-            knob = start
-            value = min(1, max(0, start.1 + (start.0.y - p.y + p.x - start.0.x) / 90))
+            let last = knob ?? (p, CGFloat(app.skinValue(pressed)))
+            value = min(1, max(0, last.1 + part.turn(from: last.0, to: p)))
+            knob = (p, value)
         }
         switch pressed {
         case "volume": app.changeVolume(Int((value * 100).rounded()))

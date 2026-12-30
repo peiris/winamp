@@ -41,6 +41,7 @@ export class Playback extends Desk {
   private counted = false
   private restored = false
   private hasPictures = false
+  private isWatching = false
   private advancing: Start['advancing'] | null = null
   private fade = 0
   private measured = 0
@@ -226,7 +227,8 @@ export class Playback extends Desk {
     const link = youtube(track.url)
     if (link?.video) {
       this.begin(new YouTubeDeck(link.video, position ?? link.start), track, null, false)
-      this.showVideo(this.deck!.pictures)
+      this.loadVideo(this.deck!.pictures!)
+      if (this.isWatching) this.showVideo(this.deck!.pictures)
     } else if (link?.list) {
       void this.openYouTubeList(link.list)
     } else if (files.has(track.url)) {
@@ -421,7 +423,6 @@ export class Playback extends Desk {
       if (this.restored || !deck) this.playAt(prefs.queue.index, { keepOrder: true, from: this.elapsed })
       else if (deck.isLive) this.playAt(prefs.queue.index, { keepOrder: true })
       else {
-        if (deck.source === 'youtube') this.showVideo(deck.pictures)
         deck.play()
         outgoing?.play()
         this.setStatus('playing')
@@ -517,12 +518,12 @@ export class Playback extends Desk {
   }
   openVideo() {
     const pictures = this.deck?.pictures ?? null
-    this.prefs.closedVideo = false
+    this.isWatching = pictures !== null
     this.showVideo(pictures)
   }
   closeVideo() {
     const isYouTube = this.deck?.source === 'youtube' && this.video.surface !== this.scope
-    if (this.video.surface !== this.scope && !isYouTube) this.prefs.closedVideo = true
+    if (this.video.surface !== this.scope) this.isWatching = false
     this.forgetVisuals()
     if (!isYouTube) {
       this.hideVideo()
@@ -545,7 +546,7 @@ export class Playback extends Desk {
       }
       if (!this.hasPictures && deck.pictures) {
         this.hasPictures = true
-        if (!prefs.closedVideo || deck.source === 'youtube') this.showVideo(deck.pictures)
+        if (this.isWatching) this.showVideo(deck.pictures)
       }
       if (this.status === 'playing') this.crossfade()
     }
