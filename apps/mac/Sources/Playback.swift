@@ -29,11 +29,6 @@ extension App {
         outgoing?.node.volume = seamless ? gain : gain * (1 - progress)
     }
     static let fixedVolume = "Apple Music plays at the Mac’s volume"
-    func isFixed(_ control: String) -> Bool {
-        appleMusic.isStreaming
-            && (control.hasPrefix("band")
-                || ["volume", "mute", "balance", "eq", "autoEQ", "presets", "preamp", "equalizer", "curve"].contains(control))
-    }
     func flash(_ text: String, seconds: Double = 1.4) {
         message = text
         messageUntil = Date().addingTimeInterval(seconds)

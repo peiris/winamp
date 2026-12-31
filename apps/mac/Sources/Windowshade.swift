@@ -31,7 +31,7 @@ extension PlayerView {
             }
             hit(id, R(29.5 + CGFloat(i) * 26.5, 1, 26.5, 27.5))
         }
-        paintFixed("volume") { paintVolume() }
+        paintVolume()
         paintLinks()
         tickerOverflows = false
         if !shadeDisplay.isEmpty { paintShadeDisplay(shadeDisplay) }

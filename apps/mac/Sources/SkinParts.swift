@@ -181,23 +181,9 @@ extension Surface {
         }
     }
 
-    static let fixedOpacity: CGFloat = 0.45
-    func paintFixed(_ control: String, _ draw: () -> Void) {
-        guard app.isFixed(control), let cg = NSGraphicsContext.current?.cgContext else {
-            draw()
-            return
-        }
-        cg.saveGState()
-        cg.setAlpha(Self.fixedOpacity)
-        cg.beginTransparencyLayer(auxiliaryInfo: nil)
-        draw()
-        cg.endTransparencyLayer()
-        cg.restoreGState()
-    }
     func paintPart(_ part: SkinLayout.Part) {
         guard part.when.allSatisfy({ app.skinCondition($0, in: self) }) else { return }
-        let id = SkinLayout.controls[part.name] ?? part.name
-        let opacity = (part.change.opacity ?? 1) * (app.isFixed(id) ? Surface.fixedOpacity : 1)
+        let opacity = part.change.opacity ?? 1
         guard opacity > 0 else { return }
         let cg = NSGraphicsContext.current?.cgContext
         cg?.saveGState()
