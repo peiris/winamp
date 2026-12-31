@@ -161,7 +161,8 @@ export class Skins {
   }
 
   private async fetch(key: string, isLight: boolean, options?: RequestInit): Promise<Saved> {
-    const reply = await fetch(addressOf(key, isLight), options)
+    // The site lets a browser reuse a skin for a week, which would bring back one that has changed since.
+    const reply = await fetch(addressOf(key, isLight), { cache: 'no-cache', ...options })
     if (!reply.ok) throw new Error()
     const type = isRemastered(key) ? '.msz' : '.wampskin'
     const { note, ...unpacked } = await this.unpack(new File([await reply.blob()], key + type), () => {})
