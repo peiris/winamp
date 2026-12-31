@@ -19,13 +19,25 @@
 - **Apple Music.** Search the whole Apple Music catalog and play it in Winamp, along with the songs in your Music library. Songs from the catalog need an Apple Music subscription.
 - **YouTube.** Search for any song or video, or paste a link. No account needed.
 - **Internet radio.** Thousands of live stations, with 18 favorites ready to go.
+- **Podcasts.** Follow a show and new episodes turn up on their own.
 - **Video.** Movies and music videos open in their own window.
 - **CDs.** Play an audio CD or copy its songs to your Mac.
+
+### Keep your music in order
+
+- **A music library.** Browse by artist and album, or jump to your most played, top rated and newest songs.
+- **Playlists and smart lists.** Build a playlist by hand, or set a few rules and let a list fill itself.
+- **Watched folders.** Pick a folder and new songs in it show up in the library.
+- **Bookmarks.** Save a song, a station or a link and come back to it later.
+- **Song details.** Fix a title, artist or album without leaving the player.
+- **Find it fast.** Type a few letters to jump to any song in a long playlist.
 
 ### Make it sound right
 
 - **A 10-slider equalizer.** Boost the bass, tame the treble, save your settings, or keep a setting for one song.
 - **Crossfade.** One song fades into the next, with no silence in between.
+- **Even volume.** Quiet songs and loud songs play at the same level.
+- **Gentle starts and stops.** Music fades in and out when you play, pause or skip, and silence at the start and end of a song is skipped.
 - **Pick your speakers.** Send the music to one set of speakers while the rest of your Mac uses another.
 
 ### Make it look like yours
@@ -41,6 +53,7 @@
   [Halloween](https://winampformac.com/?theme=halloween) and
   [MonoDark](https://winampformac.com/?theme=monodark).
 - **Any size.** Show the player at its normal size or up to twice as big.
+- **Out of the way.** Shrink the player to a thin strip, or keep it on top of your other windows.
 
 ### Watch the music
 
@@ -51,6 +64,11 @@
 
 - **The classic keys.** Z, X, C, V and B for previous, play, pause, stop and next, right where you left them. The keys on your Mac keyboard for play and skip work too.
 - **Windows that snap.** The player, playlist and library stick together. Move one and the rest follow.
+- **Now playing.** A small notice tells you when a new song starts.
+- **Minibrowser.** A small web browser inside the player. Click a link to a song or station and it plays.
+- **Plug-ins.** Add extras such as a sleep timer and sound effects, or write your own with the [plug-in guide](apps/mac/PLUGINS.md).
+- **Works with VoiceOver.** Every button can be read aloud and used from the keyboard.
+- **Safe to feed.** Skins and songs from strangers can't reach the rest of your Mac.
 - **Free, with no account.** It keeps itself up to date.
 
 ## How to install
