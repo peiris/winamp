@@ -59,16 +59,15 @@ async function upload(keys: string[]) {
   const changed = keys.filter(key =>
     createHash('md5').update(readFileSync(join(pages, key))).digest('hex') !== known.get(key))
   const waiting = [...changed]
-  const replaced: string[] = []
   const work = async () => {
     for (let key = waiting.pop(); key !== undefined; key = waiting.pop()) {
       await put(key)
-      if (known.has(key)) replaced.push(`https://assets.${zone}/${key.split('/').map(encodeURIComponent).join('/')}`)
     }
   }
   const results = await Promise.allSettled(Array.from({ length: 12 }, work))
-  for (let i = 0; i < replaced.length; i += 30) {
-    await cf('cache', 'purge', '-z', zone, '--force', '--body', JSON.stringify({ files: replaced.slice(i, i + 30) }))
+  // Cloudflare keeps another copy of a file for requests from web pages, and purging its address leaves that one behind.
+  if (changed.some(key => known.has(key))) {
+    await cf('cache', 'purge', '-z', zone, '--force', '--body', JSON.stringify({ purge_everything: true }))
   }
   for (const result of results) if (result.status === 'rejected') throw result.reason
   console.log(`Uploaded ${changed.length} of ${keys.length} assets`)
