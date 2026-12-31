@@ -183,7 +183,7 @@ extension App {
                 return
             }
             if Self.streamed.contains(track.url.pathExtension.lowercased()) {
-                startStream(track.url, start: position ?? 0)
+                watchStream(track.url, for: track, from: position)
             } else {
                 openRemote([track.url], for: track, from: position)
             }
@@ -285,6 +285,13 @@ extension App {
         if !crossfade, advancing?.automatic != true { fadeIn(prefs.fadeStart) }
     }
 
+    // The system player shows the pictures of a channel itself, where a radio stream only needs its sound.
+    private func watchStream(_ url: URL, for track: Track, from position: Double?) {
+        let isChannel = track.video == true
+        startStream(url, start: position ?? 0, hls: isChannel)
+        if isChannel, !testing, videoWanted || opensVideo { showVideo(movie: true) }
+    }
+
     // Tries each address in turn. The system player is the last resort for a single one.
     private func openRemote(_ addresses: [URL], for track: Track, from position: Double? = nil) {
         guard let url = addresses.first else {
@@ -303,7 +310,7 @@ extension App {
                 if case .success = result, let audio = try? Deck(nil, media) {
                     self.begin(audio, track, from: position)
                 } else if addresses.count == 1, !Shoutcast.owns(track.url) {
-                    self.startStream(url, start: position ?? 0)
+                    self.watchStream(url, for: track, from: position)
                 } else {
                     self.openRemote(Array(addresses.dropFirst()), for: track, from: position)
                 }
@@ -366,7 +373,8 @@ extension App {
     private var opensVideo: Bool { prefs.closedVideo != true && !SkinTheme.current.showsVideo }
     // YouTube gives every song a video that only shows its cover, so a song gets the visualizer instead.
     func showsPictures(_ source: YouTubeMusic.PlaybackSource?) -> Bool {
-        guard let source, source.hls != nil else { return false }
+        guard let source else { return usingHLS }
+        guard source.hls != nil else { return false }
         return current?.video ?? source.isVideo
     }
 
@@ -422,7 +430,10 @@ extension App {
         usingHLS = hls
         elapsed = start
         let asset = AVURLAsset(
-            url: url, options: source == nil ? nil : [AVURLAssetHTTPUserAgentKey: YouTubeMusic.agent])
+            url: url,
+            options: source != nil
+                ? [AVURLAssetHTTPUserAgentKey: YouTubeMusic.agent]
+                : InternetTV.headers[url].map { ["AVURLAssetHTTPHeaderFieldsKey": $0] })
         if !hls, source != nil {
             // A default mix can deliver only silence on fragmented AAC. Bind
             // the EQ and analyzer to the asset's actual audio track.

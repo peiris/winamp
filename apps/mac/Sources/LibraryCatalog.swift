@@ -10,10 +10,13 @@ func starPath(_ center: P, _ radius: CGFloat) -> NSBezierPath {
 }
 
 extension LibraryView {
-    static let lists = ["Online Media", "YouTube", "Radio Browser", "SHOUTcast", "Bookmarks", "Playlists", "Podcasts"]
+    static let lists = [
+        "Online Media", "YouTube", "Radio Browser", "SHOUTcast", InternetTV.section, "Bookmarks", "Playlists", "Podcasts",
+    ]
+    var isTV: Bool { !isQueue && section == InternetTV.section }
     var isCatalog: Bool { !isQueue && !Self.lists.contains(section) }
     var isAppleMusic: Bool { !isQueue && app.appleMusic.owns(section) }
-    var isDirectory: Bool { isAppleMusic || !isQueue && ["Radio Browser", "SHOUTcast"].contains(section) }
+    var isDirectory: Bool { isAppleMusic || !isQueue && ["Radio Browser", "SHOUTcast", InternetTV.section].contains(section) }
     var savedPlaylist: Int? {
         guard section.hasPrefix("playlist:") else { return nil }
         return app.catalog.store.playlists.firstIndex { "playlist:" + $0.id == section }
@@ -39,7 +42,10 @@ extension LibraryView {
         let cd: [(id: String, name: String, items: [(id: String, name: String)])] =
             discs.isEmpty ? [] : [("Audio CD", "Audio CD", discs)]
         return cd + [
-            ("Online Media", "Online Media", ["YouTube", AppleMusic.section, "Radio Browser", "SHOUTcast"].map { (id: $0, name: $0) }),
+            (
+                "Online Media", "Online Media",
+                ["YouTube", AppleMusic.section, "Radio Browser", "SHOUTcast", InternetTV.section].map { (id: $0, name: $0) }
+            ),
             ("Local Library", "Local Library", local + store.smart.map { (id: "smart:" + $0.id, name: $0.name) }),
             (
                 "Playlists", "Playlists",
@@ -81,7 +87,9 @@ extension LibraryView {
     }
 
     var paneRows: Int {
-        guard !isQueue, ["Audio", "Offline", AppleMusic.section].contains(section), app.catalog.store.browsing else { return 0 }
+        guard !isQueue, ["Audio", "Offline", AppleMusic.section, InternetTV.section].contains(section),
+            app.catalog.store.browsing
+        else { return 0 }
         let room = listBottom - listTop
         return room > 160 ? max(3, Int((room * 0.36 - 25) / 19)) : 0
     }
@@ -126,6 +134,28 @@ extension LibraryView {
                 $0.isEmpty != $1.isEmpty
                     ? $1.isEmpty : $0.localizedStandardCompare($1) == .orderedAscending
             }
+        }
+        if isTV {
+            groups[0] = names(rows) { channelInfo[$0.url]?.country ?? "" }
+            if let country = chosen[0] {
+                if groups[0].contains(country) {
+                    rows = rows.filter { (channelInfo[$0.url]?.country ?? "") == country }
+                } else {
+                    chosen = [nil, nil]
+                }
+            }
+            groups[1] = Set(rows.flatMap { channelInfo[$0.url]?.categories ?? [] }).sorted {
+                $0.localizedStandardCompare($1) == .orderedAscending
+            }
+            if let category = chosen[1] {
+                if groups[1].contains(category) {
+                    rows = rows.filter { channelInfo[$0.url]?.categories.contains(category) == true }
+                } else {
+                    chosen[1] = nil
+                }
+            }
+            for i in 0...1 { paneOffset[i] = max(0, min(paneOffset[i], groups[i].count + 1 - paneRows)) }
+            return
         }
         groups[0] = names(rows, catalog.artist)
         if let artist = chosen[0] {
@@ -275,11 +305,15 @@ extension LibraryView {
     }
 
     func paintPanes() {
+        let kinds =
+            isTV
+            ? [("Country", "country", "countries"), ("Category", "category", "categories")]
+            : [("Artist", "artist", "artists"), ("Album", "album", "albums")]
         for i in 0...1 {
             let r = paneRect(i)
             let head = R(r.minX - 1, r.minY - 20, r.width + barWidth + 1, 20)
             _ = paintHeader("browser", head)
-            label(i == 0 ? "Artist" : "Album", head.insetBy(dx: 7, dy: 0), 12.5, .caseInk, as: "column")
+            label(kinds[i].0, head.insetBy(dx: 7, dy: 0), 12.5, .caseInk, as: "column")
             paintLayoutList(r, "browser")
             paintFrame(r)
             NSGraphicsContext.saveGraphicsState()
@@ -289,7 +323,7 @@ extension LibraryView {
                 let row = R(r.minX, r.minY + CGFloat(n) * 19, r.width, 19)
                 let name = index == 0 ? nil : groups[i][index - 1]
                 let on = chosen[i] == name
-                let all = "All (\(groups[i].count) \(i == 0 ? "artist" : "album")\(groups[i].count == 1 ? "" : "s"))"
+                let all = "All (\(groups[i].count) \(groups[i].count == 1 ? kinds[i].1 : kinds[i].2))"
                 let text = name.map { $0.isEmpty ? "Unknown" : $0 } ?? all
                 let id = "pane\(i):row:\(index)"
                 hit(id, row)
@@ -394,7 +428,7 @@ extension LibraryView {
                 selected = []
                 offset = 0
                 rebuild()
-                if event.clickCount == 2, !rows.isEmpty { app.add(rows, replace: true) }
+                if event.clickCount == 2, !rows.isEmpty, !isTV { app.add(rows, replace: true) }
             }
             if part == "up" || part == "down" { scrollPane(i, to: CGFloat(paneOffset[i] + (part == "up" ? -1 : 1))) }
             return true

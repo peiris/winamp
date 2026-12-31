@@ -541,13 +541,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
             fillVideo(container)
             container.show(film)
-        } else if movie, let hls = source?.hls {
+        } else if movie, usingHLS || source?.hls != nil {
             if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
             let container = VideoView(frame: R(origin: .zero, size: video.logicalSize))
             fillVideo(container)
             if usingHLS {
                 container.movie.player = stream
-            } else {
+            } else if let hls = source?.hls {
                 container.followAudio(from: hls, at: elapsed)
             }
         } else {

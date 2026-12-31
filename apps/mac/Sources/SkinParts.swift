@@ -285,6 +285,7 @@ extension Surface {
         var title = title
         var enabled = true
         var active = false
+        if id == "external", (self as? VideoView)?.isYouTube == false { return }
         if let library = self as? LibraryView, !library.isQueue {
             if id == "bookmark" && library.section == "Bookmarks" { (id, title) = ("edit", "Edit") }
             if id == "remove" && library.isDirectory { (id, title) = ("reload", "Reload") }

@@ -89,9 +89,11 @@ final class VideoView: Surface {
         if let screen { film?.place(screen, in: screenRect) }
         CATransaction.commit()
     }
+    private var isChannel: Bool { film == nil && app.source == nil && app.usingHLS }
+    var isYouTube: Bool { film == nil && !isChannel }
     override func paint() {
         paintCase("video", below: 20.5, controls: 57.5)
-        titlebar(film == nil ? "VIDEO • YOUTUBE" : "VIDEO", "video")
+        titlebar(isYouTube ? "VIDEO • YOUTUBE" : isChannel ? "INTERNET TV" : "VIDEO", "video")
         Hardware.searchBezel.draw(screenRect.insetBy(dx: -2.5, dy: -2.5), as: "socket", radius: 5)
         ornament("screen", in: screenRect) { fill(screenRect, .black) }
         paintFooter()
@@ -124,7 +126,7 @@ final class VideoView: Surface {
             active: (window as? AmpWindow)?.preferredSize == Self.doubleSize)
         footerKey("fullscreen", "Full", in: R(face.maxX - half, face.minY, half, face.height))
         var end = actions.maxX
-        if film == nil {
+        if isYouTube {
             let external = R(actions.maxX - 128.5, actions.minY, 128.5, actions.height)
             footerSocket("external", "Open on YouTube", in: external)
             end = external.minX

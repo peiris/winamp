@@ -601,6 +601,7 @@ extension App: NSMenuDelegate {
 
                     Winamp Modern++ skin by Eris Lund / WACUP
                     Radio directories by Radio Browser and SHOUTcast
+                    TV directory by iptv-org
                     Uses FFmpeg, libopenmpt and Game_Music_Emu
                     """,
                 links: [

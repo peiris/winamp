@@ -19,8 +19,9 @@
 - **Apple Music.** Search the whole Apple Music catalog and play it in Winamp, along with the songs in your Music library. Songs from the catalog need an Apple Music subscription.
 - **YouTube.** Search for any song or video, or paste a link. No account needed.
 - **Internet radio.** Thousands of live stations, with 18 favorites ready to go.
+- **Internet TV.** Over 18,000 free live channels from around the world, with news, sports, music, movies and more. Browse by country or category, or search by name. The old Winamp TV stations on SHOUTcast are in the list too.
 - **Podcasts.** Follow a show and new episodes turn up on their own.
-- **Video.** Movies and music videos open in their own window.
+- **Video.** Movies, music videos and TV channels open in their own window.
 - **CDs.** Play an audio CD or copy its songs to your Mac.
 
 ### Keep your music in order

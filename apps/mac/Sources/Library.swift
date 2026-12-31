@@ -34,6 +34,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     var stations: [Track] = []
     private var servers: [Shoutcast.Station] = []
     private var serverDetails = [URL: String]()
+    private var channels: [Track] = []
+    var channelInfo = [URL: InternetTV.Channel]()
+    private var channelMessage = ""
     var loading = ""
     var lookup: Task<Void, Never>?
     private var nextPage: String?
@@ -59,6 +62,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             ?? LibrarySearch(left: isQueue ? 193 : left, width: w, showsModes: modes)
         if section == "Podcasts" { bar.prompt = "Search podcasts" }
         if section == "SHOUTcast" { bar.prompt = "Search SHOUTcast" }
+        if isTV { bar.prompt = "Search Internet TV" }
         if isAppleMusic { bar.prompt = "Search Apple Music" }
         return bar
     }
@@ -115,7 +119,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         setNeedsDisplay(searchBar.bounds)
         if isQueue {
             additions.update(in: self)
-        } else if section != "Podcasts", section != "SHOUTcast", !isAppleMusic {
+        } else if section != "Podcasts", section != "SHOUTcast", !isTV, !isAppleMusic {
             suggestions.update(in: self)
         }
     }
@@ -160,6 +164,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         search.stringValue = ""
         if section == "Podcasts" { findPodcasts("") }
         if section == "SHOUTcast" { findStations("") }
+        if isTV { findChannels("") }
         if isAppleMusic { findAppleMusic("") }
         if showingResults {
             resetMusic()
@@ -186,6 +191,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if section == "SHOUTcast" {
             window?.makeFirstResponder(text.isEmpty ? search : self)
             findStations(text)
+            return
+        }
+        if isTV {
+            window?.makeFirstResponder(text.isEmpty ? search : self)
+            findChannels(text)
             return
         }
         if isAppleMusic, Track.link(text) == nil {
@@ -303,6 +313,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             case "Playlists": rows = p.queue.tracks
             case "Radio Browser": rows = stations
             case "SHOUTcast": rows = servers.map(\.track)
+            case InternetTV.section: rows = channels
             case "Recently Played": rows = p.recent
             case "Recently Added": rows = p.library.reversed()
             case "Never Played": rows = p.library.filter { p.counts[$0.location] == nil }
@@ -396,6 +407,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if isAppleMusic { app.appleMusic.open() }
         if name == "Radio Browser" && stations.isEmpty { loadRadio() }
         if name == "SHOUTcast" && servers.isEmpty { findStations("") }
+        if name == InternetTV.section && channels.isEmpty { loadChannels() }
         if name == "YouTube" && focusSearch { window?.makeFirstResponder(search) }
         rebuild()
     }
@@ -417,6 +429,25 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             loading = stations.isEmpty ? "Couldn’t load stations. Click Reload to try again." : ""
             rebuild()
         }
+    }
+    func loadChannels() {
+        guard channelMessage != "Loading the channel directory…" else { return }
+        channelMessage = "Loading the channel directory…"
+        needsDisplay = true
+        Task { @MainActor in
+            let found = try? await InternetTV.channels()
+            channels = found?.list.map(\.track) ?? []
+            channelInfo = Dictionary((found?.list ?? []).map { ($0.track.url, $0) }) { first, _ in first }
+            InternetTV.headers = found?.headers ?? [:]
+            channelMessage = found == nil ? "Couldn’t load channels. Click Reload to try again." : "No channels found."
+            rebuild()
+        }
+    }
+    private func findChannels(_ text: String) {
+        filter = text
+        selected = []
+        offset = 0
+        rebuild()
     }
     private func findStations(_ text: String) {
         lookup?.cancel()
@@ -474,7 +505,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         }
     }
     private func detail(_ track: Track) -> String {
-        section == "SHOUTcast" ? serverDetails[track.url] ?? "" : track.location
+        section == "SHOUTcast"
+            ? serverDetails[track.url] ?? "" : isTV ? channelInfo[track.url]?.details ?? "" : track.location
     }
     private nonisolated static func readStations(_ request: URLRequest) async throws -> [Track] {
         struct Station: Decodable {
@@ -541,7 +573,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 ? [enqueueResults ? "Artist - Title (Enter to enqueue)" : "Artist - Title", "Length"]
                 : section == "Bookmarks"
                     ? ["Bookmark Title", "Bookmark Filename/URL"]
-                    : section == "SHOUTcast" ? ["Station", "Details"] : ["Title", "Filename/URL"]
+                    : section == "SHOUTcast"
+                        ? ["Station", "Details"] : isTV ? ["Channel", "Details"] : ["Title", "Filename/URL"]
             let columnsShown = divider < left + tableWidth ? 0...1 : 0...0
             for i in columnsShown {
                 let r =
@@ -571,6 +604,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                         ? loading
                         : section == "SHOUTcast"
                             ? resultMessage
+                        : isTV
+                            ? channelMessage
                         : section == "YouTube"
                             ? (showingResults
                                 ? resultMessage : "Search YouTube")
@@ -974,6 +1009,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 app.appleMusic.load()
             } else if section == "SHOUTcast" {
                 findStations(search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+            } else if isTV {
+                loadChannels()
             } else {
                 loadRadio()
             }
