@@ -12,9 +12,14 @@ outside() {
 usage() {
   cat >&2 <<'TEXT'
 Usage:
-  winamp-skin new <picture> "<skin name>"   Make a finished skin from a picture (PNG, JPEG, HEIC, WebP, GIF or SVG)
-  winamp-skin check <skin folder>           Look for problems and write preview pictures
+  winamp-skin new <picture> "<skin name>"   Dress the standard player in a picture (PNG, JPEG, HEIC, WebP, GIF or SVG)
+  winamp-skin start "<skin name>"           Make an empty work folder for a skin you build yourself
+  winamp-skin check <skin folder> [place]   Look for problems and write preview pictures. The place in the song
+                                            is a number from 0 to 1, such as 1 for the end
   winamp-skin install <skin folder>         Check the skin, then install it and switch the player to it
+  winamp-skin zoom <picture> <left> <top> <right> <bottom>
+                                            Cut a part out of any picture and enlarge it. The edges are percentages
+                                            of the picture, so "zoom photo.jpg 50 0 100 50" is the top right quarter
   winamp-skin list                          Name the installed skins
   winamp-skin edit "<installed skin>"       Copy an installed skin to a work folder to change it
 TEXT
@@ -69,13 +74,21 @@ check() {
   local folder status
   folder="$(cd "$1" 2>/dev/null && pwd)" || fail "There is no folder at $1"
   name_of "$folder" >/dev/null || exit 1
-  "$app/Contents/MacOS/Winamp" --skin-preview "$folder" "$folder-preview.png" | grep -v -e '^Standard look:' -e '^Wrote '
-  status=${PIPESTATUS[0]}
+  local report standard
+  rm -f "$folder-preview.png" "$folder-preview-player.png" "$folder-preview-parts.png"
+  report="$("$app/Contents/MacOS/Winamp" --skin-preview "$folder" "$folder-preview.png" ${2:+"$2"})"
+  status=$?
+  printf '%s\n' "$report" | grep -v -e '^Standard look:' -e '^Wrote '
+  standard="$(printf '%s\n' "$report" | sed -n 's/^Standard look: //p' | tr ',' '\n' | sed 's/^ //' | grep -v -e '^button\.' -e '^canvas\.' -e '^cover$' -e '^video$' -e '^visualizer$' | while read -r part; do
+    grep -Eq "\"$part\" *: *(\[ *[-0-9.]|\{ *\"frame\")" "$folder/skin.json" && grep -q '"layout"' "$folder/skin.json" && printf '%s, ' "$part"
+  done)"
+  [ -n "$standard" ] && echo "Standard look in your layout: ${standard%, }"
   [ "$status" -gt 2 ] && outside
   if [ -f "$folder-preview.png" ]; then
     sips -Z 2000 "$folder-preview.png" >/dev/null 2>&1
     echo "Main window and playlist: $folder-preview-player.png"
     echo "Every window: $folder-preview.png"
+    [ -f "$folder-preview-parts.png" ] && echo "Each part the skin draws, in every state: $folder-preview-parts.png"
   fi
   [ "$status" -eq 0 ] && echo "The skin works." || echo "The skin has problems to fix."
   return "$status"
@@ -101,6 +114,34 @@ install() {
   fail "The player opened but did not install the skin within 30 seconds. The person may need to answer a message in the player. The skin file is $package"
 }
 
+start() {
+  local name="$1" folder
+  [ -n "${name// /}" ] && [ "${#name}" -le 60 ] || fail "The name must have 1 to 60 characters"
+  folder="$(work_folder "$name")" || exit 1
+  mkdir -p "$folder/art" || fail "Can't write to $folder"
+  echo "Build the skin in $folder. Write skin.json there with \"name\": \"$name\", then check it."
+}
+
+zoom() {
+  local picture="$1" width height x y w h out n
+  [ -f "$picture" ] || fail "There is no picture at $picture"
+  for n in "$2" "$3" "$4" "$5"; do
+    [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -le 100 ] || fail "The edges are whole numbers from 0 to 100: left top right bottom"
+  done
+  [ "$4" -gt "$2" ] && [ "$5" -gt "$3" ] || fail "Right must be more than left, and bottom more than top"
+  width="$(sips -g pixelWidth "$picture" 2>/dev/null | awk '/pixelWidth/ {print $2}')"
+  height="$(sips -g pixelHeight "$picture" 2>/dev/null | awk '/pixelHeight/ {print $2}')"
+  [ -n "$width" ] && [ -n "$height" ] || fail "Can't read $picture"
+  x=$((width * $2 / 100)); y=$((height * $3 / 100)); w=$((width * ($4 - $2) / 100)); h=$((height * ($5 - $3) / 100))
+  # sips centers the cut when an offset is 0.
+  [ "$x" -eq 0 ] && x=1; [ "$y" -eq 0 ] && y=1
+  mkdir -p "${TMPDIR:-/tmp}/winamp-skins" || fail "Can't write to ${TMPDIR:-/tmp}"
+  out="${TMPDIR:-/tmp}"; out="${out%/}/winamp-skins/zoom-$(basename "${picture%.*}" | tr ' ' '-')-$2-$3-$4-$5.png"
+  sips -s format png -c "$h" "$w" --cropOffset "$y" "$x" "$picture" --out "$out" >/dev/null 2>&1 || fail "Can't cut $picture"
+  sips -Z 1600 "$out" >/dev/null 2>&1
+  echo "$out"
+}
+
 edit() {
   local source="$skins/$(folder_name "$1")" folder
   [ -f "$source/skin.json" ] || { list >&2; fail "There is no installed skin named $1"; }
@@ -117,7 +158,15 @@ command="${1:-}"
 case "$command:$#" in
   new:3) app="$(find_app)" || exit 1; new "$2" "$3" ;;
   check:2 | install:2) app="$(find_app)" || exit 1; "$command" "$2" ;;
+  check:3)
+    [[ "$3" =~ ^(0|1|0?\.[0-9]+|1\.0+)$ ]] || fail "The place in the song is a number from 0 to 1"
+    app="$(find_app)" || exit 1
+    grep -aq 'place in the song' "$app/Contents/MacOS/Winamp" || fail "$app is too old to show another place in the song. Ask the person to update it from https://winampformac.com, or check without the number"
+    check "$2" "$3" ;;
   edit:2) edit "$2" ;;
+  start:2) start "$2" ;;
+  zoom:6) zoom "$2" "$3" "$4" "$5" "$6" ;;
   list:1) list ;;
+  zoom:*) fail "zoom needs a picture and four numbers: zoom <picture> <left> <top> <right> <bottom>. It got $(($# - 1)) values" ;;
   *) usage ;;
 esac
