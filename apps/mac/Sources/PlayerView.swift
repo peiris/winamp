@@ -42,7 +42,7 @@ final class PlayerView: Surface {
             paintTransport()
             paintSeek()
             paintSideControls()
-            paintVolume()
+            paintFixed("volume") { paintVolume() }
             paintLinks()
             paintBolt()
             if !art { grip(R(w - 21.5, 171.5, 20.5, 20.5)) }

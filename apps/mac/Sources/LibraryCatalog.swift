@@ -27,7 +27,7 @@ extension LibraryView {
         tree.lazy.flatMap { [($0.id, $0.name)] + $0.items.map { ($0.id, $0.name) } }.first { $0.0 == id }?.1 ?? id
     }
     func plays(all section: String) -> Bool {
-        ["playlist:", "smart:", "music:"].contains { section.hasPrefix($0) }
+        ["playlist:", "smart:", "music:"].contains { section.hasPrefix($0) } || showingAppleMusicResults
     }
 
     var tree: [(id: String, name: String, items: [(id: String, name: String)])] {
@@ -36,10 +36,13 @@ extension LibraryView {
             "Audio", "Offline", "Most Played", "Recently Added", "Recently Played", "Never Played", "Top Rated",
         ].map { (id: $0, name: $0) }
         return [
-            ("Online Media", "Online Media", ["YouTube", "Radio Browser", "SHOUTcast"].map { (id: $0, name: $0) }),
+            ("Online Media", "Online Media", ["YouTube", AppleMusic.section, "Radio Browser", "SHOUTcast"].map { (id: $0, name: $0) }),
             ("Local Library", "Local Library", local + store.smart.map { (id: "smart:" + $0.id, name: $0.name) }),
-            (AppleMusic.section, AppleMusic.section, app.appleMusic.lists.map { (id: $0.id, name: $0.name) }),
-            ("Playlists", "Playlists", store.playlists.map { (id: "playlist:" + $0.id, name: $0.name) }),
+            (
+                "Playlists", "Playlists",
+                store.playlists.map { (id: "playlist:" + $0.id, name: $0.name) }
+                    + app.appleMusic.lists.map { (id: $0.id, name: $0.name) }
+            ),
             ("Podcasts", "Podcasts", store.podcasts.map { (id: "podcast:" + $0.feed.absoluteString, name: $0.title) }),
             ("Bookmarks", "Bookmarks", []),
         ]

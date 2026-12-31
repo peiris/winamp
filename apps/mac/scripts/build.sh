@@ -48,7 +48,8 @@ inner=("$library" "$sparkle/Versions/B/XPCServices/Installer.xpc" "$sparkle/Vers
 identity=$(security find-identity -v -p codesigning | grep -o 'Developer ID Application: .*(2DRA3464QW)' | head -1 || true)
 if [ -n "$identity" ]; then
   codesign --force --options runtime --timestamp --sign "$identity" "${inner[@]}"
-  codesign --force --options runtime --timestamp --sign "$identity" "$app"
+  cp Winamp.provisionprofile "$app/Contents/embedded.provisionprofile"
+  codesign --force --options runtime --timestamp --entitlements Winamp.entitlements --sign "$identity" "$app"
 else
   echo "No Developer ID certificate, so this build is ad hoc signed"
   # Without a team, macOS sees the app and its libraries as strangers and refuses to load them.

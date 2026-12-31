@@ -62,7 +62,7 @@ extension PlayerView {
         flapKey("config", P(x: w - 71.5, y: 324.5), up: true)
         hit("config", R(w - 96, 315.5, 49, 18))
         hit("resize", R(w - 26.5, 306, 17, 23))
-        if configTab == 0 { paintEqualizer() } else { paintSettings() }
+        if configTab == 0 { paintFixed("eq") { paintEqualizer() } } else { paintSettings() }
     }
 
     private func paintSettings() {

@@ -43,6 +43,9 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     private var enqueueResults = false
     private var pendingResult = false
     var showingResults: Bool { section == "YouTube" && results != nil }
+    var showingAppleMusicResults: Bool {
+        !isQueue && section == AppleMusic.section && app.appleMusic.results != nil
+    }
     var filter = ""
     var dragIndex: Int?
     var collapsed = Set<String>()
@@ -56,6 +59,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             ?? LibrarySearch(left: isQueue ? 193 : left, width: w, showsModes: modes)
         if section == "Podcasts" { bar.prompt = "Search podcasts" }
         if section == "SHOUTcast" { bar.prompt = "Search SHOUTcast" }
+        if isAppleMusic { bar.prompt = "Search Apple Music" }
         return bar
     }
     var rows: [Track] = []
@@ -111,7 +115,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         setNeedsDisplay(searchBar.bounds)
         if isQueue {
             additions.update(in: self)
-        } else if section != "Podcasts", section != "SHOUTcast" {
+        } else if section != "Podcasts", section != "SHOUTcast", !isAppleMusic {
             suggestions.update(in: self)
         }
     }
@@ -156,6 +160,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         search.stringValue = ""
         if section == "Podcasts" { findPodcasts("") }
         if section == "SHOUTcast" { findStations("") }
+        if isAppleMusic { findAppleMusic("") }
         if showingResults {
             resetMusic()
             offset = 0
@@ -181,6 +186,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if section == "SHOUTcast" {
             window?.makeFirstResponder(text.isEmpty ? search : self)
             findStations(text)
+            return
+        }
+        if isAppleMusic, Track.link(text) == nil {
+            window?.makeFirstResponder(text.isEmpty ? search : self)
+            findAppleMusic(text)
             return
         }
         guard !text.isEmpty else {
@@ -225,6 +235,10 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         }
     }
     private func loadMore() {
+        if isAppleMusic {
+            loadMoreAppleMusic()
+            return
+        }
         guard showingResults, filter.isEmpty, lookup == nil, let token = nextPage,
             offset + 2 * visibleCount > rows.count
         else { return }
@@ -369,6 +383,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             chosen = [nil, nil]
             paneOffset = [0, 0]
             podcastResults = nil
+            app.appleMusic.clearResults()
         }
         section = name
         revealSection()
@@ -419,6 +434,38 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             self.resultMessage =
                 found == nil ? "Couldn’t load stations. Click Reload to try again." : "No stations found. Try a different search."
             self.rebuild()
+        }
+    }
+    private func findAppleMusic(_ text: String) {
+        lookup?.cancel()
+        lookup = nil
+        if section != AppleMusic.section { choose(AppleMusic.section) }
+        app.appleMusic.clearResults()
+        chosen = [nil, nil]
+        selected = []
+        offset = 0
+        sortColumn = ""
+        if !text.isEmpty { app.appleMusic.beginSearch() }
+        rebuild()
+        guard !text.isEmpty else { return }
+        lookup = Task { @MainActor [weak self] in
+            var message = "No songs found. Try a different search."
+            do { try await app.appleMusic.search(text) } catch { message = error.localizedDescription }
+            guard let self, !Task.isCancelled else { return }
+            self.lookup = nil
+            app.appleMusic.endSearch(message)
+            self.rebuild()
+        }
+    }
+    private func loadMoreAppleMusic() {
+        guard app.appleMusic.hasMore, filter.isEmpty, chosen == [nil, nil], lookup == nil,
+            offset + 2 * visibleCount > rows.count
+        else { return }
+        lookup = Task { @MainActor [weak self] in
+            let loaded: Void? = try? await app.appleMusic.loadMore()
+            guard let self, !Task.isCancelled else { return }
+            self.lookup = nil
+            if loaded != nil { self.rebuild() }
         }
     }
     private func detail(_ track: Track) -> String {
@@ -514,7 +561,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 : (!filter.isEmpty
                     ? "No matches for “\(filter)”"
                     : isAppleMusic
-                        ? app.appleMusic.message
+                        ? (showingAppleMusicResults ? app.appleMusic.searchMessage : app.appleMusic.message)
                     : section == "Radio Browser"
                         ? loading
                         : section == "SHOUTcast"
@@ -916,6 +963,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             rebuild()
         case "reload":
             if isAppleMusic {
+                let text = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { findAppleMusic(text) }
                 app.appleMusic.load()
             } else if section == "SHOUTcast" {
                 findStations(search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))

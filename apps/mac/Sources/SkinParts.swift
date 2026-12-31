@@ -34,6 +34,7 @@ extension App {
         case "repeat": return prefs.queue.loop > 0
         case "repeatOne": return prefs.queue.loop == 2
         case "muted": return prefs.muted
+        case "appleMusic": return appleMusic.isStreaming
         case "eq": return prefs.eq
         case "autoEQ": return prefs.autoEQ
         case "drawer": return prefs.showEQ
@@ -180,9 +181,23 @@ extension Surface {
         }
     }
 
+    static let fixedOpacity: CGFloat = 0.45
+    func paintFixed(_ control: String, _ draw: () -> Void) {
+        guard app.isFixed(control), let cg = NSGraphicsContext.current?.cgContext else {
+            draw()
+            return
+        }
+        cg.saveGState()
+        cg.setAlpha(Self.fixedOpacity)
+        cg.beginTransparencyLayer(auxiliaryInfo: nil)
+        draw()
+        cg.endTransparencyLayer()
+        cg.restoreGState()
+    }
     func paintPart(_ part: SkinLayout.Part) {
         guard part.when.allSatisfy({ app.skinCondition($0, in: self) }) else { return }
-        let opacity = part.change.opacity ?? 1
+        let id = SkinLayout.controls[part.name] ?? part.name
+        let opacity = (part.change.opacity ?? 1) * (app.isFixed(id) ? Surface.fixedOpacity : 1)
         guard opacity > 0 else { return }
         let cg = NSGraphicsContext.current?.cgContext
         cg?.saveGState()

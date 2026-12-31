@@ -18,13 +18,19 @@ extension App {
         prefs.volume = min(100, max(0, value))
         prefs.muted = false
         applyVolume()
-        flash("Volume: \(prefs.volume)%")
+        flash(appleMusic.isStreaming ? Self.fixedVolume : "Volume: \(prefs.volume)%")
     }
     func applyVolume() {
         let progress = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
         deck?.node.volume = gain * progress
         setStreamVolume(streamGain)
         outgoing?.node.volume = gain * (1 - progress)
+    }
+    static let fixedVolume = "Apple Music plays at the Mac’s volume"
+    func isFixed(_ control: String) -> Bool {
+        appleMusic.isStreaming
+            && (control.hasPrefix("band")
+                || ["volume", "mute", "balance", "eq", "autoEQ", "presets", "preamp", "equalizer", "curve"].contains(control))
     }
     func flash(_ text: String, seconds: Double = 1.4) {
         message = text
@@ -146,6 +152,10 @@ extension App {
             return
         }
         guard let saved else {
+            if let song = track.appleMusic {
+                playAppleMusic(song, track, from: position ?? 0)
+                return
+            }
             if Shoutcast.owns(track.url) {
                 let ticket = generation
                 resolution = Task { @MainActor in
@@ -184,6 +194,51 @@ extension App {
         do {
             begin(try Deck(saved, pictures: !testing), track, from: position, crossfade: crossfade)
         } catch { failed(error.localizedDescription) }
+    }
+    private func playAppleMusic(_ song: AppleMusicSong, _ track: Track, from position: Double) {
+        appleMusic.begin()
+        let ticket = generation
+        resolution = Task { @MainActor in
+            do {
+                let length = try await appleMusic.prepare(track, song, at: position)
+                guard generation == ticket else { return }
+                duration = length ?? track.duration ?? 0
+                metadata(track.title)
+                if status != .paused { resumeAppleMusic() }
+            } catch {
+                guard generation == ticket, !Task.isCancelled else { return }
+                unreachable(error)
+            }
+        }
+    }
+    private func resumeAppleMusic() {
+        status = .loading
+        let ticket = generation
+        Task { @MainActor in
+            do {
+                try await appleMusic.play()
+                if generation != ticket { appleMusic.silence() } else if status == .paused { appleMusic.pause() }
+            } catch {
+                if generation == ticket { unreachable(error) }
+            }
+        }
+    }
+    private func followAppleMusic() {
+        guard appleMusic.isReady else { return }
+        let position = appleMusic.position
+        switch status {
+        case .loading where appleMusic.isPlaying, .paused where appleMusic.isResumed: playing()
+        case .playing where !appleMusic.isPlaying:
+            // A finished song goes back to its start and pauses.
+            if elapsed > duration - 3, position < 1 || position > duration - 1 {
+                next(1, automatic: true)
+            } else {
+                status = .paused
+            }
+            return
+        default: break
+        }
+        if status == .playing { elapsed = position }
     }
     // The system player is best at these. The decoders open every other address.
     private static let streamed: Set = [
@@ -456,11 +511,16 @@ extension App {
             deck?.play()
             outgoing?.play()
             stream?.play()
+            if appleMusic.isReady {
+                resumeAppleMusic()
+                return
+            }
             if deck != nil { playing() } else { status = stream == nil ? .loading : .playing }
         case .playing, .loading:
             deck?.pause()
             outgoing?.pause()
             stream?.pause()
+            appleMusic.pause()
             status = .paused
             spectrum.reset()
             scope.needsDisplay = true
@@ -468,7 +528,7 @@ extension App {
         }
     }
     func fadeStop() {
-        guard status == .playing else {
+        guard status == .playing, !appleMusic.isStreaming else {
             stop()
             return
         }
@@ -517,6 +577,7 @@ extension App {
         videoWanted = false
         usingHLS = false
         detachStream()
+        appleMusic.stop()
         if video.contentView is VideoView { hideVideo() }
         spectrum.reset()
         scope.needsDisplay = true
@@ -563,6 +624,7 @@ extension App {
         stream?.seek(
             to: CMTime(seconds: value, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero
         )
+        appleMusic.seek(value)
         elapsed = value
         mediaKeys.update(afterSeek: true)
     }
@@ -618,6 +680,7 @@ extension App {
                 duration = total.isFinite && total > 0 ? total : source?.duration ?? 0
             }
         }
+        if appleMusic.isStreaming { followAppleMusic() }
         mediaKeys.update()
         lyrics.update()
         let title = messageUntil > Date() ? message : nowPlaying ?? ""
@@ -627,7 +690,9 @@ extension App {
         }
         let moving = status == .playing && (prefs.visual != 2 || deck != nil)
         if prefs.visual != 2 || visualsRunning {
-            let active = status == .playing && (stream == nil || stream?.timeControlStatus == .playing)
+            let active =
+                status == .playing && !appleMusic.isStreaming
+                && (stream == nil || stream?.timeControlStatus == .playing)
             if active {
                 spectrum.fall = Settings.barFalls[prefs.barFall ?? 2]
                 spectrum.peakFall = Settings.peakFalls[prefs.peakFall ?? 2]
@@ -681,7 +746,9 @@ extension App {
         player.needsDisplay = true
     }
     func reportEQ(_ message: String) {
-        if stream != nil && streamSamples?.equalizer.available != true {
+        if appleMusic.isStreaming {
+            flash("Apple Music, EQ unavailable")
+        } else if stream != nil && streamSamples?.equalizer.available != true {
             flash("Stream • EQ unavailable")
         } else {
             flash(message)

@@ -117,7 +117,7 @@ final class SkinScript {
             } ?? "stopped",
             "title": app.artistAndTitle.1, "artist": app.artistAndTitle.0, "song": app.nowPlaying ?? "",
             "position": app.elapsed, "duration": app.duration, "volume": app.prefs.volume,
-            "balance": app.prefs.balance, "muted": app.prefs.muted, "shuffle": app.prefs.queue.shuffle,
+            "balance": app.prefs.balance, "muted": app.prefs.muted, "appleMusic": app.appleMusic.isStreaming, "shuffle": app.prefs.queue.shuffle,
             "repeat": app.prefs.queue.loop, "eq": app.prefs.eq, "gains": app.prefs.gains,
             "index": app.prefs.queue.index, "count": app.prefs.queue.tracks.count,
             "levels": meter.levels, "peaks": meter.peaks, "wave": meter.wave,
@@ -468,7 +468,7 @@ final class SkinScript {
           let now = 0, ids = 0, live = false, kept = false;
           const player = {};
           for (const key of ["status", "title", "artist", "song", "position", "duration", "volume", "balance",
-            "muted", "shuffle", "repeat", "eq", "gains", "index", "count", "levels", "peaks", "wave", "bass",
+            "muted", "appleMusic", "shuffle", "repeat", "eq", "gains", "index", "count", "levels", "peaks", "wave", "bass",
             "mid", "treble", "level"])
             Object.defineProperty(player, key, { get: () => { live = true; return state[key]; }, enumerable: true });
           Object.assign(player, {

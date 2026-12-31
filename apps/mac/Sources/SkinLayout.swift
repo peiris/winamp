@@ -101,7 +101,7 @@ struct SkinLayout {
         "minimize": "minimize", "close": "close", "quit": "quit", "menu": "system", "time": "time",
         "onTop": "top", "eq": "eq", "autoEQ": "autoEQ", "presets": "presets", "stopAfter": "after",
         "jump": "jump", "jumpTime": "jumpTime", "bookmark": "bookmarkCurrent", "info": "info",
-        "about": "about", "search": "search", "visualization": "visual", "skins": "skins", "none": "none",
+        "about": "about", "search": "search", "searchAppleMusic": "searchAppleMusic", "visualization": "visual", "skins": "skins", "none": "none",
         "nextScene": "nextScene", "menuFile": "open:File", "menuPlay": "open:Play", "menuOptions": "open:Options",
         "menuView": "open:View", "menuHelp": "open:Help", "menuPlaylist": "open:Playlist",
         "menuSort": "open:Sort", "playlistAdd": "open:Add", "playlistRemove": "open:Rem",
@@ -110,6 +110,7 @@ struct SkinLayout {
     static let conditions: Set<String> = [
         "playing", "paused", "stopped", "loading", "stereo", "mono", "shuffle", "repeat", "repeatOne",
         "muted", "eq", "autoEQ", "drawer", "video", "playlist", "library", "remaining", "onTop", "active",
+        "appleMusic",
     ]
     private static let options: Set<String> = [
         "frame", "layer", "anchor", "thumb", "track", "row", "scrollbar", "arrows", "style", "vertical",

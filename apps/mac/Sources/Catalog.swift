@@ -281,7 +281,7 @@ final class Catalog {
         guard !app.testing, pictureRequests.insert(key).inserted else { return nil }
         let saved = artFile(track)
         let remote = track.youtube?.video.flatMap { URL(string: "https://i.ytimg.com/vi/\($0)/hqdefault.jpg") }
-            ?? podcast(owning: track)?.image
+            ?? app.appleMusic.cover(track) ?? podcast(owning: track)?.image
         let url = track.url
         Task.detached { [weak self] in
             var data = try? Data(contentsOf: saved)

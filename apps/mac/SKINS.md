@@ -326,9 +326,18 @@ Options for every part:
 | `opacity` | 0 to 1 |
 | `color`, `font`, `size`, `align` | For text, titles and clocks. `font` is a name from [Fonts](#fonts) |
 
-Conditions for `when` and `on`: `playing`, `paused`, `stopped`, `loading`, `stereo`, `mono`, `shuffle`, `repeat`, `repeatOne`, `muted`, `eq`, `autoEQ`, `drawer`, `video`, `playlist`, `library`, `remaining`, `onTop`, `active`.
+Conditions for `when` and `on`: `playing`, `paused`, `stopped`, `loading`, `stereo`, `mono`, `shuffle`, `repeat`, `repeatOne`, `muted`, `eq`, `autoEQ`, `drawer`, `video`, `playlist`, `library`, `remaining`, `onTop`, `active`, `appleMusic` (an Apple Music song is streaming).
 
-Actions: `previous`, `play`, `pause`, `stop`, `playPause`, `next`, `back`, `forward`, `shuffle`, `repeat`, `mute`, `open`, `folder`, `url`, `savePlaylist`, `loadPlaylist`, `playlist`, `library`, `video`, `drawer`, `shade`, `minimize`, `close`, `quit`, `menu`, `menuFile`, `menuPlay`, `menuOptions`, `menuView`, `menuHelp`, `menuPlaylist`, `menuSort`, `playlistAdd`, `playlistRemove`, `playlistSelect`, `playlistMisc`, `playlistManage`, `time`, `onTop`, `eq`, `autoEQ`, `presets`, `stopAfter`, `jump`, `jumpTime`, `bookmark`, `info`, `about`, `search`, `visualization`, `nextScene`, `skins`, `none`.
+Actions: `previous`, `play`, `pause`, `stop`, `playPause`, `next`, `back`, `forward`, `shuffle`, `repeat`, `mute`, `open`, `folder`, `url`, `savePlaylist`, `loadPlaylist`, `playlist`, `library`, `video`, `drawer`, `shade`, `minimize`, `close`, `quit`, `menu`, `menuFile`, `menuPlay`, `menuOptions`, `menuView`, `menuHelp`, `menuPlaylist`, `menuSort`, `playlistAdd`, `playlistRemove`, `playlistSelect`, `playlistMisc`, `playlistManage`, `time`, `onTop`, `eq`, `autoEQ`, `presets`, `stopAfter`, `jump`, `jumpTime`, `bookmark`, `info`, `about`, `search`, `searchAppleMusic`, `visualization`, `nextScene`, `skins`, `none`.
+
+`search` opens the library ready to search YouTube, and `searchAppleMusic` does the same for Apple Music. Give a skin with a search button one of each:
+
+```json
+"button.youtube": { "frame": [20, 60, 60, 18], "action": "search", "label": "YouTube" },
+"button.appleMusic": { "frame": [84, 60, 60, 18], "action": "searchAppleMusic", "label": "Apple Music" }
+```
+
+Apple Music songs play at the Mac's volume and without samples, so the player fades the volume, mute, balance and equalizer controls and the visualizers rest. Use the `appleMusic` condition to show something else in their place. `searchAppleMusic` and `appleMusic` need the Mac app. The web player can't open a layout that uses them.
 
 Draw the panels, screens and slider slots into the picture. Then set `groove.seek` and others to `"none"` if the picture already shows them. People can drag the window by anything that is not a control. Include a close button and a way to the menu.
 
@@ -394,7 +403,7 @@ draw("menuRow", (g, s) => {
 - **Windows:** `playlist`, `library`, `video`, `config`, `shade`, `top`, `time`, `ticker`, `hotkeys`, `arrange`, `notifications`, `fullscreen`, `milkdrop`, `nextScene`, `skinScene`, `classic`, `vis0` to `vis2`, `analyzerColors`, `thinBands`, `peaks`, `barFall`, `peakFall`, `scopeStyle`, `scene`, `scale0` to `scale3`
 - **Songs:** `enqueue`, `info`, `details`, `bookmark`, `edit`, `delete`, `crop`, `clear`, `selectAll`, `invert`, `none`, `reverse`, `random`, `sortTitle`, `sortFile`, `sortPath`, `copyURL`, `reveal`, `stars`, `addTo`
 - **Library:** `newPlaylist`, `newSmart`, `newPodcast`, `watchFolder`, `rescan`, `updatePodcasts`, `browsing`, `column`, `navPlay`, `navEnqueue`, `navRename`, `navDelete`
-- **Rest:** `skin`, `newSkin`, `pickPart`, `skinSounds`, `skinsFolder`, `preset`, `saveEQ`, `loadEQF`, `saveEQF`, `search`, `help`, `guide`, `about`
+- **Rest:** `skin`, `newSkin`, `pickPart`, `skinSounds`, `skinsFolder`, `preset`, `saveEQ`, `loadEQF`, `saveEQF`, `search`, `searchAppleMusic`, `help`, `guide`, `about`
 
 Items that open a submenu use their title in lowercase without spaces, such as `skins`, `visualization`, `scaling`, `add`, `select`, `sort`, `manage` and `equalizerpresets`. Give the rest a plain mark or nothing.
 
@@ -476,7 +485,7 @@ every(2, () => part("picture.eye").frame(Math.round(Math.random())));
 | Name | Use |
 | --- | --- |
 | `draw(part, function)` | Draws a part of the player. See [below](#draw-any-part) |
-| `player` | Reads `status`, `title`, `artist`, `song`, `position`, `duration`, `volume`, `balance`, `muted`, `shuffle`, `repeat` (0 off, 1 playlist, 2 one song), `eq`, `gains`, `index`, `count`, `tracks`, `levels` and `peaks` (20 bands from 0 to 1), `wave`, `bass`, `mid`, `treble` and `level` |
+| `player` | Reads `status`, `title`, `artist`, `song`, `position`, `duration`, `volume`, `balance`, `muted`, `appleMusic` (an Apple Music song is streaming), `shuffle`, `repeat` (0 off, 1 playlist, 2 one song), `eq`, `gains`, `index`, `count`, `tracks`, `levels` and `peaks` (20 bands from 0 to 1), `wave`, `bass`, `mid`, `treble` and `level` |
 | `player.seek(s)`, `setVolume(0 to 100)`, `setBalance(-1 to 1)`, `setGain(band, dB)`, `playTrack(index)`, `message(text)` | Controls playback |
 | `player.do(action)` | Runs an action from the list above. Actions that open, save or close something only work while answering a click |
 | `player.on(event, function)` | Events are `start`, `track`, `status`, `notification` and `tick`. For `click`, name the part: `player.on("click", "button.party", …)` |

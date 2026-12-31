@@ -5,7 +5,7 @@ extension App: NSMenuDelegate {
         (popup.owner as? LibraryView) ?? (NSApp.keyWindow === list ? playlist : library)
     }
     var visualizationNames: [String] {
-        if stream?.timeControlStatus == .playing && streamSamples?.equalizer.available != true {
+        if appleMusic.isStreaming || stream?.timeControlStatus == .playing && streamSamples?.equalizer.available != true {
             return ["Spectrum Analyzer (no samples)", "Oscilloscope (no samples)", "Off"]
         }
         return ["Spectrum Analyzer", "Oscilloscope", "Off"]
@@ -160,6 +160,7 @@ extension App: NSMenuDelegate {
             item("Play Folder…", "folder")
             item("Play URL…", "url", "l")
             item("Search YouTube", "search", "f")
+            item("Search Apple Music", "searchAppleMusic")
             sub("Play Bookmark")
             line()
             item("Add Files to Library…", "addFiles")
@@ -563,7 +564,7 @@ extension App: NSMenuDelegate {
         case "mute":
             prefs.muted.toggle()
             applyVolume()
-            flash(prefs.muted ? "Mute on" : "Mute off")
+            flash(appleMusic.isStreaming ? Self.fixedVolume : prefs.muted ? "Mute on" : "Mute off")
         case "time": prefs.remaining.toggle()
         case "open": openFiles()
         case "folder": openFiles(folder: true)
@@ -585,6 +586,11 @@ extension App: NSMenuDelegate {
             if !lib.isVisible { action("ml") }
             lib.makeKeyAndOrderFront(nil)
             library.choose(id == "search" ? "YouTube" : "Bookmarks")
+        case "searchAppleMusic":
+            if !lib.isVisible { action("ml") }
+            lib.makeKeyAndOrderFront(nil)
+            library.choose(AppleMusic.section)
+            lib.makeFirstResponder(library.search)
         case "bookmarkCurrent": if let t = current { bookmark(t) }
         case "top":
             prefs.onTop.toggle()
@@ -669,7 +675,7 @@ extension App: NSMenuDelegate {
             updateEQ()
             if id == "eq" {
                 reportEQ(prefs.eq ? "Equalizer on" : "Equalizer off")
-            } else if stream != nil {
+            } else if stream != nil || appleMusic.isStreaming {
                 flash("Local files only")
             }
         case "newSkin": newSkin()

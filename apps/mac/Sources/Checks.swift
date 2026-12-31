@@ -510,8 +510,9 @@ extension App {
                 capture(library, "library" + suffix)
                 let navigation = library.hits.map(\.0).filter { $0.hasPrefix("nav:") }
                 precondition(
-                    navigation.prefix(5) == [
-                        "nav:Online Media", "nav:YouTube", "nav:Radio Browser", "nav:SHOUTcast", "nav:Local Library",
+                    navigation.prefix(6) == [
+                        "nav:Online Media", "nav:YouTube", "nav:Apple Music", "nav:Radio Browser", "nav:SHOUTcast",
+                        "nav:Local Library",
                     ])
                 checkSearchField(suffix)
                 capture(scope, "scope" + suffix)

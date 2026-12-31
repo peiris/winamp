@@ -5,7 +5,7 @@
 <key>CFBundleIdentifier</key><string>com.khpeiris.winamp</string>
 <key>CFBundleExecutable</key><string>Winamp</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>22</string>
+<key>CFBundleVersion</key><string>23</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>SUFeedURL</key><string>https://winampformac.com/appcast.xml</string>
 <key>SUPublicEDKey</key><string>lvnE3NwYxTZ7AtIB5rWS+pD0+3jxDPq6gAXwUZjJ5vg=</string>
@@ -14,7 +14,7 @@
 <key>SUEnableInstallerLauncherService</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleMusicUsageDescription</key><string>Winamp shows and plays the songs and playlists in your Music library.</string>
+<key>NSAppleMusicUsageDescription</key><string>Winamp plays the songs and playlists in your Music library and streams from Apple Music.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsForMedia</key><true/></dict>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Audio, Video or Playlist</string>
