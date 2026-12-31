@@ -13,7 +13,8 @@ Write down, for yourself:
 1. **The silhouette.** The outline of the object and its proportions, measured from the picture. This becomes the window shape. Everything outside it is transparent.
 2. **Every visible part**, from back to front: body, panels, recesses, discs, arms, knobs, sliders, buttons, lights, screens, labels, screws, cables, feet. Note where each sits as a fraction of the object's width and height, its material and its color.
 3. **The light.** Where it comes from in the picture, how hard the shadows are, how shiny each material is.
-4. **What each part does.** Give every control and moving part on the object a real job from the table below, choosing the job a person would guess. Then find a home on the object for every job in the "must have" column that is still left over.
+4. **The angle.** A picture taken straight on is built straight on. For one taken at an angle, keep the angle if the controls stay large enough to use, since it then looks like their picture. Turn it to face the viewer if the important side would end up squeezed.
+5. **What each part does.** Give every control and moving part on the object a real job from the table below, choosing the job a person would guess. Then find a home on the object for every job in the "must have" column that is still left over.
 
 | Job | Must have | Typical homes on an object |
 | --- | --- | --- |
@@ -129,7 +130,9 @@ scripts/winamp-skin zoom "/path/to/picture.jpg" 50 0 100 50
 
 The four numbers are the left, top, right and bottom edges in percent of the picture. It prints the path of an enlarged cut.
 
-Words on the object are `text.<name>` parts in the layout, since `<text>` in an SVG comes out in the wrong typeface. Art files can't hold scripts, links or outside files.
+**Logos, badges and special lettering come straight from the picture.** A drawn copy of a logo is never quite right, so cut it out with `zoom`, copy the PNG into `art`, and place it as a `picture.<name>` on the spot where it sits. Do the same for a printed label, a dial face or anything else with fine print that you can't redraw exactly. A cut is a rectangle that still has the surface behind the logo in it. Either cut the whole plate, badge or panel that the logo sits on, up to its real edges, or make the body around it exactly the color at the cut's border. These small cut-outs can stay PNG. If the logo is too small, blurred or seen at too steep an angle in the picture to use, draw it as faithfully as you can, with its real name, letter shapes and colors.
+
+Plain words on the object are `text.<name>` parts in the layout, since `<text>` in an SVG comes out in the wrong typeface. Art files can't hold scripts, links or outside files.
 
 **Check:** place one play button in the layout first (`check` reports a problem without one, and `"button.start": { "frame": […], "action": "playPause" }` is enough). Then run `scripts/winamp-skin check` and open the player preview. Put it next to the reference picture. The silhouette and the placement of every part must match before you go on. If the body alone doesn't already look like the object, fix it now. Details added later won't save wrong proportions.
 
