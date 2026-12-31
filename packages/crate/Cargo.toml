@@ -1,0 +1,8 @@
+[package]
+name = "winamp-for-mac"
+version = "1.0.28"
+edition = "2021"
+description = "Winamp for Mac is a Mac app, not a Rust crate. Download it from winampformac.com."
+homepage = "https://winampformac.com/"
+readme = "README.md"
+license = "MIT"

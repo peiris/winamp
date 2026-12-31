@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "winamp-for-mac"
+version = "1.0.28"
+description = "Winamp for Mac is a Mac app, not a Python package. Download it from winampformac.com."
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Kasun Peiris" }]
+
+[project.urls]
+Homepage = "https://winampformac.com/"

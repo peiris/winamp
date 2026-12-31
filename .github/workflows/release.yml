@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [apps/mac/Info.plist]
+
+concurrency: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      build: ${{ steps.read.outputs.build }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: read
+        run: |
+          value() { python3 -c 'import plistlib, sys; print(plistlib.load(open("apps/mac/Info.plist", "rb"))[sys.argv[1]])' "$1"; }
+          build=$(value CFBundleVersion)
+          live=$(curl -fsSL https://winampformac.com/appcast.xml | grep -o '<sparkle:version>[0-9]*' | grep -o '[0-9]*$' | sort -n | tail -1)
+          echo "version=$(value CFBundleShortVersionString)" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "release=$([ "$build" -gt "$live" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  app:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: macos-26
+    outputs:
+      sha256: ${{ steps.image.outputs.sha256 }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: |
+            apps/mac/.build/codecs
+            apps/mac/.build/projectm
+            apps/mac/.build/avs
+            apps/mac/.build/sparkle
+          key: mac-libraries-${{ hashFiles('apps/mac/scripts/codecs.sh', 'apps/mac/scripts/projectm.sh', 'apps/mac/scripts/avs.sh', 'apps/mac/scripts/sparkle.sh') }}
+      - name: Signing keys
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          keychain=$RUNNER_TEMP/release.keychain-db
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/identity.p12"
+          security import "$RUNNER_TEMP/identity.p12" -k "$keychain" -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/identity.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          xcrun notarytool store-credentials winamp --apple-id "$NOTARY_APPLE_ID" --team-id 2DRA3464QW \
+            --password "$NOTARY_PASSWORD" --keychain "$keychain"
+          echo "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
+          echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "SPARKLE_KEY_FILE=$RUNNER_TEMP/sparkle.key" >> "$GITHUB_ENV"
+      - name: Build, notarize and sign the update feed
+        id: image
+        working-directory: apps/mac
+        run: |
+          scripts/build.sh
+          pipx run dmgbuild==2.0.0 -s scripts/dmg.py Winamp dist/Winamp.dmg
+          scripts/notarize.sh
+          scripts/site.sh
+          echo "sha256=$(shasum -a 256 dist/Winamp.dmg | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: apps/web/public/winamp-${{ env.VERSION }}.dmg
+          compression-level: 0
+      - name: Upload the disk image and update feed
+        working-directory: apps/web/public
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 67a4a78ff37ea5d2dad3aef5383a1a72
+        run: |
+          npm install --global cf@0.15.0
+          cf r2 buckets objects upload "winamp-$VERSION.dmg" --bucket-name winamp \
+            --content-type application/x-apple-diskimage --file "winamp-$VERSION.dmg"
+          cf r2 buckets objects upload appcast.xml --bucket-name winamp --content-type application/xml --file appcast.xml
+          cf cache purge -z winampformac.com --force --body '{"purge_everything":true}'
+
+  publish:
+    needs: [check, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      BUILD: ${{ needs.check.outputs.build }}
+      SHA256: ${{ needs.app.outputs.sha256 }}
+      PACKAGE: ${{ needs.check.outputs.version }}.${{ needs.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: image
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v$PACKAGE" > /dev/null 2>&1 ||
+            gh release create "v$PACKAGE" "winamp-$VERSION.dmg" --target "$GITHUB_SHA" \
+              --title "Winamp for Mac $VERSION, build $BUILD" --generate-notes
+      - uses: actions/checkout@v5
+        with:
+          repository: peiris/homebrew-winamp-tap
+          ssh-key: ${{ secrets.TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Homebrew cask
+        working-directory: tap
+        run: |
+          sed -i -E "s/^  version \".*\"/  version \"$VERSION,$BUILD\"/; s/^  sha256 \".*\"/  sha256 \"$SHA256\"/" Casks/winamp.rb
+          git diff --quiet && exit
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --all --message "Winamp for Mac $VERSION, build $BUILD"
+          git push
+      - name: Build the PyPI package
+        run: |
+          sed -i "s/^version = .*/version = \"$PACKAGE\"/" packages/pypi/pyproject.toml packages/crate/Cargo.toml
+          pipx run build --outdir pypi packages/pypi
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: pypi
+          skip-existing: true
+      - name: crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          curl -fsS -o /dev/null -A winamp-for-mac-release "https://crates.io/api/v1/crates/winamp-for-mac/$PACKAGE" && exit
+          cargo publish --manifest-path packages/crate/Cargo.toml --allow-dirty

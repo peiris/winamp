@@ -183,6 +183,21 @@ pnpm run deploy
 
 It builds the site, uploads new and changed assets to the Cloudflare R2 bucket `winamp`, which is public at `assets.winampformac.com`, and deploys the pages to the Vercel project `peiris/winamp`. The assets are the skins, pictures, fonts, disk image, update feed and everything in the web player except its code. It needs the Cloudflare CLI, `cf`, signed in with `cf auth login`, and Vercel signed in with `npx vercel login`. The old addresses of the assets on `winampformac.com` lead to the new ones. DNS for the domain is on Cloudflare too.
 
+### Automatic releases
+
+Pushing a commit to `main` that raises `CFBundleVersion` above the build in the live update feed starts [the release workflow](../../.github/workflows/release.yml). It builds, notarizes and checks the disk image on a GitHub Mac and uploads it and the update feed to the R2 bucket, without deploying the site. Then it makes a GitHub release tagged with the version and build such as `v1.0.29`, updates the cask in the [Homebrew tap](https://github.com/peiris/homebrew-winamp-tap), and publishes [`packages/pypi`](../../packages/pypi) to PyPI and [`packages/crate`](../../packages/crate) to crates.io as `winamp-for-mac`. Those two packages only hold the name and point to the site.
+
+The workflow reads these repository secrets:
+
+- `DEVELOPER_ID_P12` and `DEVELOPER_ID_P12_PASSWORD`, the Developer ID certificate and its key exported from Keychain Access as a `.p12` file, in Base64, and the password of that file.
+- `NOTARY_APPLE_ID` and `NOTARY_PASSWORD`, the Apple Account and an app-specific password for it.
+- `SPARKLE_PRIVATE_KEY`, the output of `.build/sparkle/bin/generate_keys -x <file>`.
+- `CLOUDFLARE_API_TOKEN`, with Workers R2 Storage Write on the account and Cache Purge on the zone.
+- `TAP_DEPLOY_KEY`, the private half of a deploy key with write access to the tap.
+- `CARGO_REGISTRY_TOKEN`, a crates.io API token.
+
+PyPI needs no secret. It trusts the workflow through a [trusted publisher](https://docs.pypi.org/trusted-publishers/) for the repository `peiris/winamp` and the workflow `release.yml`.
+
 The skins on the site also come in a light version at half the resolution, which `apps/web/scripts/skins.ts` makes. The web player downloads those first and gets the full ones when someone makes it larger on a Retina screen.
 
 ### App icon
