@@ -45,15 +45,17 @@ brew install --cask peiris/winamp-tap/winamp
 
 3. Your assistant builds the skin and puts it in the player.
 
-## A tribute to Winamp, not the official app
+## A tribute to the original Winamp
 
-Winamp for Mac is an independent player. It’s inspired by the original Winamp, created in 1997 by [Justin Frankel](https://www.1014.org/) and Dmitry Boldyrev at [Nullsoft](https://en.wikipedia.org/wiki/Nullsoft). It is not affiliated with or endorsed by Winamp or YouTube.
+Winamp for Mac is an independent player, built from scratch. It’s inspired by the original that [Justin Frankel](https://www.1014.org/) and Dmitry Boldyrev created at [Nullsoft](https://en.wikipedia.org/wiki/Nullsoft) in 1997.
 
-Looking for the official Winamp? Visit [winamp.com](https://winamp.com/), get the [Winamp Player](https://winamp.com/player) for Windows, iOS, and Android, or see the [Winamp Help Center](https://support.winamp.com/winamp-desktop-player-for-windows).
+- [winamp.com](https://winamp.com/), the official website
+- [Winamp Player](https://winamp.com/player), for Windows, iOS, and Android
+- [Winamp Help Center](https://support.winamp.com/winamp-desktop-player-for-windows), support for the Windows player
 
 ## Credits
 
-Made by Kasun Peiris, [@khpeiris](https://x.com/khpeiris) on X.
+Made by Kasun Peiris, [@khpeiris](https://x.com/khpeiris) on X. Winamp for Mac is not affiliated with or endorsed by Winamp or YouTube.
 
 The color themes come from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). The bolt is adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23. The typeface is [Geist](apps/web/public/fonts/LICENSE.txt). The [guide](apps/mac/GUIDE.md) lists everything else the player is built on.
 
