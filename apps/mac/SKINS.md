@@ -489,7 +489,7 @@ Any entry in `art` can move. GIF, animated PNG and animated WebP files play by t
 }
 ```
 
-The names `text`, `list`, `menu`, `buttons`, `title`, `clock` and `display` change that kind of text everywhere. `title` is the song title, `display` the small texts on displays, and `text` everything else, including fields. `list`, `menu` and `buttons` use `text` if they are left out. Any other name is for the `font` option of a part. A font is a TTF or OTF file, or a picture of letters in equal cells. `widths` gives single letters another width, `height` fixes the drawn height, and `tint: true` colors the picture like normal text. Picture fonts work for `title`, `clock`, `display` and `text.<name>` parts. Only include fonts you may share.
+The names `text`, `list`, `menu`, `buttons`, `title`, `clock` and `display` change that kind of text everywhere. `title` is the song title, `display` the small texts on displays, and `text` everything else, including fields. `list`, `menu` and `buttons` use `text` if they are left out. Any other name is for the `font` option of a part. A font is a TTF or OTF file, or a picture of letters in equal cells. `widths` gives single letters another width, `height` fixes the drawn height, and `tint: true` colors the picture like normal text. Picture fonts work for `title`, `clock`, `display` and `text.<name>` parts.
 
 ## Sounds
 
@@ -738,4 +738,4 @@ cd "<skin folder>" && zip -r "../My Skin.wampskin" . -x "AGENTS.md" -x ".*"
 
 To install it, double-click the file or drop it on the player. It appears under **Options → Skins** and at the top of the color themes list. Installing a skin with the same name moves the earlier one to the Trash. To remove a skin, choose **Options → Skins → Open Skins Folder** and delete its folder.
 
-Only `skin.json` and the files it names are installed. Use only artwork, fonts and sounds you have the right to share.
+Only `skin.json` and the files it names are installed. A skin someone makes for themselves can use any picture, logo, lettering or font they like. What goes into one they publish is their own call.
