@@ -339,9 +339,8 @@ extension App {
                     metadata(title.hasPrefix("YouTube • ") && !result.title.isEmpty ? result.title : title)
                 }
                 startSource(result, at: min(position ?? Double(link.start), max(0, duration - 0.1)))
-                let isVideo = current?.video ?? result.isVideo
-                if result.hls != nil, !testing, videoWanted || (isVideo && prefs.closedVideo != true) {
-                    showVideo(movie: true)
+                if !testing, videoWanted || (showsPictures(result) && prefs.closedVideo != true) {
+                    showVideo(movie: showsPictures(result))
                 }
             } catch {
                 guard generation == ticket, !Task.isCancelled else { return }
@@ -362,6 +361,12 @@ extension App {
         }
     }
 
+    // YouTube gives every song a video that only shows its cover, so a song gets the visualizer instead.
+    private func showsPictures(_ source: YouTubeMusic.PlaybackSource?) -> Bool {
+        guard let source, source.hls != nil else { return false }
+        return current?.video ?? source.isVideo
+    }
+
     // A saved copy has sound only, so watching its video returns to the online stream.
     func openVideo() {
         if status == .loading, source == nil, current?.youtube != nil {
@@ -373,8 +378,8 @@ extension App {
             if deck.isSeekable { seek(elapsed) }
             return
         }
-        guard deck != nil, let id = current?.youtube?.video else {
-            showVideo(movie: source?.hls != nil)
+        guard deck != nil, current?.video != false, let id = current?.youtube?.video else {
+            showVideo(movie: showsPictures(source))
             return
         }
         let ticket = generation
@@ -382,7 +387,7 @@ extension App {
         resolution = Task { @MainActor in
             let result = try? await music.source(id)
             guard generation == ticket, !Task.isCancelled, !video.isVisible else { return }
-            if let result, result.hls != nil {
+            if let result, showsPictures(result) {
                 let position = elapsed
                 outgoing?.stop()
                 outgoing = nil
@@ -391,7 +396,7 @@ extension App {
                 source = result
                 startSource(result, at: position)
             }
-            showVideo(movie: source?.hls != nil)
+            showVideo(movie: showsPictures(source))
         }
     }
 
@@ -474,6 +479,11 @@ extension App {
         if status != .paused { p.play() }
     }
     private func unreachable(_ error: Error?) {
+        if stream != nil, let track = current, track.youtube != nil, offline.file(for: track) != nil {
+            playAt(prefs.queue.index, keepOrder: true, from: elapsed, advancing: advancing, savedOnly: true)
+            flash("Video unavailable")
+            return
+        }
         guard let step = advancing, Self.isConnectionFailure(error) else {
             failed(error?.localizedDescription ?? "The stream is unavailable.")
             return
