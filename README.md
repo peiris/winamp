@@ -13,18 +13,44 @@
 
 ## What you get
 
-- Plays the music on your Mac, songs and videos from YouTube, and internet radio stations.
-- Opens the old Winamp skins you may still have, and comes with 40 new ones.
-- Lets you make your own skin by describing it to an AI assistant.
-- Has an equalizer to shape the sound, and visuals that move with the music.
-- Changes color with 32 built-in themes, such as
+### Play almost anything
+
+- **Your own music.** Drop files or folders on the player, or pick songs from the Music library on your Mac. It opens 76 kinds of files, from MP3 and FLAC to old game music.
+- **YouTube.** Search for any song or video, or paste a link. No account needed.
+- **Internet radio.** Thousands of live stations, with 18 favorites ready to go.
+- **Video.** Movies and music videos open in their own window.
+- **CDs.** Play an audio CD or copy its songs to your Mac.
+
+### Make it sound right
+
+- **A 10-slider equalizer.** Boost the bass, tame the treble, save your settings, or keep a setting for one song.
+- **Crossfade.** One song fades into the next, with no silence in between.
+- **Pick your speakers.** Send the music to one set of speakers while the rest of your Mac uses another.
+
+### Make it look like yours
+
+- **Old Winamp skins.** Open any skin from the old days and it installs, sharpened for today's screens.
+- **40 new skins.** A boba cup, a guitar amp, an espresso machine and more. [Try them in your browser](https://winampformac.com/skins).
+- **Skins made by AI.** Describe a look or share a picture, and your AI assistant builds it.
+- **32 color themes**, such as
   [Winamp Modern](https://winampformac.com/?theme=modern),
   [NightVision](https://winampformac.com/?theme=nightvision),
   [Grapes](https://winampformac.com/?theme=grapes),
   [BubbleGum](https://winampformac.com/?theme=bubblegum),
   [Halloween](https://winampformac.com/?theme=halloween) and
   [MonoDark](https://winampformac.com/?theme=monodark).
-- Keeps itself up to date.
+- **Any size.** Show the player at its normal size or up to twice as big.
+
+### Watch the music
+
+- **Milkdrop and 11 more visualizations.** Moving pictures that follow the music, in a window or across your whole screen.
+- **Lyrics in time.** Follow along, line by line.
+
+### Feels like the original
+
+- **The classic keys.** Z, X, C, V and B for previous, play, pause, stop and next, right where you left them. The keys on your Mac keyboard for play and skip work too.
+- **Windows that snap.** The player, playlist and library stick together. Move one and the rest follow.
+- **Free, with no account.** It keeps itself up to date.
 
 ## How to install
 
