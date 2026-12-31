@@ -38,9 +38,12 @@ brew install --cask peiris/winamp-tap/winamp
 
 ## Make your own skin
 
-Choose **Options → Skins → New Skin…** and tell your AI assistant what you want the player to look like. A picture or a few words are enough. You can also edit the skin by hand with the [skin guide](apps/mac/SKINS.md).
+1. Install Winamp and open it once. It teaches the AI assistants on your Mac, such as Claude Code and Codex, how to make skins.
+2. Open your AI assistant and ask for a skin. Describe your idea or add a picture, for example:
 
-To use a skin someone sent you, double-click it or drop it on the player. Old Winamp skins work the same way.
+   > Turn this photo of my espresso machine into a Winamp skin
+
+3. Your assistant builds the skin and puts it in the player.
 
 ## A tribute to Winamp, not the official app
 
