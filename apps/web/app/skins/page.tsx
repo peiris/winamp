@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import { Footer } from '../footer'
-import { Header } from '../header'
-import { JsonLd } from '../json-ld'
-import { cover, name, url } from '../site'
-import { downloadCount, skins } from '../skins'
-import { Gallery } from './gallery'
+import { JsonLd } from '@/components/json-ld'
+import { Footer } from '@/components/layout/footer'
+import { Header } from '@/components/layout/header'
+import { Gallery } from '@/components/skins/gallery'
+import { cover, name, url } from '@/lib/site'
+import { downloadCount, skins } from '@/lib/skins'
 
 const title = 'Winamp Skins to Try and Download'
 const description = `Try ${skins.length} skins in your browser, and download ${downloadCount} of them for Winamp for Mac.`

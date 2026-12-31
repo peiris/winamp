@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Skin } from './skins'
+import type { Skin } from '@/lib/skins'
 
 interface Wish {
   theme?: string

@@ -1,9 +1,9 @@
 'use client'
 
+import { usePlayer } from '@/hooks/use-player'
+import { featured } from '@/lib/skins'
+import { themes } from '@/lib/themes'
 import { Carousel } from './carousel'
-import { usePlayer } from './player-frame'
-import { featured } from './skins'
-import { themes } from './themes'
 
 function requested() {
   const id = new URLSearchParams(location.search).get('theme')

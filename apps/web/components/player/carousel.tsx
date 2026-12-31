@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { featured, type Skin } from './skins'
+import { featured, type Skin } from '@/lib/skins'
 
 interface Props {
   current: string | null

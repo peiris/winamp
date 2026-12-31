@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { asset } from './assets'
+import { asset } from '@/lib/assets'
 
 interface IconProps {
   size: number

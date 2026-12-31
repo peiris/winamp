@@ -1,5 +1,5 @@
-import { asset } from './assets'
-import { author, source } from './site'
+import { asset } from '@/lib/assets'
+import { author, source } from '@/lib/site'
 
 export function Footer() {
   return (

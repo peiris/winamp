@@ -51,7 +51,7 @@ const bundled: [string, Source][] = Object.entries(texts).map(([path, json]) => 
 const isRemastered = (key: string) => remastered.includes(key)
 const addressOf = (key: string, isLight: boolean) => {
   const [folder, type] = isRemastered(key) ? ['remastered/', 'msz'] : [isLight ? 'light/' : '', 'wampskin']
-  return `${import.meta.env.VITE_ASSETS ?? ''}/skins/${folder}${encodeURIComponent(key)}.${type}`
+  return `${import.meta.env.VITE_ASSETS ?? ''}/skins/${folder}${encodeURIComponent(key.replace(/\.$/, ''))}.${type}`
 }
 const mostDecoded = 14
 

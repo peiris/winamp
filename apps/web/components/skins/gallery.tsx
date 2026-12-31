@@ -1,8 +1,8 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { usePlayer } from '../player-frame'
-import { groups, type Group, type Skin } from '../skins'
+import { usePlayer } from '@/hooks/use-player'
+import { groups, type Group, type Skin } from '@/lib/skins'
 
 function PlayerDialog({ skin, onClose }: { skin: Skin; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)

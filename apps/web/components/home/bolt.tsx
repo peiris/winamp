@@ -1,5 +1,5 @@
-import { official } from './official'
-import { asset } from '../assets'
+import { asset } from '@/lib/assets'
+import { official } from '@/lib/official'
 
 export function Bolt() {
   return (

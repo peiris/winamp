@@ -1,4 +1,4 @@
-import { asset } from '../assets'
+import { asset } from '@/lib/assets'
 const beams = [
   { x: 40, color: '#ff3b6b', angle: -14 },
   { x: 100, color: '#ffb020', angle: 9 },

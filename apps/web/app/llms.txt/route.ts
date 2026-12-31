@@ -1,7 +1,7 @@
-import { questions } from '../questions'
-import { author, description, download, name, url, version } from '../site'
-import { groups } from '../skins'
-import { official } from '../tribute/official'
+import { official } from '@/lib/official'
+import { questions } from '@/lib/questions'
+import { author, description, download, name, url, version } from '@/lib/site'
+import { groups } from '@/lib/skins'
 
 const text = `# ${name}
 

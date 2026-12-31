@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Footer } from './footer'
-import { Header } from './header'
+import { Footer } from '@/components/layout/footer'
+import { Header } from '@/components/layout/header'
 
 export const metadata: Metadata = { title: 'Page not found' }
 

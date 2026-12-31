@@ -1,10 +1,11 @@
+import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import type { ReactNode } from 'react'
-import './globals.css'
 import { Visual0 } from 'visual0/host'
-import { asset } from './assets'
-import { author, description, name, url } from './site'
+import { asset } from '@/lib/assets'
+import { author, description, name, url } from '@/lib/site'
+import './globals.css'
 
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
@@ -41,6 +42,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <body className="relative text-base">
         {process.env.NODE_ENV === 'development' && <Visual0 />}
         {children}
+        <Analytics />
       </body>
     </html>
   )

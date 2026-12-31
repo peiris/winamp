@@ -1,6 +1,6 @@
-import { themes } from './themes'
-import { asset } from './assets'
 import remastered from '../../../packages/remastered-skins/skins.json'
+import { asset } from './assets'
+import { themes } from './themes'
 
 const generated = [
   'Severance',
@@ -45,7 +45,8 @@ const generated = [
   'Xerox Alto',
 ]
 
-const named = (name: string) => ({ name, picture: asset(`/assets/skins/${encodeURIComponent(name)}.webp`) })
+export const fileOf = (name: string) => encodeURIComponent(name.replace(/\.$/, ''))
+const named = (name: string) => ({ name, picture: asset(`/assets/skins/${fileOf(name)}.webp`) })
 export const madeWithAI = generated.length
 const [modern, ...colors] = themes.map(theme => named(theme.name))
 
@@ -68,7 +69,7 @@ export const groups: Group[] = [
   {
     title: 'Remastered skins',
     isPaged: true,
-    skins: remastered.map(name => ({ ...named(name), file: asset(`/skins/remastered/${encodeURIComponent(name)}.msz`) })),
+    skins: remastered.map(name => ({ ...named(name), file: asset(`/skins/remastered/${fileOf(name)}.msz`) })),
   },
 ]
 const [builtIn, fresh] = groups

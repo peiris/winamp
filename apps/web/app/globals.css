@@ -1,4 +1,6 @@
 @import "tailwindcss" source(".");
+@source "../components";
+@source "../hooks";
 
 @theme inline {
   --font-sans: var(--font-geist-sans);

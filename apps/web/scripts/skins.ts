@@ -1,7 +1,7 @@
 // Copy the skins into public/skins, and write a version for screens in public/skins/light. Skins are drawn
 // at four pixels per point. The player shows two on a Retina screen until someone makes it larger.
 import { createHash } from 'node:crypto'
-import { constants, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateRawSync } from 'node:zlib'
@@ -144,9 +144,11 @@ async function build(name: string) {
 rmSync(target, { recursive: true, force: true })
 mkdirSync(join(target, 'light'), { recursive: true })
 mkdirSync(cache, { recursive: true })
-cpSync(remastered, join(target, 'remastered'), {
-  recursive: true, mode: constants.COPYFILE_FICLONE, filter: path => path === remastered || path.endsWith('.msz'),
-})
+mkdirSync(join(target, 'remastered'))
+// Cloudflare's API refuses to store a file whose name has two dots in a row.
+for (const file of readdirSync(remastered).filter(file => file.endsWith('.msz'))) {
+  copyFileSync(join(remastered, file), join(target, 'remastered', file.replace(/\.\.msz$/, '.msz')), constants.COPYFILE_FICLONE)
+}
 const names = readdirSync(source).filter(file => file.endsWith('.wampskin')).map(file => file.slice(0, -'.wampskin'.length))
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
   for (let name = names.pop(); name !== undefined; name = names.pop()) await build(name)

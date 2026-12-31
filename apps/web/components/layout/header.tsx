@@ -1,7 +1,8 @@
 import { cacheLife } from 'next/cache'
 import Link from 'next/link'
-import { asset } from './assets'
-import { download, source } from './site'
+import { DownloadLink } from '@/components/download-link'
+import { asset } from '@/lib/assets'
+import { source } from '@/lib/site'
 
 async function countStars() {
   'use cache'
@@ -46,14 +47,10 @@ export async function Header() {
               </span>
             )}
           </a>
-          <a
-            className="flex min-h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm text-white hover:bg-ink-soft"
-            href={download}
-            download
-          >
+          <DownloadLink className="flex min-h-9 items-center gap-2 rounded-full bg-ink px-4 text-sm text-white hover:bg-ink-soft">
             <img className="-mt-[3px]" src={asset('/assets/apple.svg')} width="15" height="18" alt="" />
             <span className="sr-only sm:not-sr-only">Download</span>
-          </a>
+          </DownloadLink>
         </nav>
       </div>
     </header>
