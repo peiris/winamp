@@ -632,8 +632,8 @@ func drawScope(_ r: R, style: Int? = nil, color: Int? = nil) {
         let thin = app.prefs.thinBands == true
         let gap: CGFloat = thin || r.height <= 40 ? 1 : 1.5
         let bands = thin ? min(75, Int((r.width + 1) / 2)) : r.height == 30 ? 18 : Spectrum.bands
-        let source = thin ? zip(meter.fine[0], meter.fine[1]).map(max) : meter.levels
-        let tops = thin ? meter.finePeaks : meter.peaks
+        let source = thin ? meter.classic : meter.classicBars
+        let tops = thin ? meter.classicPeaks : meter.classicBarPeaks
         let step = (r.width + gap) / CGFloat(bands)
         let pitch: CGFloat = r.height == 30 ? 2.5 : max(2, floor(r.height / 36))
         let rows = Int(r.height / pitch) - (pitch >= 3 ? 1 : 0)
@@ -694,8 +694,18 @@ func drawScope(_ r: R, style: Int? = nil, color: Int? = nil) {
 }
 final class ScopeView: Surface {
     private(set) var milkdrop: MilkdropView?
+    private(set) var preset: (any PresetView)?
+    private func placePreset(_ area: R) {
+        if preset?.kind != app.presetKind {
+            preset?.removeFromSuperview()
+            preset = app.makePresetView(area)
+            if let preset { addSubview(preset) }
+        }
+        if let preset, preset.frame != area { preset.frame = area }
+    }
     private func placeMilkdrop(_ area: R) {
-        guard app.showsMilkdrop else {
+        placePreset(area)
+        guard app.showsMilkdrop, preset == nil else {
             milkdrop?.removeFromSuperview()
             milkdrop = nil
             return
@@ -739,7 +749,7 @@ final class ScopeView: Surface {
         titlebar("VISUALIZATION", "video")
         let area = R(9, 27, w - 18, h - 43)
         placeMilkdrop(area)
-        if milkdrop == nil {
+        if milkdrop == nil, preset == nil {
             ornament("visualizer", in: area) { drawScope(R(14.5, 31, w - 29, h - 48)) }
         }
         hit("visual", R(0, 21.5, w, h - 21.5))

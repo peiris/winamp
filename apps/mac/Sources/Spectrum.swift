@@ -12,6 +12,16 @@ final class Spectrum {
     ]
     // Low bands are narrower than a short window can resolve, high bands need its speed.
     private static let split = 8
+    // Winamp 2.95 groups the 576 lines below half of 44.1 kHz into 75 bands, shows one twice to fill 76 columns,
+    // and reads each as a linear level that weighs more toward the treble. The numbers are from MacAmp's study of in_mp3.
+    static let classicBands = 76
+    private static let classicEdges = [
+        0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 15, 16, 18, 20, 21, 23, 25, 27, 29, 31, 33, 36, 38, 41, 43, 46, 48, 51,
+        54, 57, 60, 64, 67, 71, 74, 78, 82, 86, 91, 95, 100, 105, 109, 115, 120, 126, 131, 137, 144, 150, 157, 164,
+        171, 178, 186, 194, 203, 211, 220, 230, 239, 250, 260, 271, 282, 294, 306, 319, 332, 345, 360, 374, 389, 576,
+    ]
+    private static let classicRows: Float = 16
+    private static let classicTop: Float = 15.0 / 16
 
     private final class Transform {
         let count: Int
@@ -56,6 +66,22 @@ final class Spectrum {
             }
             return sum * scale
         }
+        func classic(into rows: inout [Float], rate: Double, gain: Float) {
+            let binsPerLine = 22050.0 / 576 * Double(count) / rate
+            // Noise of the same loudness reads 0.0369 in a line and 0.886 * sqrt(6 / count) in a bin.
+            let toLine = Float(0.0369 / (0.886 * (6 / Double(count)).squareRoot()))
+            let edges = Spectrum.classicEdges
+            for band in 0..<edges.count - 1 {
+                let low = max(1, Int(Double(edges[band]) * binsPerLine))
+                let high = min(real.count, max(low + 1, Int(Double(edges[band + 1]) * binsPerLine)))
+                guard high > low else { continue }
+                var sum: Float = 0
+                for k in low..<high { sum += (real[k] * real[k] + imag[k] * imag[k]).squareRoot() }
+                let level = sum / Float(high - low) * 2 / Float(count) * gain
+                let weight = (Float(band) * 12 + Float(edges[band + 1] - edges[band])) * 7.5e-5 * 32768 * toLine
+                if level.isFinite { rows[band] = max(rows[band], min(255, level * weight)) }
+            }
+        }
         func density(at frequency: Double, rate: Double) -> Float {
             let place = max(1, min(Double(real.count - 2), frequency * Double(count) / rate))
             let k = Int(place)
@@ -72,6 +98,13 @@ final class Spectrum {
     private var hold = [Double](repeating: 0, count: bands)
     private(set) var levels = [Float](repeating: 0, count: bands)
     private(set) var peaks = [Float](repeating: 0, count: bands)
+    private var classicNow = [Float](repeating: 0, count: classicBands)
+    private var classicHold = [Double](repeating: 0, count: classicBands)
+    private var classicBarHold = [Double](repeating: 0, count: bands)
+    private(set) var classic = [Float](repeating: 0, count: classicBands)
+    private(set) var classicPeaks = [Float](repeating: 0, count: classicBands)
+    private(set) var classicBars = [Float](repeating: 0, count: bands)
+    private(set) var classicBarPeaks = [Float](repeating: 0, count: bands)
     private(set) var wave = [Float](repeating: 0, count: 512)
     private var shown = [Float](repeating: 0, count: 512)
     private var match = [Float](repeating: 0, count: 768)
@@ -82,8 +115,6 @@ final class Spectrum {
     var isDetailed = false
     private(set) var fine = [[Float]](repeating: [Float](repeating: 0, count: detail), count: 2)
     private(set) var sides = [[Float]](repeating: [Float](repeating: 0, count: detail), count: 2)
-    private(set) var finePeaks = [Float](repeating: 0, count: detail)
-    private var fineHold = [Double](repeating: 0, count: detail)
     private var finePowers = [[Float]](repeating: [Float](repeating: 0, count: detail), count: 2)
     private static let edges = (0...detail).map { 25 * pow(18000.0 / 25, Double($0) / Double(detail)) }
 
@@ -142,6 +173,7 @@ final class Spectrum {
             // Mixing left and right would hide phase-inverted stereo, so show the stronger one.
             if power.isFinite { strongest[i] = max(strongest[i], power) }
         }
+        if bands.lowerBound > 0 { transform.classic(into: &classicNow, rate: rate, gain: gain) }
         guard isDetailed else { return }
         for side in both ? [0, 1] : [side] {
             analyzeDetail(transform, side: side, below: bands.lowerBound == 0, rate: rate, gain: gain)
@@ -174,14 +206,18 @@ final class Spectrum {
             levels[i] = 0
             peaks[i] = 0
             hold[i] = 0
+            classicBars[i] = 0
+            classicBarPeaks[i] = 0
+            classicBarHold[i] = 0
+        }
+        for i in classic.indices {
+            classic[i] = 0
+            classicPeaks[i] = 0
+            classicHold[i] = 0
         }
         for i in wave.indices {
             wave[i] = 0
             shown[i] = 0
-        }
-        for i in 0..<Self.detail {
-            finePeaks[i] = 0
-            fineHold[i] = 0
         }
         for side in 0..<2 {
             for i in 0..<Self.detail {
@@ -198,6 +234,7 @@ final class Spectrum {
         measured = false
         wavePower = 0
         for i in powers.indices { powers[i] = 0 }
+        for i in classicNow.indices { classicNow[i] = 0 }
         if isDetailed { for side in 0..<2 { for i in 0..<Self.detail { finePowers[side][i] = 0 } } }
         measure(input, at: time, gain: mix)
         measure(outgoing, at: nil, gain: 1 - mix)
@@ -209,13 +246,25 @@ final class Spectrum {
         shown = wave
         for i in levels.indices { levels[i] = fallen(levels[i], powers[i], step) }
         lift(&peaks, &hold, over: levels, step)
+        classicNow[Self.classicBands - 1] = classicNow[Self.classicBands - 2]
+        let drop = Float(step) * 2.6 * fall
+        for i in classic.indices {
+            classic[i] = max(min(Self.classicTop, classicNow[i] / Self.classicRows), classic[i] - drop)
+        }
+        lift(&classicPeaks, &classicHold, over: classic, step)
+        // A bar is the average of the bands it covers, as four of Winamp's make one of its 19.
+        for i in classicBars.indices {
+            let group = classicNow[(i * Self.classicBands / Self.bands)..<((i + 1) * Self.classicBands / Self.bands)]
+            let rows = group.reduce(0, +) / Float(group.count)
+            classicBars[i] = max(min(Self.classicTop, rows / Self.classicRows), classicBars[i] - drop)
+        }
+        lift(&classicBarPeaks, &classicBarHold, over: classicBars, step)
         guard isDetailed else { return }
         for side in 0..<2 {
             for i in 0..<Self.detail {
                 fine[side][i] = fallen(fine[side][i], finePowers[side][i], step)
             }
         }
-        lift(&finePeaks, &fineHold, over: zip(fine[0], fine[1]).map(max), step)
     }
     private func fallen(_ old: Float, _ power: Float, _ step: Double) -> Float {
         let level = 1 - 10 * log10(max(1e-12, power)) / Self.floor

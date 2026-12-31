@@ -89,7 +89,7 @@ enum Shortcuts {
     ]
     static let common = [
         "F1": "help", "Ctrl+F1": "about", "Ctrl+F4": "close", "Ctrl+W": "shade", "Ctrl+D": "doubleSize",
-        "Ctrl+T": "time", "Alt+W": "main", "Alt+E": "pl", "Alt+G": "equalizer", "Alt+V": "video",
+        "Ctrl+T": "time", "Alt+W": "main", "Alt+E": "pl", "Alt+G": "equalizer", "Alt+V": "video", "Alt+T": "browser",
         "Alt+L": "ml",
         "Ctrl+Tab": "cycle", "Ctrl+Shift+Tab": "cycleBack", "Alt+S": "themes", "Ctrl+P": "preferences",
         "Alt+F": "system", "Alt+K": "visualSettings", "Ctrl+K": "visualSettings",

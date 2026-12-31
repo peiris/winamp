@@ -23,6 +23,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let lib = AmpWindow("Media Library", NSSize(width: startWidth, height: 419))
     let list = AmpWindow("Playlist Editor", NSSize(width: startWidth, height: 318))
     let video = AmpWindow("Video", VideoView.normalSize)
+    let browser = AmpWindow("Minibrowser", NSSize(width: 560, height: 420))
+    lazy var pages = BrowserView(frame: R(0, 0, 560, 420))
+    let plugins = PluginHost()
     let player = PlayerView(frame: .zero)
     let library = LibraryView(queue: false)
     let playlist = LibraryView(queue: true)
@@ -88,6 +91,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let secondary = CommandLine.arguments.contains("--secondary")
     var isMinimized = false
     var fadeTimer: Timer?
+    var ramping: Timer?
+    var ripping: URL?
+    var fadeLevel: Float = 1
+    var seamless = false
     var displacedLibrary: (P, P)?
     var lastDisplayTime = Date.distantPast
     var lastIdleTitle: String?
@@ -110,6 +117,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let restored = try? JSONDecoder.saved.decode(Settings.self, from: data)
         {
             prefs = restored
+            AudioOutput.chosen = prefs.outputDevice
+            Deck.trimsSilence = prefs.trimSilence == true
             prefs.migratePlayerScale()
             prefs.migrateMainWindowTitle()
         } else {
@@ -192,6 +201,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return self.key(event) ? nil : event
         }
         refresh()
+        if !testing { AudioCD.watch { [weak self] in self?.refresh() } }
+        if !testing { plugins.reload() }
         restorePlayback()
         if prefs.showLibrary { lib.orderFront(nil) }
         if prefs.showPlaylist {
@@ -205,7 +216,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pendingURLs = []
         }
         if let problem { flash("Skin: " + problem, seconds: 8) }
-        let timer = Timer(timeInterval: 1.0 / 40, repeats: true) { _ in self.tick() }
+        let timer = Timer(timeInterval: 1.0 / 40, repeats: true) { _ in
+            self.tick()
+            self.plugins.tick()
+        }
         RunLoop.main.add(timer, forMode: .common)
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { _ in self.save() }
         #if CHECKS

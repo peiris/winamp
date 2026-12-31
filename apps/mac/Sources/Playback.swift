@@ -13,7 +13,9 @@ extension App {
     private func setStreamVolume(_ volume: Float) {
         if let stream { streamSamples?.setVolume(volume, of: stream) }
     }
-    var visualsRunning: Bool { fullscreen != nil || (scope.milkdrop.map { !$0.isHidden } ?? false && video.isVisible) }
+    var visualsRunning: Bool {
+        fullscreen != nil || ((scope.milkdrop.map { !$0.isHidden } ?? false || scope.preset != nil) && video.isVisible)
+    }
     func changeVolume(_ value: Int) {
         prefs.volume = min(100, max(0, value))
         prefs.muted = false
@@ -21,10 +23,10 @@ extension App {
         flash(appleMusic.isStreaming ? Self.fixedVolume : "Volume: \(prefs.volume)%")
     }
     func applyVolume() {
-        let progress = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
-        deck?.node.volume = gain * progress
-        setStreamVolume(streamGain)
-        outgoing?.node.volume = gain * (1 - progress)
+        let progress = outgoing == nil || seamless ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
+        deck?.node.volume = gain * progress * fadeLevel
+        setStreamVolume(streamGain * fadeLevel)
+        outgoing?.node.volume = seamless ? gain : gain * (1 - progress)
     }
     static let fixedVolume = "Apple Music plays at the Mac’s volume"
     func isFixed(_ control: String) -> Bool {
@@ -118,7 +120,7 @@ extension App {
         status = .paused
     }
     func playAt(_ index: Int, keepOrder: Bool = false, crossfade: Bool = false, from position: Double? = nil,
-        advancing step: (delta: Int, automatic: Bool)? = nil, savedOnly: Bool = false
+        advancing step: (delta: Int, automatic: Bool)? = nil, savedOnly: Bool = false, handover: AVAudioTime? = nil
     ) {
         guard prefs.queue.tracks.indices.contains(index) else { return }
         if crossfade {
@@ -192,7 +194,7 @@ extension App {
             return
         }
         do {
-            begin(try Deck(saved, pictures: !testing), track, from: position, crossfade: crossfade)
+            begin(try Deck(saved, pictures: !testing), track, from: position, crossfade: crossfade, handover: handover)
         } catch { failed(error.localizedDescription) }
     }
     private func playAppleMusic(_ song: AppleMusicSong, _ track: Track, from position: Double) {
@@ -245,15 +247,19 @@ extension App {
         "mp3", "m4a", "aac", "wav", "flac", "aif", "aiff", "mp4", "m4v", "mov", "m3u8",
     ]
 
-    private func begin(_ audio: Deck, _ track: Track, from position: Double?, crossfade: Bool = false) {
+    private func begin(
+        _ audio: Deck, _ track: Track, from position: Double?, crossfade: Bool = false, handover: AVAudioTime? = nil
+    ) {
         deck = audio
+        seamless = crossfade && handover != nil
+        audio.startAt = handover
         duration = audio.duration
         if prefs.autoEQ, let gains = prefs.byTrack[track.location] {
             prefs.gains = gains
             prefs.eq = true
         }
         audio.configure(prefs, level: catalog.levelling(track))
-        audio.node.volume = crossfade ? 0 : gain
+        audio.node.volume = crossfade && !seamless ? 0 : gain
         audio.finished = { [weak self] in self?.next(1, automatic: true) }
         audio.titled = { [weak self, weak audio] title in
             guard let self, let audio, self.deck === audio else { return }
@@ -280,6 +286,7 @@ extension App {
         }
         metadata(track.title.hasPrefix("YouTube • ") ? known?.title ?? track.title : track.title)
         if !waiting { playing() }
+        if !crossfade, advancing?.automatic != true { fadeIn(prefs.fadeStart) }
     }
 
     // Tries each address in turn. The system player is the last resort for a single one.
@@ -450,8 +457,10 @@ extension App {
             streamTitles = titles
         }
         let p = AVPlayer(playerItem: item)
+        p.audioOutputDeviceUniqueID = AudioOutput.present?.uid
         stream = p
         setStreamVolume(streamGain)
+        if advancing?.automatic != true { fadeIn(prefs.fadeStart) }
         if usingHLS, let container = video.contentView as? VideoView {
             container.detach()
             container.movie.player = p
@@ -516,14 +525,17 @@ extension App {
                 return
             }
             if deck != nil { playing() } else { status = stream == nil ? .loading : .playing }
+            if fadeLevel < 1 { ramp(to: 1) }
         case .playing, .loading:
-            deck?.pause()
-            outgoing?.pause()
-            stream?.pause()
-            appleMusic.pause()
-            status = .paused
-            spectrum.reset()
-            scope.needsDisplay = true
+            fadeOut(prefs.fadePause) {
+                self.deck?.pause()
+                self.outgoing?.pause()
+                self.stream?.pause()
+                self.appleMusic.pause()
+                self.status = .paused
+                self.spectrum.reset()
+                self.scope.needsDisplay = true
+            }
         case .stopped: break
         }
     }
@@ -560,10 +572,12 @@ extension App {
         mediaKeys.cancelScan()
         fadeTimer?.invalidate()
         fadeTimer = nil
+        settleFade()
         generation += 1
         if !keepTail {
             outgoing?.stop()
             outgoing = nil
+            seamless = false
         }
         deck?.stop()
         deck = nil
@@ -616,7 +630,8 @@ extension App {
         let value = min(duration, max(time, 0))
         outgoing?.stop()
         outgoing = nil
-        deck?.node.volume = gain
+        seamless = false
+        applyVolume()
         deck?.seek(value, playing: status == .playing)
         streamSamples?.clear()
         spectrum.reset()
@@ -626,6 +641,7 @@ extension App {
         )
         appleMusic.seek(value)
         elapsed = value
+        if status == .playing { fadeIn(prefs.fadeSeek) }
         mediaKeys.update(afterSeek: true)
     }
     func tick() {
@@ -633,7 +649,13 @@ extension App {
         refreshSkin()
         if let d = deck, status == .playing {
             elapsed = d.elapsed
-            if let other = outgoing {
+            if seamless, let other = outgoing {
+                if elapsed > 0.5 {
+                    other.stop()
+                    outgoing = nil
+                    seamless = false
+                }
+            } else if let other = outgoing {
                 let factor = min(1, Float(elapsed) / Float(prefs.fadeSeconds))
                 d.node.volume = gain * factor
                 other.node.volume = gain * (1 - factor)
@@ -652,6 +674,9 @@ extension App {
                     prefs.queue = nextQueue
                     playAt(nextQueue.index, keepOrder: true, crossfade: true)
                 }
+            } else {
+                fadeTail()
+                joinNext(after: d)
             }
         }
         if let p = stream {
@@ -697,7 +722,7 @@ extension App {
                 spectrum.fall = Settings.barFalls[prefs.barFall ?? 2]
                 spectrum.peakFall = Settings.peakFalls[prefs.peakFall ?? 2]
                 spectrum.isDetailed = visualsRunning || prefs.thinBands == true
-                let mix = outgoing == nil ? 1 : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
+                let mix = outgoing == nil ? 1 : seamless ? (elapsed > 0 ? 1 : 0) : min(1, max(0, Float(elapsed) / Float(prefs.fadeSeconds)))
                 spectrum.update(
                     input: deck?.samples ?? streamSamples, at: stream == nil ? nil : elapsed,
                     outgoing: outgoing?.samples, mix: mix, step: min(0.1, CACurrentMediaTime() - measuredAt))

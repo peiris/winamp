@@ -151,6 +151,17 @@ struct Settings: Codable {
     var skinSizes: [String: String]?
     var skinSounds: Bool?
     var evenVolume: Bool?
+    var outputDevice: String?
+    var enabledPlugins: [String]?
+    var pluginData: [String: [String: String]]?
+    var visualEngine: String?
+    var visualPreset: String?
+    var fadeStart: Bool?
+    var fadePause: Bool?
+    var fadeSeek: Bool?
+    var fadeEnd: Bool?
+    var fadeLength: Int?
+    var trimSilence: Bool?
     var manualAdvance: Bool?
     var quietSongs: Bool?
     var milkdrop: Bool?
@@ -231,7 +242,7 @@ enum Playlist {
                 title = fields.dropFirst().first.map(String.init)
                 continue
             }
-            if line.hasPrefix("#") { continue }
+            if line.hasPrefix("#"), !isFile(line, beside: file) { continue }
             if file.pathExtension.lowercased() == "pls" {
                 let pair = line.split(separator: "=", maxSplits: 1)
                 guard pair.count == 2, pair[0].lowercased().hasPrefix("file") else { continue }
@@ -258,14 +269,25 @@ enum Playlist {
         }
         let folder = list.deletingLastPathComponent()
         var line = line
-        if line.contains("\\"),
-            !FileManager.default.fileExists(atPath: URL(fileURLWithPath: line, relativeTo: folder).path)
-        {
+        if line.contains("\\"), !isFile(line, beside: list) {
             line = line.replacingOccurrences(of: "\\", with: "/")
+            if line.dropFirst().first == ":", line.first?.isLetter == true { line.removeFirst(2) }
         }
-        let url =
-            line.hasPrefix("file://") ? URL(string: line) : URL(fileURLWithPath: line, relativeTo: folder).absoluteURL
-        return url.flatMap { $0.isFileURL && isMedia($0) ? $0 : nil }
+        if line.hasPrefix("file://") { return URL(string: line).flatMap { $0.isFileURL && isMedia($0) ? $0 : nil } }
+        var url = URL(fileURLWithPath: line, relativeTo: folder).standardizedFileURL
+        // Winamp wrote \Music\Song.mp3 for a file on the playlist's own drive.
+        if line.hasPrefix("/"), !FileManager.default.fileExists(atPath: url.path),
+            let volume = try? list.resourceValues(forKeys: [.volumeURLKey]).volume, volume.path != "/"
+        {
+            let moved = volume.appendingPathComponent(line).standardizedFileURL
+            if FileManager.default.fileExists(atPath: moved.path) { url = moved }
+        }
+        return isMedia(url) ? url : nil
+    }
+    private static func isFile(_ line: String, beside list: URL) -> Bool {
+        list.isFileURL
+            && FileManager.default.fileExists(
+                atPath: URL(fileURLWithPath: line, relativeTo: list.deletingLastPathComponent()).path)
     }
     static func read(_ url: URL) -> [Track] {
         if !url.isFileURL { return Track.link(url.absoluteString).map { [$0] } ?? [] }
@@ -318,8 +340,11 @@ enum Playlist {
     }
     // Winamp saves .m3u and .pls files in the Windows ANSI code page.
     static func text(_ data: Data) -> String {
-        String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252)
-            ?? String(decoding: data, as: UTF8.self)
+        let wide = data.starts(with: [0xff, 0xfe]) || data.starts(with: [0xfe, 0xff])
+        let text =
+            (wide ? String(data: data, encoding: .utf16) : nil) ?? String(data: data, encoding: .utf8)
+            ?? String(data: data, encoding: .windowsCP1252) ?? String(decoding: data, as: UTF8.self)
+        return text.hasPrefix("\u{feff}") ? String(text.dropFirst()) : text
     }
     static func write(_ tracks: [Track]) -> String {
         "#EXTM3U\n"

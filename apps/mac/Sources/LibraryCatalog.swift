@@ -27,7 +27,7 @@ extension LibraryView {
         tree.lazy.flatMap { [($0.id, $0.name)] + $0.items.map { ($0.id, $0.name) } }.first { $0.0 == id }?.1 ?? id
     }
     func plays(all section: String) -> Bool {
-        ["playlist:", "smart:", "music:"].contains { section.hasPrefix($0) } || showingAppleMusicResults
+        ["playlist:", "smart:", "music:", "cd:"].contains { section.hasPrefix($0) } || showingAppleMusicResults
     }
 
     var tree: [(id: String, name: String, items: [(id: String, name: String)])] {
@@ -35,7 +35,10 @@ extension LibraryView {
         let local = [
             "Audio", "Offline", "Most Played", "Recently Added", "Recently Played", "Never Played", "Top Rated",
         ].map { (id: $0, name: $0) }
-        return [
+        let discs = AudioCD.discs.map { (id: "cd:" + $0.path, name: $0.lastPathComponent) }
+        let cd: [(id: String, name: String, items: [(id: String, name: String)])] =
+            discs.isEmpty ? [] : [("Audio CD", "Audio CD", discs)]
+        return cd + [
             ("Online Media", "Online Media", ["YouTube", AppleMusic.section, "Radio Browser", "SHOUTcast"].map { (id: $0, name: $0) }),
             ("Local Library", "Local Library", local + store.smart.map { (id: "smart:" + $0.id, name: $0.name) }),
             (
@@ -104,6 +107,7 @@ extension LibraryView {
         if isAppleMusic { return app.appleMusic.tracks(in: section) }
         if let i = savedPlaylist { return catalog.store.playlists[i].tracks }
         if let podcast { return podcast.episodes }
+        if section.hasPrefix("cd:") { return AudioCD.tracks(on: URL(fileURLWithPath: String(section.dropFirst(3)))) }
         if section == "Podcasts" {
             return podcastResults ?? catalog.store.podcasts.map { Track($0.feed, title: $0.title) }
         }

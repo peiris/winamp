@@ -14,6 +14,7 @@ extension App {
         else { return false }
         sound.stop()
         sound.volume = Float(prefs.volume) / 100
+        sound.playbackDeviceIdentifier = AudioOutput.present?.uid
         return sound.play()
     }
 }

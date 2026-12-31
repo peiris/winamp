@@ -10,6 +10,7 @@ final class FullscreenWindow: NSWindow {
     private weak var film: Movie?
     private var screenLayer: AVSampleBufferDisplayLayer?
     private var visual: MilkdropView?
+    private(set) var preset: (any PresetView)?
     private var idle: Timer?
     private var follower: Timer?
 
@@ -32,6 +33,10 @@ final class FullscreenWindow: NSWindow {
             canvas.layer?.addSublayer(layer)
             movie = layer
             follower = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in self?.follow() }
+        } else if let view = app.makePresetView(canvas.bounds) {
+            view.autoresizingMask = [.width, .height]
+            canvas.addSubview(view)
+            preset = view
         } else {
             let view = MilkdropView(frame: canvas.bounds)
             view.autoresizingMask = [.width, .height]

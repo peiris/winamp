@@ -103,7 +103,7 @@ Click **ON** or the LCD's **EQ** indicator to toggle the equalizer. Drag the pre
 
 | Source | EQ and balance | AUTO and crossfade | Visualization |
 | --- | --- | --- | --- |
-| Local file | Ten bands, preamp and stereo balance | AUTO recalls gains by file. Crossfade overlaps adjacent local tracks. | Live FFT or waveform |
+| Local file | Ten bands, preamp and stereo balance | AUTO recalls gains by file. Crossfade overlaps adjacent local tracks. With crossfade off, the next local song follows without a gap. | Live FFT or waveform |
 | Radio and TV | Ten bands, preamp and balance, except on the few stations whose samples macOS doesn’t supply. | Unavailable | Live when sample data is available |
 | YouTube Music | Ten bands, preamp and balance with compatible AAC audio | Unavailable | Live FFT or waveform when samples are available |
 
@@ -117,6 +117,26 @@ Choose them under **Options → Visualization**, or right-click the picture in t
 - **Oscilloscope Options** draws the waveform as lines, dots or solid.
 - **Winamp Classics** has eleven visualizations modeled on the ones that came with Winamp: Random Intelligent Visualization, Scrolling Voiceprint, Spectrum and Voiceprint, Spectrum and Oscilloscope, Stereo Voiceprint, Dot Fountain, Dot Plane, 3D Spectrum, VU Meters, Trippy Picture and Superscope. They are new versions, and AVS or MilkDrop preset files don't load.
 - **Milkdrop** has its own scenes, and a skin can bring more visualizations.
+- **MilkDrop Presets** plays real `.milk` presets through projectM. Choose **Open Presets Folder** and put a preset pack there, such as [Cream of the Crop](https://github.com/projectM-visualizer/presets-cream-of-the-crop). With no presets it shows projectM's own picture.
+- **AVS Presets** plays Advanced Visualization Studio `.avs` presets, starting with the ones from the Winamp release. Presets that use Convolution, Texer II or Render/Text lack those effects.
+
+Both kinds move to another preset every 30 seconds while music plays. **Next Scene** steps through them by hand.
+
+### Output, fading and CDs
+
+**Options → Audio Output** sends the sound to one device while the Mac keeps using another. **System Default** follows the Mac again. If the device is unplugged, the player uses the system default until it returns.
+
+**Options → Fading** fades the sound in on start, on pause and stop, after seeking and at the end of a song, each on its own switch and all with the one length chosen below them. **Remove Silence Around Songs** skips silence quieter than −60 dB in the first and last ten seconds of a local file.
+
+An audio CD appears in the Media Library under **Audio CD**. Play it from there, or choose **File → Audio CD** to rip it to FLAC, Apple Lossless, AAC, WAV or AIFF in `~/Music/Winamp`. Track names come from the disc as macOS shows it.
+
+### Minibrowser
+
+**View → Minibrowser** or **Option–T** opens a small browser. Type an address or a search in its field. A clicked link to a song, a station or a playlist plays in Winamp. It keeps no history or cookies after you quit.
+
+### Plug-ins
+
+**Options → Plug-ins** lists the plug-ins in `~/Library/Application Support/winamp/Plugins`. Each one is off until you turn it on, and the confirmation names the web addresses it may reach. Three come with the app: Sleep Timer, Effects and ListenBrainz. See the [plug-in guide](PLUGINS.md) to write one.
 
 ## Build and test
 
@@ -181,6 +201,7 @@ The [Icon Composer document](Assets/AppIcon.icon) uses the same midnight backgro
 - Old skins are enlarged with the `realesr-animevideov3` model, and a version trained further on generated player artwork, from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) by Xintao Wang and others. The [BSD 3-Clause license](Assets/Real-ESRGAN-License.txt) is included.
 - The [Radio Browser API](https://docs.radio-browser.info/) and the [SHOUTcast directory](https://directory.shoutcast.com/) supply station listings. No station audio is bundled.
 - Formats that macOS can’t read, and NSV video, play through [FFmpeg](https://ffmpeg.org/) (LGPL 2.1 or later), [libopenmpt](https://lib.openmpt.org/) (BSD) and [Game_Music_Emu](https://github.com/libgme/game-music-emu) (LGPL 2.1 or later). They live in one replaceable library, `Contents/Frameworks/libcodecs.dylib`, and the app carries their licenses in `Codecs-License.txt`.
+- MilkDrop presets play through [projectM](https://github.com/projectM-visualizer/projectm) 4.1.8 (LGPL 2.1), a separate replaceable library at `Contents/Frameworks/libprojectm.dylib`. AVS presets play through Nullsoft's Advanced Visualization Studio 2.81d (BSD), built from the copy that [MacAmp](https://github.com/alexrel/macamp) (MIT) patched for macOS. The analyzer's band table and the AVS presets also come from MacAmp. The app carries the licenses in `projectM-License.txt` and `AVS-License.txt`.
 - Updates arrive through [Sparkle](https://sparkle-project.org/) (MIT). They are signed with the private key that Sparkle’s `generate_keys` keeps in the login keychain, and the app refuses any other. Without that key, installed copies can’t be updated, so back it up with `.build/sparkle/bin/generate_keys -x <file>`.
 
-This implements the main player and common library workflows. It does not implement Windows plug-ins, device synchronization, CD ripping, the original online services, every Windows preference, or every legacy menu and skin variation.
+This implements the main player and common library workflows. It does not load Windows plug-in files, synchronize devices, or implement the original online services, every Windows preference, or every legacy menu and skin variation.

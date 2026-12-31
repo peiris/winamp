@@ -1,0 +1,7 @@
+{
+  "name": "ListenBrainz",
+  "version": "1.0",
+  "author": "Winamp for Mac",
+  "about": "Sends the songs you play to your ListenBrainz profile. Choose Set User Token first.",
+  "hosts": ["api.listenbrainz.org"]
+}

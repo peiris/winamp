@@ -165,11 +165,22 @@ extension App: NSMenuDelegate {
             line()
             item("Add Files to Library…", "addFiles")
             sub("Watch Folders")
+            if !AudioCD.discs.isEmpty { sub("Audio CD") }
             item("Add Podcast…", "newPodcast")
             item("Open Playlist…", "load")
             item("Save Playlist…", "save", "s")
             line()
             item("Close Window", "close", "w")
+        case "Audio CD":
+            for disc in AudioCD.discs {
+                let name = disc.lastPathComponent
+                item("Play " + name, "cdPlay:" + disc.path)
+                for format in AudioCD.formats {
+                    item("Rip \(name) to \(format.name)", "cdRip:\(format.id):" + disc.path, enabled: ripping == nil)
+                }
+                line()
+            }
+            item("Stop Ripping", "cdStop", enabled: ripping != nil)
         case "Watch Folders":
             item("Add Folder to Watch…", "watchFolder")
             item("Check for New Songs", "rescan", enabled: !catalog.store.folders.isEmpty)
@@ -201,6 +212,7 @@ extension App: NSMenuDelegate {
             item("Media Library", "ml", on: lib.isVisible)
             item("Playlist Editor", "pl", on: list.isVisible)
             item("Video / Visualization", "video", on: video.isVisible)
+            item("Minibrowser", "browser", on: browser.isVisible)
             item(
                 "Configuration Drawer", "config", on: prefs.showEQ && player.canOpenDrawer,
                 enabled: player.canOpenDrawer)
@@ -256,6 +268,9 @@ extension App: NSMenuDelegate {
             item("Time Remaining", "time", on: prefs.remaining)
             item("Even Volume", "evenVolume", on: prefs.evenVolume == true)
             item("Song Notifications", "notifications", on: prefs.quietSongs != true)
+            sub("Audio Output")
+            sub("Fading")
+            sub("Plug-ins")
             sub("Skins")
             sub("Scaling")
             sub("Visualization")
@@ -273,6 +288,30 @@ extension App: NSMenuDelegate {
             item("Pick a Part", "pickPart", on: inspector.isOn)
             if !SkinTheme.current.sounds.isEmpty { item("Skin Sounds", "skinSounds", on: skinSounds) }
             item("Open Skins Folder", "skinsFolder")
+        case "Plug-ins":
+            for plugin in plugins.all {
+                item(plugin.info.name, "plugin:" + plugin.id, on: plugins.isEnabled(plugin))
+                for (i, title) in plugin.items.enumerated() { item("    " + title, "pluginItem:\(i):" + plugin.id) }
+            }
+            if !plugins.all.isEmpty { line() }
+            item("Reload Plug-ins", "pluginsReload")
+            item("Open Plug-ins Folder", "pluginsFolder")
+        case "Fading":
+            item("Fade In on Start", "fadeStart", on: prefs.fadeStart == true)
+            item("Fade on Pause and Stop", "fadePause", on: prefs.fadePause == true)
+            item("Fade In after Seeking", "fadeSeek", on: prefs.fadeSeek == true)
+            item("Fade Out at End of Song", "fadeEnd", on: prefs.fadeEnd == true)
+            line()
+            for length in Self.fadeLengths {
+                item("\(length) ms", "fadeLength:\(length)", on: (prefs.fadeLength ?? 333) == length)
+            }
+            line()
+            item("Remove Silence Around Songs", "trimSilence", on: prefs.trimSilence == true)
+        case "Audio Output":
+            let chosen = AudioOutput.present?.uid
+            item("System Default", "output:", on: chosen == nil)
+            line()
+            for device in AudioOutput.devices() { item(device.name, "output:" + device.uid, on: chosen == device.uid) }
         case "Scaling":
             for (i, value) in Settings.scales.enumerated() {
                 item("\(Settings.scalePercentages[i])%", "scale\(i)", on: prefs.scale == value)
@@ -293,6 +332,8 @@ extension App: NSMenuDelegate {
                 item("Next Scene", "nextScene", enabled: showsMilkdrop || fullscreen != nil)
                 sub("Scenes")
             }
+            line()
+            for kind in PresetKind.allCases { sub(kind.title + " Presets") }
             item("Fullscreen", "fullscreen", on: fullscreen != nil)
         case "Analyzer Options":
             for (title, id) in [("Normal", ""), ("Fire", "fire"), ("Line", "line")] {
@@ -313,6 +354,17 @@ extension App: NSMenuDelegate {
             for (title, id) in [("Lines", ""), ("Dots", "dots"), ("Solid", "solid")] {
                 item(title, "scopeStyle:" + id, on: prefs.scopeStyle ?? "" == id)
             }
+        case "MilkDrop Presets", "AVS Presets":
+            let kind = name == "AVS Presets" ? PresetKind.avs : .milkdrop
+            let files = kind.files
+            let shown = presetKind == kind ? presetFile : nil
+            if files.isEmpty && kind == .milkdrop {
+                item("projectM", "preset:milkdrop:", on: presetKind == kind)
+            }
+            for file in files.prefix(400) { item(kind.name(file), "preset:\(kind.rawValue):" + file.path, on: shown == file) }
+            line()
+            item("Next Preset", "nextScene", enabled: presetKind == kind && files.count > 1)
+            item("Open Presets Folder", "presetFolder:" + kind.rawValue)
         case "Winamp Classics":
             for (i, visual) in Self.classics.enumerated() {
                 item(visual.name, "classic:\(i)", on: skinVisual?.key == visual.key)
@@ -433,19 +485,33 @@ extension App: NSMenuDelegate {
             updateEQ()
             catalog.measureAll()
             flash(prefs.evenVolume == true ? "Even volume on" : "Even volume off")
+        case "cdStop": ripping = nil
+        case "browser": toggleBrowser()
+        case "pluginsReload": plugins.reload()
+        case "pluginsFolder": NSWorkspace.shared.open(plugins.folder)
+        case "fadeStart": prefs.fadeStart = prefs.fadeStart != true
+        case "fadePause": prefs.fadePause = prefs.fadePause != true
+        case "fadeSeek": prefs.fadeSeek = prefs.fadeSeek != true
+        case "fadeEnd": prefs.fadeEnd = prefs.fadeEnd != true
+        case "trimSilence":
+            prefs.trimSilence = prefs.trimSilence != true
+            Deck.trimsSilence = prefs.trimSilence == true
         case "notifications": prefs.quietSongs = prefs.quietSongs != true
         case "browsing":
             catalog.store.browsing.toggle()
             library.chosen = [nil, nil]
         case "details": catalog.store.details.toggle()
         case "milkdrop":
+            leavePresets()
             prefs.milkdrop = !(showsMilkdrop && skinVisual == nil && video.isVisible)
             skinScene = nil
             prefs.classic = nil
             if !video.isVisible { showVideo() }
             scope.needsDisplay = true
         case "nextScene":
-            if let skinScene, SkinTheme.current.visualizers.indices.contains(skinScene) {
+            if presetKind != nil {
+                nextPreset()
+            } else if let skinScene, SkinTheme.current.visualizers.indices.contains(skinScene) {
                 chooseVisual((skinScene + 1) % SkinTheme.current.visualizers.count)
             } else if let index = Self.classics.firstIndex(where: { $0.file == prefs.classic }) {
                 chooseClassic((index + 1) % Self.classics.count)
@@ -551,7 +617,7 @@ extension App: NSMenuDelegate {
         case "play": play()
         case "pause": pause()
         case "playPause": playPause()
-        case "stop": stop()
+        case "stop": stopPressed()
         case "after":
             stopAfter.toggle()
             flash(stopAfter ? "Stop after current" : "Continuous playback")
@@ -773,6 +839,27 @@ extension App: NSMenuDelegate {
                 showScene(i)
                 if !video.isVisible && fullscreen == nil { showVideo() }
             }
+            if id.hasPrefix("plugin:") { plugins.toggle(String(id.dropFirst(7))) }
+            if id.hasPrefix("pluginItem:") {
+                let parts = id.dropFirst(11).split(separator: ":", maxSplits: 1).map(String.init)
+                if parts.count == 2, let index = Int(parts[0]) { plugins.choose(parts[1], index) }
+            }
+            if id.hasPrefix("preset:") {
+                let parts = id.dropFirst(7).split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+                if parts.count == 2, let kind = PresetKind(rawValue: parts[0]) {
+                    showPreset(kind, parts[1].isEmpty ? nil : URL(fileURLWithPath: parts[1]))
+                }
+            }
+            if id.hasPrefix("presetFolder:"), let kind = PresetKind(rawValue: String(id.dropFirst(13))) {
+                NSWorkspace.shared.open(kind.folder)
+            }
+            if id.hasPrefix("cdPlay:") { playDisc(URL(fileURLWithPath: String(id.dropFirst(7)))) }
+            if id.hasPrefix("cdRip:") {
+                let parts = id.dropFirst(6).split(separator: ":", maxSplits: 1).map(String.init)
+                if parts.count == 2 { ripDisc(URL(fileURLWithPath: parts[1]), as: parts[0]) }
+            }
+            if id.hasPrefix("fadeLength:") { prefs.fadeLength = Int(id.dropFirst(11)) }
+            if id.hasPrefix("output:") { setOutput(id.count == 7 ? nil : String(id.dropFirst(7))) }
             if id.hasPrefix("unwatch:") { catalog.removeFolder(String(id.dropFirst(8))) }
             if id.hasPrefix("stars:"), let stars = Int(id.dropFirst(6)) { catalog.rate(chosen, stars) }
             if id.hasPrefix("addTo:") { catalog.add(chosen, to: String(id.dropFirst(6))) }

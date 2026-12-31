@@ -398,15 +398,18 @@ extension App {
         scope.needsDisplay = true
     }
     func chooseVisual(_ index: Int?) {
+        leavePresets()
         skinScene = index
         announceVisual()
     }
     func chooseClassic(_ index: Int) {
+        leavePresets()
         skinScene = nil
         prefs.classic = Self.classics[index].file
         announceVisual()
     }
     func showScene(_ index: Int) {
+        leavePresets()
         skinScene = nil
         prefs.classic = nil
         prefs.milkdrop = true
@@ -414,6 +417,7 @@ extension App {
         scope.needsDisplay = true
     }
     func choosePlain(_ mode: Int) {
+        leavePresets()
         skinScene = nil
         prefs.classic = nil
         prefs.milkdrop = false

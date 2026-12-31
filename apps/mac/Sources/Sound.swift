@@ -159,6 +159,7 @@ final class SoundFeed {
     private var touched = false
     var finished: (() -> Void)?
     var titled: ((String) -> Void)?
+    var startAt: AVAudioTime?
     private static let block = 8192
     private var ahead: Int { Int(format.sampleRate * 3) }
     private var enough: Int { Int(format.sampleRate * (source.isLive ? 1.5 : 0.2)) }
@@ -231,7 +232,8 @@ final class SoundFeed {
     private func beginIfReady() {
         guard wanted, !running, left > 0, ended || left >= enough, node.engine?.isRunning == true else { return }
         running = true
-        node.play()
+        node.play(at: startAt)
+        startAt = nil
     }
     private func fill(_ now: Int) {
         while true {
