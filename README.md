@@ -16,6 +16,7 @@
 ### Play almost anything
 
 - **Your own music.** Drop files or folders on the player, or pick songs from the Music library on your Mac. It opens 76 kinds of files, from MP3 and FLAC to old game music.
+- **Apple Music.** Search the whole Apple Music catalog and play it in Winamp, along with the songs in your Music library. Songs from the catalog need an Apple Music subscription.
 - **YouTube.** Search for any song or video, or paste a link. No account needed.
 - **Internet radio.** Thousands of live stations, with 18 favorites ready to go.
 - **Video.** Movies and music videos open in their own window.
