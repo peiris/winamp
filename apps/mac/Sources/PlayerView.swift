@@ -213,6 +213,7 @@ final class PlayerView: Surface {
         app.resizeMain(width: max(App.startWidth, width) * app.prefs.scale)
     }
     override func scrollWheel(with event: NSEvent) {
+        if touch("wheel", target(point(event)), event) { return }
         guard event.scrollingDeltaY != 0 else { return }
         if showingThemes && themes.contains(point(event), in: self) {
             themes.scroll(event)

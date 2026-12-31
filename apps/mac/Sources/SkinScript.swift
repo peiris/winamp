@@ -15,7 +15,7 @@ final class SkinScript {
     ).map { unsafeBitCast($0, to: Limit.self) }
     private static let actions: Set<String> = [
         "previous", "play", "pause", "stop", "playPause", "next", "back", "forward", "shuffle", "repeat", "mute",
-        "playlist", "library", "video", "drawer", "shade", "eq", "autoEQ", "time", "visualization",
+        "playlist", "library", "video", "drawer", "shade", "eq", "autoEQ", "time", "visualization", "lyrics", "lyricsEarlier", "lyricsLater",
         "nextScene",
     ]
 
@@ -31,6 +31,8 @@ final class SkinScript {
         let keepsContent: Bool
         let epoch: Int
         let isCostly: Bool
+        // Its script can stay the same while the picture in it changes.
+        let hasPictures: Bool
         var uses = 0
         init(_ text: String, _ steps: [[Any]], isLive: Bool, keepsContent: Bool, epoch: Int) {
             self.text = text
@@ -39,7 +41,8 @@ final class SkinScript {
             self.keepsContent = keepsContent
             self.epoch = epoch
             let kinds = Set(steps.compactMap { $0.first as? String })
-            isCostly = kinds.contains("shadow") && !kinds.contains("image")
+            hasPictures = kinds.contains("video") || kinds.contains("visualizer")
+            isCostly = kinds.contains("shadow") && !kinds.contains("image") && !hasPictures
         }
     }
     // Quartz computes a shadow again each time it is drawn, which is far slower than showing a picture of it.
@@ -58,6 +61,7 @@ final class SkinScript {
     private var began = Date()
     private var running = true
     private var responding = false
+    private var warned = Set<String>()
 
     init?(_ theme: SkinTheme) {
         guard let text = theme.script, let context = JSContext(), let limit = Self.limit else { return nil }
@@ -78,6 +82,23 @@ final class SkinScript {
             return ceil((String(text.prefix(500)) as NSString).size(withAttributes: [.font: font]).width)
         }
         context.setObject(measure, forKeyedSubscript: "__measure" as NSString)
+        let place: @convention(block) (String, String) -> [String: Double]? = { window, name in
+            guard let window = SkinWindow(rawValue: window) else { return nil }
+            let views = [app.player, app.playlist, app.library, app.video.contentView as? Surface]
+            let view = views.compactMap { $0 }.first { $0.skinWindow == window }
+            guard let part = view?.skinLayout?.part(name) ?? SkinTheme.current.layouts[window]?.part(name) else { return nil }
+            let r = part.frame
+            return [
+                "x": r.minX, "y": r.minY, "width": r.width, "height": r.height, "opacity": part.change.opacity ?? 1,
+                "turn": part.change.turn ?? 0, "scale": part.change.scale ?? 1,
+            ].mapValues { Double($0) }
+        }
+        context.setObject(place, forKeyedSubscript: "__place" as NSString)
+        context.setObject(
+            {
+                guard app.lyrics.showing else { return [] }
+                return app.lyrics.lines.map { ["time": $0.start - app.lyrics.shift, "text": $0.text] }
+            } as @convention(block) () -> [[String: Any]], forKeyedSubscript: "__lyrics" as NSString)
         context.evaluateScript(Self.prelude)
         update()
         context.evaluateScript(text, withSourceURL: URL(string: "skin.js"))
@@ -117,7 +138,9 @@ final class SkinScript {
             } ?? "stopped",
             "title": app.artistAndTitle.1, "artist": app.artistAndTitle.0, "song": app.nowPlaying ?? "",
             "position": app.elapsed, "duration": app.duration, "volume": app.prefs.volume,
-            "balance": app.prefs.balance, "muted": app.prefs.muted, "appleMusic": app.appleMusic.isStreaming, "shuffle": app.prefs.queue.shuffle,
+            "balance": app.prefs.balance, "muted": app.prefs.muted, "appleMusic": app.appleMusic.isStreaming,
+            "hasVideo": app.pictures.hasPictures, "lyric": app.lyrics.line(), "lyricsOffset": app.lyrics.shift,
+            "lyricsEdition": app.lyrics.showing ? app.lyrics.edition : -1, "shuffle": app.prefs.queue.shuffle,
             "repeat": app.prefs.queue.loop, "eq": app.prefs.eq, "gains": app.prefs.gains,
             "index": app.prefs.queue.index, "count": app.prefs.queue.tracks.count,
             "levels": meter.levels, "peaks": meter.peaks, "wave": meter.wave,
@@ -129,10 +152,14 @@ final class SkinScript {
     }
 
     // Only a click or key press lets a script do what the matching button does.
-    func fire(_ event: String, _ name: String = "") {
+    func listens(_ event: String, _ name: String) -> Bool {
+        running && context.objectForKeyedSubscript("__listens")?.call(withArguments: [event, name])?.toBool() == true
+    }
+    func fire(_ event: String, _ name: String = "", _ values: [CGFloat] = []) {
         guard running else { return }
+        if !values.isEmpty { update() }
         responding = event == "click"
-        if context.objectForKeyedSubscript("__fire")?.call(withArguments: [event, name])?.toBool() == true {
+        if context.objectForKeyedSubscript("__fire")?.call(withArguments: [event, name] + values.map { Double($0) })?.toBool() == true {
             epoch += 1
         }
         responding = false
@@ -151,7 +178,7 @@ final class SkinScript {
             for entry in view.drawings.entries {
                 let key = Self.key(entry.name, entry.size, entry.state)
                 guard let old = drawings[key], old.isLive || old.epoch != epoch else { continue }
-                if render(entry.name, entry.size, entry.state, key)?.text != old.text {
+                if render(entry.name, entry.size, entry.state, key)?.text != old.text || old.hasPictures {
                     view.setNeedsDisplay(entry.rect.insetBy(dx: -5, dy: -5))
                 }
             }
@@ -169,8 +196,12 @@ final class SkinScript {
                 withArguments: [name, size.width, size.height, time, state])?.toString(), text != "undefined"
         else { return nil }
         if let old = drawings[key], old.text == text, old.epoch == epoch { return old }
-        guard let parts = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [Any], parts.count == 3
+        guard let parts = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [Any], parts.count == 4
         else { return nil }
+        if SkinPreview.isRequested, let step = parts[3] as? String, !warned.contains(name) {
+            warned.insert(name)
+            print("Warning: Script: draw(\"\(name)\") gave g.\(step) something that is not a number")
+        }
         if drawings.count > 3000 { drawings = [:] }
         let drawing = Drawing(
             text, parts[2] as? [[Any]] ?? [], isLive: parts[0] as? Bool ?? false,
@@ -202,6 +233,22 @@ final class SkinScript {
             guard !name.hasPrefix("canvas.") else { return }
             painters.insert(name)
             theme.artist = self
+        case "search":
+            guard responding else {
+                report("player.search only works while answering a click")
+                return
+            }
+            let text = String((value.atIndex(0).toString() ?? "").prefix(200)), isApple = value.atIndex(1).toString() == "appleMusic"
+            RunLoop.main.perform {
+                guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
+                    app.action(isApple ? "searchAppleMusic" : "search")
+                    return
+                }
+                if !app.lib.isVisible { app.action("ml") }
+                app.lib.makeKeyAndOrderFront(nil)
+                if isApple { app.library.searchAppleMusic(text) } else { app.library.findMusic(text, enqueue: false) }
+            }
+        case "lyricsOffset": app.lyrics.move(to: value.toDouble())
         case "message": app.flash(String((value.toString() ?? "").prefix(200)))
         case "sound": app.playSound(value.toString() ?? "")
         case "log": print("Script: " + (value.toString() ?? ""))
@@ -227,6 +274,7 @@ final class SkinScript {
             change.height = number("height").map { min(6000, max(1, $0)) } ?? change.height
             change.opacity = number("opacity").map { min(1, max(0, $0)) } ?? change.opacity
             change.turn = number("turn") ?? change.turn
+            change.scale = number("scale").map { min(50, max(0, $0)) } ?? change.scale
             change.frame = number("frame").map { Int($0) } ?? change.frame
             guard changes[window]?[part] != change else { return }
             changes[window, default: [:]][part] = change
@@ -412,8 +460,17 @@ final class SkinScript {
                 let start = n[1] + (n[6] > 0 ? (n[6] - room) * n[4] : -room * n[4])
                 guard start.isFinite, n[2].isFinite else { continue }
                 text.draw(in: R(start, n[2], room, ceil(size.height)))
-            case "cover" where has(5):
-                guard let track, let image = app.catalog.art(track) else { continue }
+            case "video" where has(5):
+                Surface.painting?.drawVideo(in: R(n[0], n[1], max(1, n[2]), max(1, n[3])), of: track, radius: n[4])
+            case "visualizer" where step.count > 6:
+                let size = NSSize(width: max(1, n[2]), height: max(1, n[3]))
+                if let image = app.visuals.picture(step[6] as? String, size) {
+                    drawPicture(image, in: R(origin: P(x: n[0], y: n[1]), size: size), radius: n[4])
+                }
+            case "cover" where has(6):
+                let songs = app.prefs.queue.tracks
+                let song = n[5] < 0 ? track : songs.indices.contains(Int(n[5])) ? songs[Int(n[5])] : nil
+                guard let song, let image = app.catalog.art(song) else { continue }
                 let r = R(n[0], n[1], max(1, n[2]), max(1, n[3]))
                 rounded(r, max(0, n[4])).clipped {
                     let side = min(image.size.width / r.width, image.size.height / r.height)
@@ -462,34 +519,66 @@ final class SkinScript {
         delete globalThis.WebAssembly;
         delete globalThis.SharedArrayBuffer;
         (() => {
-          const act = __act, tracks = __tracks, measure = __measure;
+          const act = __act, tracks = __tracks, measure = __measure, place = __place, words = __lyrics;
           delete globalThis.__act; delete globalThis.__tracks; delete globalThis.__measure;
+          delete globalThis.__place; delete globalThis.__lyrics;
           const state = {}, handlers = [], timers = new Map(), canvases = {};
           let now = 0, ids = 0, live = false, kept = false;
           const player = {};
           for (const key of ["status", "title", "artist", "song", "position", "duration", "volume", "balance",
-            "muted", "appleMusic", "shuffle", "repeat", "eq", "gains", "index", "count", "levels", "peaks", "wave", "bass",
+            "muted", "appleMusic", "hasVideo", "lyric", "lyricsOffset", "shuffle", "repeat", "eq", "gains", "index", "count", "levels", "peaks", "wave", "bass",
             "mid", "treble", "level"])
             Object.defineProperty(player, key, { get: () => { live = true; return state[key]; }, enumerable: true });
           Object.assign(player, {
             do: name => act("do", name), seek: s => act("seek", s), setVolume: v => act("volume", v),
             setBalance: v => act("balance", v), setGain: (band, db) => act("gain", [band, db]),
-            playTrack: i => act("track", i), message: text => act("message", String(text)),
+            playTrack: i => act("track", i), setLyricsOffset: seconds => act("lyricsOffset", seconds),
+            search: (text = "", where = "youtube") => act("search", [String(text), where]), message: text => act("message", String(text)),
             on(event, name, fn) {
               if (typeof name === "function") { fn = name; name = ""; }
               handlers.push({ event, name, fn });
             }
           });
           Object.defineProperty(player, "tracks", { get: () => tracks() });
+          let lines = [], edition;
+          Object.defineProperty(player, "lyrics", { get: () => {
+            live = true;
+            if (edition !== state.lyricsEdition) { edition = state.lyricsEdition; lines = words(); }
+            return lines;
+          } });
           globalThis.player = player;
+          const moves = new Map();
+          const eases = {
+            linear: x => x, in: x => x * x * x, out: x => 1 - (1 - x) ** 3,
+            inOut: x => x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2,
+            back: x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2,
+            elastic: x => x <= 0 ? 0 : x >= 1 ? 1 : 2 ** (-10 * x) * Math.sin((x * 10 - 0.75) * 2.0944) + 1,
+            bounce: x => {
+              for (const [end, at, low] of [[1, 0, 0], [2, 1.5, 0.75], [2.5, 2.25, 0.9375], [2.75, 2.625, 0.984375]])
+                if (x < end / 2.75) return 7.5625 * (x - at / 2.75) ** 2 + low;
+              return 1;
+            }
+          };
           globalThis.part = (name, win = "player") => {
-            const set = options => { act("part", [win, name, options]); return self; };
+            const set = options => {
+              for (const key in options) moves.delete(win + "|" + name + "|" + key);
+              act("part", [win, name, options]); return self;
+            };
             const self = {
               set, show: () => set({ visible: true }), hide: () => set({ visible: false }),
               move: (x, y) => set({ x, y }), resize: (width, height) => set({ width, height }),
               text: text => set({ text: String(text) }), opacity: opacity => set({ opacity }),
-              turn: turn => set({ turn }), frame: frame => set({ frame })
+              turn: turn => set({ turn }), scale: scale => set({ scale }), frame: frame => set({ frame }),
+              animate: (to, seconds = 0.3, ease = "inOut", done) => {
+                const box = place(win, name) ?? {}, keys = Object.keys(to).filter(key => typeof to[key] === "number");
+                keys.forEach((key, i) => moves.set(win + "|" + name + "|" + key, {
+                  win, name, key, from: box[key] ?? 0, to: to[key], start: now, seconds: Math.max(0.001, seconds),
+                  ease: typeof ease === "function" ? ease : eases[ease] ?? eases.inOut, done: i ? null : done
+                }));
+                return self;
+              }
             };
+            Object.defineProperty(self, "box", { get: () => place(win, name) ?? null });
             return self;
           };
           globalThis.draw = (names, fn) => {
@@ -507,7 +596,13 @@ final class SkinScript {
             typeof i === "object" ? JSON.stringify(i) : String(i)).join(" "));
           globalThis.console = { log, warn: log, error: log };
           let steps = [];
-          const add = (...step) => { if (steps.length < 20000) steps.push(step); return g; };
+          let bad = null;
+          const add = (...step) => {
+            if (step.some(value => value === undefined || typeof value === "number" && !Number.isFinite(value)
+              || typeof value === "object" && !Array.isArray(value))) bad ??= step[0];
+            if (steps.length < 20000) steps.push(step);
+            return g;
+          };
           const g = {
             color: (hex, alpha = 1) => add("color", hex, alpha),
             gradient: (colors, x1, y1, x2, y2) => add("gradient", colors, x1, y1, x2, y2),
@@ -523,7 +618,9 @@ final class SkinScript {
               add("shape", String(path), x, y, scale, fill ? 1 : 0),
             clip: (x, y, w, h, r = 0) => add("clip", x, y, w, h, r),
             shadow: (hex = "", blur = 0, x = 0, y = 0, alpha = 1) => add("shadow", String(hex), blur, x, y, alpha),
-            cover: (x, y, w, h, r = 0) => add("cover", x, y, w, h, r),
+            cover: (x, y, w, h, r = 0, index = -1) => add("cover", x, y, w, h, r, index),
+            video: (x, y, w, h, r = 0) => add("video", x, y, w, h, r),
+            visualizer: (x, y, w, h, r = 0, name = "") => add("visualizer", x, y, w, h, r, String(name)),
             content: () => { kept = true; return g; },
             text: (text, x, y, size = 10, options = "left") => {
               const { align = "left", font = "", width = 0 } = typeof options === "string" ? { align: options } : options;
@@ -537,11 +634,16 @@ final class SkinScript {
           };
           const hide = (name, value) => Object.defineProperty(globalThis, name, { value });
           let song, status;
-          const fire = (event, name) => {
+          const hears = (h, event, name) => h.event === event && (!h.name || h.name === name);
+          const fire = (event, name, ...values) => {
             let ran = false;
-            for (const h of handlers) if (h.event === event && (!h.name || h.name === name)) { ran = true; h.fn(name); }
+            for (const h of handlers) if (hears(h, event, name)) {
+              ran = true;
+              if (values.length && event !== "click") h.fn(...values, name); else h.fn(name, ...values);
+            }
             return ran;
           };
+          hide("__listens", (event, name) => handlers.some(h => hears(h, event, name)));
           hide("__state", next => Object.assign(state, next));
           hide("__fire", fire);
           hide("__tick", time => {
@@ -554,13 +656,20 @@ final class SkinScript {
               ran = true;
               timer.fn();
             }
+            const settled = [];
+            for (const [id, move] of [...moves]) {
+              const x = Math.min(1, (now - move.start) / move.seconds);
+              act("part", [move.win, move.name, { [move.key]: move.from + (move.to - move.from) * move.ease(x) }]);
+              if (x >= 1) { moves.delete(id); if (move.done) settled.push(move.done); }
+            }
+            for (const done of settled) { ran = true; done(); }
             return fire("tick", "") || ran;
           });
           hide("__draw", (name, w, h, time, text) => {
             const fn = canvases[name];
             if (!fn) return undefined;
             const s = JSON.parse(text);
-            steps = []; live = kept = false;
+            steps = []; live = kept = false; bad = null;
             if (name.startsWith("canvas.")) {
               fn(g, w, h, time, s);
               live = true;
@@ -569,7 +678,7 @@ final class SkinScript {
               Object.defineProperty(s, "time", { get: () => { live = true; return time; } });
               fn(g, s);
             }
-            return JSON.stringify([live, kept, steps]);
+            return JSON.stringify([live, kept, steps, bad]);
           });
         })();
         """

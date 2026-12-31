@@ -196,6 +196,11 @@ final class SkinTheme {
     let visualizers: [SkinVisualizer]
     weak var artist: SkinScript?
     var isInstalled: Bool { folder != nil }
+    private(set) lazy var showsLyrics =
+        layouts.values.contains { $0.parts.contains { $0.text?.contains(/\{(next|previous)?lyric\}/.ignoresCase()) == true } }
+        || script?.contains(/\.lyrics?\b/) == true
+    private(set) lazy var showsVideo =
+        layouts.values.contains { $0.names.contains("video") } || script?.contains(/\.video\s*\(/) == true
     func tone(_ part: SkinPart) -> Tone? { groups[part] }
     private var resolved = [Int: Int]()
 

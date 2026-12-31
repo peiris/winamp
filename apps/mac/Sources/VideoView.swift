@@ -16,6 +16,7 @@ final class VideoView: Surface {
     var footerRect: R { skinLayout != nil ? .zero : R(0, h - Footer.height, w, Footer.height) }
 
     private var picture: AVPlayer?
+    var pictures: AVPlayerItem? { picture?.currentItem }
     private var seeking = false
     private(set) var film: Movie?
     private var screen: AVSampleBufferDisplayLayer?

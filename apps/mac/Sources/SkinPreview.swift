@@ -8,8 +8,8 @@ enum SkinPreview {
 
     static func run() -> Int32 {
         let arguments = CommandLine.arguments
-        guard let start = arguments.firstIndex(of: flag), arguments.count == start + 3 else {
-            print("Usage: Winamp \(flag) <skin folder> <output.png>")
+        guard let start = arguments.firstIndex(of: flag), arguments.count == start + 3 || arguments.count == start + 4 else {
+            print("Usage: Winamp \(flag) <skin folder> <output.png> [place in the song, 0 to 1]")
             return 2
         }
         do {
@@ -37,6 +37,10 @@ enum SkinPreview {
             }
             SkinTheme.current = theme
             sample()
+            if arguments.count == start + 4, let place = Double(arguments[start + 3]) {
+                app.elapsed = app.duration * min(1, max(0, place))
+            }
+            if theme.showsLyrics { app.lyrics.rehearse() }
             app.script = SkinScript(theme)
             let output = URL(fileURLWithPath: arguments[start + 2])
             for visual in theme.visualizers { _ = try SkinShader.compile(visual).get() }

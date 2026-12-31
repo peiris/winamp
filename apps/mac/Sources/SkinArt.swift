@@ -399,7 +399,7 @@ extension SkinArt {
         "transport": ["previous", "play", "pause", "stop", "playPause", "next"],
         "key": [
             "mute", "video", "config", "eq", "autoEQ", "presets", "crossfade", "fadeDown", "fadeUp", "back",
-            "forward", "top", "ticker", "hotkeys", "time", "themePrevious", "themeNext",
+            "forward", "top", "ticker", "hotkeys", "time", "themePrevious", "themeNext", "search",
         ],
         "panelKey": ["repeat", "shuffle", "themeSwitch"],
         "cap": [

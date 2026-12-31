@@ -72,7 +72,7 @@ final class Catalog {
     private var measuring = Set<String>()
     private var described: [String: (title: String, tags: Tags)] = [:]
     private let pictures = NSCache<NSString, NSImage>()
-    private var pictureRequests = Set<String>()
+    private var pictureRequests = [String: Date]()
     private var stream: FSEventStreamRef?
 
     private var folder: URL { app.settingsURL.deletingLastPathComponent() }
@@ -273,23 +273,31 @@ final class Catalog {
     func showArt(_ image: NSImage, for track: Track) { pictures.setObject(image, forKey: track.location as NSString) }
     func forgetArt(_ track: Track) {
         pictures.removeObject(forKey: track.location as NSString)
-        pictureRequests.remove(track.location)
+        pictureRequests[track.location] = nil
     }
     func art(_ track: Track) -> NSImage? {
         let key = track.location
         if let image = pictures.object(forKey: key as NSString) { return image }
-        guard !app.testing, pictureRequests.insert(key).inserted else { return nil }
+        // The system empties this cache when it likes, and a download can fail, so ask again after a while.
+        guard !app.testing, -(pictureRequests[key]?.timeIntervalSinceNow ?? -.infinity) > 15 else { return nil }
+        pictureRequests[key] = Date()
         let saved = artFile(track)
-        let remote = track.youtube?.video.flatMap { URL(string: "https://i.ytimg.com/vi/\($0)/hqdefault.jpg") }
-            ?? app.appleMusic.cover(track) ?? podcast(owning: track)?.image
+        // Not every video has the large one.
+        let remote =
+            track.youtube?.video.map { id in
+                ["hq720", "hqdefault"].compactMap { URL(string: "https://i.ytimg.com/vi/\(id)/\($0).jpg") }
+            } ?? [app.appleMusic.cover(track) ?? podcast(owning: track)?.image].compactMap { $0 }
         let url = track.url
         Task.detached { [weak self] in
             var data = try? Data(contentsOf: saved)
             if data == nil, url.isFileURL {
                 data = (try? TagFile(url))?.art ?? Self.folderPicture(url)
-            } else if data == nil, let remote {
-                data = try? await Download.data(from: remote, limit: 20_000_000)
-                if let found = data, NSImage(data: found) != nil {
+            } else if data == nil {
+                for address in remote where data == nil {
+                    data = try? await Download.data(from: address, limit: 20_000_000)
+                    if data.flatMap(NSImage.init(data:)) == nil { data = nil }
+                }
+                if let found = data {
                     try? FileManager.default.createDirectory(
                         at: saved.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try? found.write(to: saved)
@@ -298,7 +306,7 @@ final class Catalog {
             guard let data, let image = Self.square(data) else { return }
             await MainActor.run { [weak self] in
                 self?.pictures.setObject(image, forKey: key as NSString)
-                for view in [app.library, app.playlist, app.player] as [Surface] { view.needsDisplay = true }
+                for window in NSApp.windows where window.isVisible { window.contentView?.needsDisplay = true }
                 app.notifier.refresh()
                 NSApp.modalWindow?.contentView?.needsDisplay = true
             }
@@ -320,7 +328,7 @@ final class Catalog {
             let image = CGImageSourceCreateThumbnailAtIndex(
                 source, 0,
                 [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 600,
+                    kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1100,
                     kCGImageSourceCreateThumbnailWithTransform: true,
                 ] as CFDictionary)
         else { return nil }

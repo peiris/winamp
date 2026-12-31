@@ -14,6 +14,8 @@ final class SkinDrawings {
     static weak var host: SkinHost?
     private(set) var entries: [Entry] = []
     private var base = CGAffineTransform.identity
+    // A part in motion is redrawn as a whole, wherever its contents are at the moment.
+    var area: R?
 
     func begin(in host: SkinHost, whole: Bool) {
         Self.host = host
@@ -22,6 +24,7 @@ final class SkinDrawings {
     }
     func end() { Self.host = nil }
     func placed(_ rect: R) -> R {
+        if let area { return area }
         guard let cg = NSGraphicsContext.current?.cgContext else { return rect }
         return rect.applying(cg.ctm.concatenating(base))
     }

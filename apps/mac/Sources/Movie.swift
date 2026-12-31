@@ -11,7 +11,7 @@ final class Movie {
     private var stopped = false
     private var late = false
     private var screens = [AVSampleBufferDisplayLayer]()
-    private var latest: CVPixelBuffer?
+    private(set) var latest: CVPixelBuffer?
     private var timer: Timer?
     private(set) var shown = 0
 

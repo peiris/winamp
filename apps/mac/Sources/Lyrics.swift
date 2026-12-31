@@ -27,6 +27,40 @@ final class Lyrics {
             && playing?.location == song
     }
 
+    var isOn: Bool { app.prefs.lyrics == true }
+    var shift: Double { sheet?.shift ?? 0 }
+    var time: Double { (app.deck?.heard ?? app.elapsed) + shift }
+    // The line being sung, counted from it. Lines appear a moment before they are sung.
+    func line(_ step: Int = 0) -> String {
+        guard showing else { return "" }
+        let now = lines.lastIndex { $0.start - 0.15 <= time } ?? -1
+        return lines.indices.contains(now + step) ? lines[now + step].text : ""
+    }
+    // Stands in for real lyrics in skin previews and checks.
+    func rehearse() {
+        app.prefs.lyrics = true
+        song = playing?.location ?? ""
+        sheet = LyricSheet(versions: [""])
+        lines = ["Turning slowly in the dark", "Every window holds a light", "Round and round we drift away", "Until the morning comes"]
+            .enumerated().map { i, text in
+                let start = Double(i) * 5 + app.elapsed - 6
+                return LyricLine(text: text, marks: [.init(place: 0, time: start), .init(place: text.count, time: start + 3)])
+            }
+    }
+    func move(to seconds: Double) {
+        guard isOn, showing, var sheet, let track = playing, seconds.isFinite else {
+            app.flash(isOn ? "No lyrics for this song" : "Lyrics are off")
+            return
+        }
+        let shift = (min(30, max(-30, seconds)) * 100).rounded() / 100
+        sheet.shift = shift == 0 ? nil : shift
+        self.sheet = sheet
+        if !app.testing { sheet.save(to: file(for: track)) }
+        edition += 1
+        let size = String(format: "%g s", abs(shift))
+        app.flash(shift == 0 ? "Lyrics on their own time" : "Lyrics \(size) \(shift > 0 ? "earlier" : "later")")
+    }
+
     func toggle() {
         app.prefs.lyrics = app.prefs.lyrics != true
         search?.cancel()
@@ -123,7 +157,9 @@ final class Lyrics {
                 guard let self else { return }
                 self.listener = nil
                 guard self.song == location else { return }
-                if let result = LyricSheet(file), result.checked {
+                if var result = LyricSheet(file), result.checked {
+                    result.shift = self.sheet?.shift
+                    if result.shift != nil { result.save(to: file) }
                     self.sheet = result
                     self.show(result)
                 } else {

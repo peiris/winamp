@@ -23,6 +23,8 @@ struct LyricSheet: Codable {
     var versions: [String]
     var timed: [LyricLine]?
     var checked = false
+    // Seconds someone moved these lyrics earlier.
+    var shift: Double?
 
     init(versions: [String]) { self.versions = versions }
     init?(_ file: URL) {

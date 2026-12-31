@@ -14,7 +14,7 @@ This guide is written for AI agents and for people working by hand. A skin is a 
 
    The command prints errors, unknown names and pictures that take too much space. Lines that start with `Problem:` name text that is hard to read against what is really behind it, and controls that are missing or look the same on and off. It exits with status 1 if there are problems or the skin cannot load. Run it after each round of changes and check the picture for stretched artwork and parts that no longer match. The picture is large, so crop or shrink it to look at one window at a time.
 
-   It also writes `/tmp/skin-preview-player.png`, a closer look at the main window and the playlist, and `/tmp/skin-preview-parts.png`, which shows each part the skin draws in every state, and prints `Standard look:` with the parts in the preview that the skin leaves alone. For a skin that should not look like Winamp Modern anywhere, work through that list. The previews are stills: `s.time` is 1, events and timers do not run, and `g.content()` leaves the parts sheet empty.
+   It also writes `/tmp/skin-preview-player.png`, a closer look at the main window and the playlist, and `/tmp/skin-preview-parts.png`, which shows each part the skin draws in every state, and prints `Standard look:` with the parts in the preview that the skin leaves alone. For a skin that should not look like Winamp Modern anywhere, work through that list. A number from 0 to 1 at the end of the command shows that place in the song, such as `1` for a tonearm at the end. The previews are stills: `s.time` is 1, events and timers do not run, and `g.content()` leaves the parts sheet empty.
 
    To see every part with its size, state and words, add `draw("*", (g, s) => { log(s); g.content(); });` to a script for one run.
 
@@ -293,7 +293,7 @@ A layout turns a window into one picture of any shape, with the controls whereve
 | `scale` | Multiplies every number in the layout. Use it to place parts in the pixels of your picture |
 | `resize` | `"both"`, `"width"` or `"height"`. `min` and `max` are `[width, height]`. The player remembers the size people choose |
 | `drawer` | Main window only. While it is open, `player` is drawn that much taller, and the condition is `drawer`. Extra height that opens and closes with `key.config` or the `drawer` action. Place its parts below `size` |
-| `parts` | Up to 800. Each is `[x, y, width, height]`, or an object with that as `frame` plus options |
+| `parts` | Up to 800. Each is `[x, y, width, height]`, or an object with that as `frame` plus options. A part may reach past the edge of the window, which cuts it off |
 
 The windows are `playlist`, `library`, `video`, `visualizer`, `windowshade`, `dialog` and `notification`. Their backgrounds are the art names `window.playlist` and so on, `player` for the main window and `windowshade.player` for the windowshade. To keep a standard window and put your own shape around it, give it only `"frame": [top, right, bottom, left]` under `windows`, where the main window is `player`. Then draw `frame.playlist`, `frame.player` and so on, or `frame` for all. It is drawn behind the window at its full size with the margins, which for `player` includes the open drawer. Dialogs hold a different number of fields each time, so they take a frame and not a layout.
 
@@ -301,10 +301,10 @@ The windows are `playlist`, `library`, `video`, `visualizer`, `windowshade`, `di
 
 | Part | Options and notes |
 | --- | --- |
-| `transport.*`, `key.*`, `panelKey.*`, `cap.*`, `windowKey.*`, `logo` | Buttons, named as in [Buttons](#buttons), except the crossfade keys and the Options switches. They work in every window. `key.back` and `key.forward` move 5 seconds. The playlist, library and video windows also take their own footer buttons |
+| `transport.*`, `key.*`, `panelKey.*`, `cap.*`, `windowKey.*`, `logo` | Buttons, named as in [Buttons](#buttons), except the crossfade keys and the Options switches. They work in every window. `key.back` and `key.forward` move 5 seconds. `key.search` is a magnifier that opens the library ready to search for music. The playlist, library and video windows also take their own footer buttons |
 | `button.<name>` | Your own button. `action`, `label`, and `on`, a condition that lights it. Draw it as `button.<name>` with `:pressed`, `:on` and `:hover`. Without artwork it is an invisible button over the picture |
 | `picture.<name>` | Your own picture, drawn as `picture.<name>`. It sits behind the controls unless `layer` says otherwise |
-| `text.<name>` | `text` with any of `{title}`, `{artist}`, `{song}`, `{album}`, `{year}`, `{genre}`, `{elapsed}`, `{remaining}`, `{duration}`, `{kbps}`, `{khz}`, `{volume}`, `{index}`, `{count}`, `{items}`, `{selected}`, `{total}`, `{status}` and `{message}`. `scroll: true` moves a line that is too long |
+| `text.<name>` | `text` with any of `{title}`, `{artist}`, `{song}`, `{album}`, `{year}`, `{genre}`, `{elapsed}`, `{remaining}`, `{duration}`, `{kbps}`, `{khz}`, `{volume}`, `{index}`, `{count}`, `{items}`, `{selected}`, `{total}`, `{status}`, `{message}`, `{lyric}`, `{nextLyric}` and `{previousLyric}`. `scroll: true` moves a line that is too long |
 | `canvas.<name>` | An area that the skin's [script](#scripts) draws |
 | `seek`, `volume`, `balance` | Sliders. `thumb` is `[width, height]`, `track` is the thickness of the groove, `vertical: true` stands them up, and `style: "knob"` makes a round knob. A knob is only `thumb.volume` or the like, drawn at the size of the part and turned by the player, so put a dial that stays still in a `picture` or `canvas` behind it |
 | `equalizer`, `preamp`, `band.0` to `band.10` | All ten sliders side by side, the preamp, or one slider at a time. `band.0` is the preamp. `labels: true` adds frequencies in the 8 units below `equalizer` |
@@ -313,7 +313,9 @@ The windows are `playlist`, `library`, `video`, `visualizer`, `windowshade`, `di
 | `title`, `clock` | Song title and play time |
 | `list` | Rows of the main window's playlist, the playlist or the library. `row` is the row height, `scrollbar` its width and `arrows: false` removes its arrows. The library's list includes its column headings |
 | `sidebar`, `search`, `screen` | Library sections, library search field, and the video picture |
-| `cover`, `stars` | Cover of the current song, and its rating, which people can click |
+| `cover`, `stars` | Cover of the current song, and its rating, which people can click. YouTube, Apple Music and podcast songs have covers too |
+| `video` | The playing video, in any window. It fills the part and cuts off what sticks out. Songs without a video, which includes most songs on YouTube, show their cover instead. A skin with this part no longer opens the separate video window by itself |
+| `visualizer` | The skin's own Metal [visualizer](#visualizers), in any window. `shader` is the `name` of the one to show, or else the first |
 | `resize` | A corner to drag. Without it, the lower right corner works |
 
 Options for every part:
@@ -324,20 +326,49 @@ Options for every part:
 | `layer` | Drawing order from -100 to 100. Controls are 0 and pictures are -1 |
 | `when` | Show only while a condition is true. `!` reverses it, and a list needs all of them |
 | `opacity` | 0 to 1 |
+| `radius`, `shape` | Cuts the part to rounded corners, to `"circle"`, or to the `d` of an SVG path measured from the part's upper left corner |
+| `angle`, `spin` | Degrees it is turned, and degrees it turns per second |
+| `follow` with `turn`, `move`, `grow` | Moves it with a value, as in [Motion](#motion) |
+| `while` | `"playing"` stops `spin` when the music stops |
+| `pivot` | `[x, y]` in the part that it turns and grows around. The middle without it |
+| `reverse` | `true` makes a slider run from right to left, or from top to bottom |
 | `color`, `font`, `size`, `align` | For text, titles and clocks. `font` is a name from [Fonts](#fonts) |
 
-Conditions for `when` and `on`: `playing`, `paused`, `stopped`, `loading`, `stereo`, `mono`, `shuffle`, `repeat`, `repeatOne`, `muted`, `eq`, `autoEQ`, `drawer`, `video`, `playlist`, `library`, `remaining`, `onTop`, `active`, `appleMusic` (an Apple Music song is streaming).
+Conditions for `when` and `on`: `playing`, `paused`, `stopped`, `loading`, `stereo`, `mono`, `shuffle`, `repeat`, `repeatOne`, `muted`, `eq`, `autoEQ`, `drawer`, `video`, `playlist`, `library`, `remaining`, `onTop`, `active`, `appleMusic` (an Apple Music song is streaming), `hasVideo` (the song has a video to show), `lyrics` (lyrics are switched on), `hasLyrics` (this song has some).
 
-Actions: `previous`, `play`, `pause`, `stop`, `playPause`, `next`, `back`, `forward`, `shuffle`, `repeat`, `mute`, `open`, `folder`, `url`, `savePlaylist`, `loadPlaylist`, `playlist`, `library`, `video`, `drawer`, `shade`, `minimize`, `close`, `quit`, `menu`, `menuFile`, `menuPlay`, `menuOptions`, `menuView`, `menuHelp`, `menuPlaylist`, `menuSort`, `playlistAdd`, `playlistRemove`, `playlistSelect`, `playlistMisc`, `playlistManage`, `time`, `onTop`, `eq`, `autoEQ`, `presets`, `stopAfter`, `jump`, `jumpTime`, `bookmark`, `info`, `about`, `search`, `searchAppleMusic`, `visualization`, `nextScene`, `skins`, `none`.
+Actions: `previous`, `play`, `pause`, `stop`, `playPause`, `next`, `back`, `forward`, `shuffle`, `repeat`, `mute`, `open`, `folder`, `url`, `savePlaylist`, `loadPlaylist`, `playlist`, `library`, `video`, `drawer`, `shade`, `minimize`, `close`, `quit`, `menu`, `menuFile`, `menuPlay`, `menuOptions`, `menuView`, `menuHelp`, `menuPlaylist`, `menuSort`, `playlistAdd`, `playlistRemove`, `playlistSelect`, `playlistMisc`, `playlistManage`, `time`, `onTop`, `eq`, `autoEQ`, `presets`, `stopAfter`, `jump`, `jumpTime`, `bookmark`, `info`, `about`, `search`, `searchAppleMusic`, `lyrics`, `lyricsEarlier`, `lyricsLater`, `visualization`, `nextScene`, `skins`, `none`.
 
-`search` opens the library ready to search YouTube, and `searchAppleMusic` does the same for Apple Music. Give a skin with a search button one of each:
+`search` opens the library ready to search YouTube, and `searchAppleMusic` does the same for Apple Music. They work from a button of any shape in any window. For a ready-made one use `"key.search": [x, y, width, height]`. A script can search for certain words with `player.search`. Give a skin with a search button one of each:
 
 ```json
 "button.youtube": { "frame": [20, 60, 60, 18], "action": "search", "label": "YouTube" },
 "button.appleMusic": { "frame": [84, 60, 60, 18], "action": "searchAppleMusic", "label": "Apple Music" }
 ```
 
-Apple Music songs play at the Mac's volume and without samples, so the player fades the volume, mute, balance and equalizer controls and the visualizers rest. Use the `appleMusic` condition to show something else in their place. `searchAppleMusic` and `appleMusic` need the Mac app. The web player can't open a layout that uses them.
+Apple Music songs play at the Mac's volume and without samples, so the volume, mute, balance and equalizer controls do nothing and the visualizers rest. Use the `appleMusic` condition to show something else in their place. `searchAppleMusic` and `appleMusic` need the Mac app. The web player can't open a layout that uses them.
+
+### Lyrics
+
+People switch lyrics on with the `lyrics` action or by clicking the song title, which then shows them. A skin that has its own place for them keeps the title in the title.
+
+```json
+"text.now": { "frame": [40, 200, 300, 18], "text": "{lyric}", "align": "center", "when": "hasLyrics" },
+"text.next": { "frame": [40, 220, 300, 14], "text": "{nextLyric}", "align": "center", "opacity": 0.5, "when": "hasLyrics" },
+"button.earlier": { "frame": [40, 240, 60, 16], "action": "lyricsEarlier", "label": "Earlier" }
+```
+
+`lyricsEarlier` and `lyricsLater` move the lyrics of this song by a quarter of a second, and the player remembers it. Scripts see every line ahead of time in `player.lyrics`, so they can scroll them, show several or bring the next one in early.
+
+These options work on every part, so a record can turn with the video in its label and a tonearm can follow the song:
+
+```json
+"picture.record": { "frame": [20, 20, 280, 280], "spin": 200, "while": "playing", "layer": 1 },
+"video": { "frame": [110, 110, 100, 100], "shape": "circle", "spin": 200, "while": "playing", "layer": 2 },
+"picture.arm": { "frame": [285, 20, 60, 230], "pivot": [42, 24], "follow": "seek", "turn": [4, 24], "layer": 3 },
+"visualizer": { "frame": [320, 30, 120, 80], "radius": 10 }
+```
+
+A turned control is clicked where it is drawn. Sliders and equalizer bands are dragged along their unturned direction, so make turned ones with a canvas and [pointer events](#pointer).
 
 Draw the panels, screens and slider slots into the picture. Then set `groove.seek` and others to `"none"` if the picture already shows them. People can drag the window by anything that is not a control. Include a close button and a way to the menu.
 
@@ -429,7 +460,7 @@ The card that appears when a song starts while another app is in front. Restyle 
 
 ## Motion
 
-Any entry in `art` can move. GIF, animated PNG and animated WebP files play by themselves.
+Any entry in `art` can move. GIF, animated PNG and animated WebP files play by themselves. The parts of a layout, such as `cover`, `video`, `text.<name>` and buttons, take `spin`, `follow`, `turn`, `move`, `grow` and `while` as [options](#parts) of their own.
 
 ```json
 "picture.reel": { "image": "art/reel.svg", "spin": 90, "while": "playing" },
@@ -485,14 +516,29 @@ every(2, () => part("picture.eye").frame(Math.round(Math.random())));
 | Name | Use |
 | --- | --- |
 | `draw(part, function)` | Draws a part of the player. See [below](#draw-any-part) |
-| `player` | Reads `status`, `title`, `artist`, `song`, `position`, `duration`, `volume`, `balance`, `muted`, `appleMusic` (an Apple Music song is streaming), `shuffle`, `repeat` (0 off, 1 playlist, 2 one song), `eq`, `gains`, `index`, `count`, `tracks`, `levels` and `peaks` (20 bands from 0 to 1), `wave`, `bass`, `mid`, `treble` and `level` |
-| `player.seek(s)`, `setVolume(0 to 100)`, `setBalance(-1 to 1)`, `setGain(band, dB)`, `playTrack(index)`, `message(text)` | Controls playback |
+| `player` | Reads `status`, `title`, `artist`, `song`, `position`, `duration`, `volume`, `balance`, `muted`, `appleMusic` (an Apple Music song is streaming), `hasVideo`, `lyric` (the line being sung), `lyrics` (all of them as `{ time, text }`, with `time` in seconds like `position`), `lyricsOffset`, `shuffle`, `repeat` (0 off, 1 playlist, 2 one song), `eq`, `gains`, `index`, `count`, `tracks`, `levels` and `peaks` (20 bands from 0 to 1), `wave`, `bass`, `mid`, `treble` and `level` |
+| `player.seek(s)`, `setVolume(0 to 100)`, `setBalance(-1 to 1)`, `setGain(band, dB)`, `playTrack(index)`, `setLyricsOffset(seconds)`, `message(text)` | Controls playback. Positive seconds show lyrics earlier |
+| `player.search(text, where)` | Opens the library and searches `"youtube"`, or `"appleMusic"`. Without a text it waits for one. Only while answering a click |
 | `player.do(action)` | Runs an action from the list above. Actions that open, save or close something only work while answering a click |
-| `player.on(event, function)` | Events are `start`, `track`, `status`, `notification` and `tick`. For `click`, name the part: `player.on("click", "button.party", …)` |
-| `part(name, window)` | Positions are in the window, not relative. `show()`, `hide()`, `move(x, y)`, `resize(w, h)`, `text(…)`, `opacity(…)`, `turn(degrees)`, `frame(n)`, or `set({…})`. The window is `"player"` unless named |
+| `player.on(event, function)` | Events are `start`, `track`, `status`, `notification` and `tick`. For `click`, name the part: `player.on("click", "button.party", …)`. See also [Pointer](#pointer) |
+| `part(name, window)` | Positions are in the window, not relative. `show()`, `hide()`, `move(x, y)`, `resize(w, h)`, `text(…)`, `opacity(…)`, `turn(degrees)`, `scale(n)`, `frame(n)`, or `set({…})`. The window is `"player"` unless named. `box` is where it is now: `x`, `y`, `width`, `height`, `opacity`, `turn` and `scale` |
+| `part(name).animate({…}, seconds, easing, function)` | Moves any of `x`, `y`, `width`, `height`, `opacity`, `turn` and `scale` to new values, then calls the function. Easings are `linear`, `in`, `out`, `inOut`, `back`, `elastic` and `bounce`, or a function of 0 to 1 |
 | `draw("canvas.<name>", function)` | Draws a canvas about 30 times a second. The function gets `(g, width, height, time, s)`. In a song row, `s` describes the song |
 | `measure(text, size, font)` | Width of a text |
 | `after(seconds, function)`, `every(seconds, function)`, `cancel(id)`, `sound(name)`, `log(…)` | Timers, sounds and messages for the preview command |
+
+### Pointer
+
+A canvas can be pressed, dragged and scrolled. Put an empty one over anything to make it a control.
+
+```js
+let start = 0;
+player.on("press", "canvas.record", () => { start = player.position; });
+player.on("drag", "canvas.record", (x, y, dx, dy) => { start += dx / 10; player.seek(start); });
+player.on("click", "canvas.record", (name, x, y) => part("picture.arm").animate({ turn: 12 }, 0.4, "back"));
+```
+
+The events are `press`, `drag`, `release`, `move`, `leave` and `wheel`. The function gets `(x, y, dx, dy)` in the canvas, where `dx` and `dy` are how far it moved, or scrolled for `wheel`. `click` gets `(name, x, y)`. A canvas without `press`, `drag` or `release` still moves the window when dragged.
 
 ### Draw any part
 
@@ -544,7 +590,9 @@ draw("thumb.volume", (g, s) => g.color(s.value > 0.8 ? "#FF3300" : "#33FF66").ro
 | `shape(data, { x, y, scale, fill })` | The `d` of an SVG path. `fill: false` draws its outline |
 | `width(n)`, `line(x1, y1, x2, y2)`, `box(x, y, w, h)`, `ring(x, y, radius)`, `arc(x, y, radius, from, to)` | Outlines in the last `color`. Degrees start at the top and run clockwise |
 | `text(text, x, y, size, { align, font, width })` | `y` is the top of the line, which is about 1.15 times `size` tall. The typeface is Arial or the skin's `text` font. `align` is `left`, `center` or `right` of `x`. With `width`, the text stays between `x` and `x + width` and ends in … if it does not fit. `font` is a name from [Fonts](#fonts). `"bold"` is Arial Bold unless the skin has a font with that name |
-| `cover(x, y, w, h, radius)` | Album cover of the song in that row, panel or dialog, or else of the current song. Draws nothing if there is none |
+| `cover(x, y, w, h, radius)` | Album cover of the song in that row, panel or dialog, or else of the current song. Draws nothing if there is none. A sixth number picks another song by its place in `player.tracks`, from 0: `g.cover(x, y, w, h, radius, player.index + 1)` |
+| `video(x, y, w, h, radius)` | The playing video, or the cover for songs without one. Clip, turn and draw over it like anything else |
+| `visualizer(x, y, w, h, radius, name)` | One of the skin's own Metal visualizers |
 | `image(art name, x, y, w, h)` | A picture from `art` |
 | `shadow(color, blur, x, y, alpha)` | Shadow or glow for the next shapes. `shadow()` ends it |
 | `clip(x, y, w, h, radius)`, `alpha(n)`, `glow(on)`, `push()`, `pop()`, `move(x, y)`, `turn(degrees)`, `zoom(x, y)` | Change everything drawn after them. `pop` returns to the last `push`. `glow` adds light where shapes overlap |
@@ -553,7 +601,7 @@ Shadows and glows can reach 4 units outside the part, and a canvas is cut off at
 
 ### Limits
 
-Scripts have no access to files, the internet or other apps. A script that runs too long is stopped, and mistakes appear in the song display with their line number.
+Scripts have no access to files, the internet or other apps, so a skin never tells anyone what someone plays. The player gets covers and videos for it. A script that runs too long is stopped, and mistakes appear in the song display with their line number.
 
 ## Visualizers
 

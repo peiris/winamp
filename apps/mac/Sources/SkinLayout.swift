@@ -10,6 +10,7 @@ struct SkinChange: Equatable {
     var x, y, width, height: CGFloat?
     var opacity: CGFloat?
     var turn: CGFloat?
+    var scale: CGFloat?
     var frame: Int?
     var text: String?
 }
@@ -43,6 +44,14 @@ struct SkinLayout {
         var size: CGFloat?
         var align: NSTextAlignment?
         var scroll = false
+        var reverse = false
+        var shader: String?
+        var angle: CGFloat = 0
+        var radius: CGFloat?
+        var shape: String?
+        var pivot: P?
+        var motion = SkinMotion()
+        var isMoving: Bool { motion.spin != 0 || motion.follow != nil }
         var change = SkinChange()
         var family: String { String(name.prefix { $0 != "." }) }
         var own: String { String(name.drop { $0 != "." }.dropFirst()) }
@@ -63,7 +72,7 @@ struct SkinLayout {
         "transport.previous": "previous", "transport.play": "play", "transport.pause": "pause",
         "transport.stop": "stop", "transport.playPause": "playPause", "transport.next": "next", "key.mute": "mute", "key.eq": "eq",
         "key.autoEQ": "autoEQ", "key.presets": "presets", "key.video": "video", "key.config": "config",
-        "key.back": "back", "key.forward": "forward", "panelKey.repeat": "repeat",
+        "key.back": "back", "key.forward": "forward", "key.search": "search", "panelKey.repeat": "repeat",
         "panelKey.shuffle": "shuffle", "cap.open": "open", "cap.playlist": "pl", "cap.library": "ml",
         "windowKey.menu": "system", "windowKey.minimize": "minimize", "windowKey.shade": "shade",
         "windowKey.close": "quit", "logo": "about",
@@ -86,7 +95,7 @@ struct SkinLayout {
     ]
     static let displays = [
         "seek", "volume", "balance", "preamp", "equalizer", "curve", "spectrum", "title", "clock", "resize",
-        "cover", "stars",
+        "cover", "stars", "video", "visualizer",
     ]
     static let special: [SkinWindow: [String]] = [
         .player: ["list"], .playlist: ["list"], .library: ["list", "sidebar", "search"], .video: ["screen"],
@@ -101,7 +110,8 @@ struct SkinLayout {
         "minimize": "minimize", "close": "close", "quit": "quit", "menu": "system", "time": "time",
         "onTop": "top", "eq": "eq", "autoEQ": "autoEQ", "presets": "presets", "stopAfter": "after",
         "jump": "jump", "jumpTime": "jumpTime", "bookmark": "bookmarkCurrent", "info": "info",
-        "about": "about", "search": "search", "searchAppleMusic": "searchAppleMusic", "visualization": "visual", "skins": "skins", "none": "none",
+        "about": "about", "search": "search", "searchAppleMusic": "searchAppleMusic",
+        "lyrics": "lyrics", "lyricsEarlier": "lyricsEarlier", "lyricsLater": "lyricsLater", "visualization": "visual", "skins": "skins", "none": "none",
         "nextScene": "nextScene", "menuFile": "open:File", "menuPlay": "open:Play", "menuOptions": "open:Options",
         "menuView": "open:View", "menuHelp": "open:Help", "menuPlaylist": "open:Playlist",
         "menuSort": "open:Sort", "playlistAdd": "open:Add", "playlistRemove": "open:Rem",
@@ -110,12 +120,12 @@ struct SkinLayout {
     static let conditions: Set<String> = [
         "playing", "paused", "stopped", "loading", "stereo", "mono", "shuffle", "repeat", "repeatOne",
         "muted", "eq", "autoEQ", "drawer", "video", "playlist", "library", "remaining", "onTop", "active",
-        "appleMusic",
+        "appleMusic", "hasVideo", "lyrics", "hasLyrics",
     ]
     private static let options: Set<String> = [
         "frame", "layer", "anchor", "thumb", "track", "row", "scrollbar", "arrows", "style", "vertical",
         "labels", "color", "when", "on", "action", "label", "text", "font", "size", "align", "scroll",
-        "opacity",
+        "opacity", "reverse", "shader", "angle", "radius", "shape", "pivot", "spin", "follow", "turn", "move", "grow", "while",
     ]
 
     static func recognizes(_ name: String, in window: SkinWindow, row: Bool = false) -> Bool {
@@ -204,8 +214,8 @@ struct SkinLayout {
         func wrong(_ text: String) -> SkinError { SkinError("skin.json: \(place) part \"\(name)\" " + text) }
         let options = value as? [String: Any] ?? ["frame": value]
         guard let box = (options["frame"] as? [Double])?.map({ $0 * zoom }), box.count == 4,
-            box[2] >= 1, box[3] >= 1, bounds.contains(R(box[0], box[1], box[2], box[3]))
-        else { throw wrong("needs [x, y, width, height] inside the layout size") }
+            box[2] >= 1, box[3] >= 1, box[2] <= 3200, box[3] <= 3200, bounds.intersects(R(box[0], box[1], box[2], box[3]))
+        else { throw wrong("needs [x, y, width, height] that touches the layout") }
         for option in options.keys.sorted() where !Self.options.contains(option) {
             warnings.append("\(place) part \"\(name)\" has an unknown option \"\(option)\"")
         }
@@ -284,6 +294,38 @@ struct SkinLayout {
         }
         part.scroll = options["scroll"] as? Bool ?? false
         part.change.opacity = try number("opacity", 0...1)
+        part.reverse = options["reverse"] as? Bool ?? false
+        part.shader = options["shader"] as? String
+        part.angle = try number("angle", -36_000...36_000) ?? 0
+        part.radius = try number("radius", 0...1600).map { $0 * zoom }
+        if let value = options["shape"] {
+            guard let text = value as? String, text == "circle" || SkinShape.path(text) != nil else {
+                throw wrong("needs shape to be \"circle\" or the d of an SVG path")
+            }
+            part.shape = text
+        }
+        func two(_ key: String) throws -> [CGFloat] {
+            guard let value = options[key] else { return [] }
+            guard let list = value as? [Double], list.count == 2, list.allSatisfy({ abs($0) <= 36_000 }) else {
+                throw wrong("needs \(key) as two numbers")
+            }
+            return list.map { CGFloat($0) }
+        }
+        let pivot = try two("pivot")
+        if pivot.count == 2 { part.pivot = P(x: pivot[0] * zoom, y: pivot[1] * zoom) }
+        part.motion.spin = Double(try number("spin", -36_000...36_000) ?? 0)
+        part.motion.turn = try two("turn")
+        part.motion.move = try two("move").map { $0 * zoom }
+        part.motion.grow = try two("grow")
+        part.motion.playing = options["while"] as? String == "playing"
+        if let value = options["follow"] {
+            guard let name = value as? String, SkinMotion.values.contains(name) else {
+                throw wrong("needs follow to be one of " + SkinMotion.values.joined(separator: ", "))
+            }
+            part.motion.follow = name
+        }
+        guard part.motion.follow != nil || part.motion.turn.isEmpty && part.motion.move.isEmpty && part.motion.grow.isEmpty
+        else { throw wrong("needs follow for turn, move or grow") }
         return part
     }
 
@@ -360,7 +402,7 @@ extension SkinLayout.Part {
             vertical
             ? 1 - (p.y - frame.minY - handle.height / 2) / max(1, frame.height - handle.height)
             : (p.x - frame.minX - handle.width / 2) / max(1, frame.width - handle.width)
-        return min(1, max(0, share))
+        return min(1, max(0, reverse ? 1 - share : share))
     }
     // The share of a knob's range between two points around its center, positive when clockwise.
     func turn(from a: P, to b: P) -> CGFloat {

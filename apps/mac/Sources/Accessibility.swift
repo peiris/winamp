@@ -114,7 +114,7 @@ final class SkinControl: NSAccessibilityElement {
             modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
             clickCount: 1, pressure: 0)
         {
-            surface.clicked(id, event)
+            surface.activate(id, event)
             surface.needsDisplay = true
         }
         return true

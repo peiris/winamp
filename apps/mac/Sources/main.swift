@@ -30,6 +30,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let library = LibraryView(queue: false)
     let playlist = LibraryView(queue: true)
     let scope = ScopeView(frame: .zero)
+    let pictures = VideoFeed()
+    let visuals = VisualFeed()
     let music = YouTubeMusic()
     let offline = OfflineLibrary()
     let catalog = Catalog()
@@ -532,6 +534,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func showVideo(movie: Bool = false) {
         unlinkWindows()
+        pictures.release()
         if movie, let deck, let film = Movie(deck) {
             if !(video.contentView is VideoView), video.isVisible { visualsBehindVideo = true }
             (video.contentView as? VideoView)?.detach()

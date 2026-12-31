@@ -139,10 +139,11 @@ struct LibrarySearch {
         let center = P(x: rect.minX + Self.padding + Self.lensWidth / 2, y: rect.midY)
         icon("search", center, 13, hot: hot, ink: ink) { lens(center, ink) }
     }
-    private func lens(_ center: P, _ ink: NSColor) {
-        let lens = NSBezierPath(ovalIn: R(center.x - 5.15, center.y - 5.15, 7.3, 7.3))
-        lens.move(to: P(x: center.x + 1, y: center.y + 1))
-        lens.line(to: P(x: center.x + 5, y: center.y + 5))
-        lens.edge(ink, 1.6)
-    }
+}
+
+func lens(_ center: P, _ ink: NSColor) {
+    let lens = NSBezierPath(ovalIn: R(center.x - 5.15, center.y - 5.15, 7.3, 7.3))
+    lens.move(to: P(x: center.x + 1, y: center.y + 1))
+    lens.line(to: P(x: center.x + 5, y: center.y + 5))
+    lens.edge(ink, 1.6)
 }

@@ -25,7 +25,7 @@ extension App: NSMenuDelegate {
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
             "Add": "Add", "Rem": "Remove", "Sel": "Select", "Misc": "Miscellaneous",
-            "searchSubmit": "Search YouTube", "searchClear": "Clear search",
+            "search": "Search for music", "searchSubmit": "Search YouTube", "searchClear": "Clear search",
             "libraryMenu": "Library menu", "playSelection": "Play selection",
             "external": "Open on YouTube", "fullscreen": "Fullscreen", "normalVideo": "Video size 1×", "doubleVideo": "Video size 2×",
             "enqueue": "Enqueue selection", "bookmark": "Bookmark selection",
@@ -222,10 +222,17 @@ extension App: NSMenuDelegate {
             line()
             item("Artists and Albums", "browsing", on: catalog.store.browsing)
             item("Song Details", "details", on: catalog.store.details)
+            sub("Lyrics")
             sub("Library Columns", "Columns")
             line()
             item("File Info…", "info", enabled: current != nil || !activeTable.selectedTracks.isEmpty)
             item("Arrange Windows", "arrange")
+        case "Lyrics":
+            item("Show Lyrics", "lyrics", on: lyrics.isOn)
+            line()
+            item("Earlier", "lyricsEarlier", enabled: lyrics.showing)
+            item("Later", "lyricsLater", enabled: lyrics.showing)
+            item("Reset Timing", "lyricsReset", enabled: lyrics.showing && lyrics.shift != 0)
         case "Columns":
             for column in Column.allCases {
                 item(
@@ -657,6 +664,10 @@ extension App: NSMenuDelegate {
             lib.makeKeyAndOrderFront(nil)
             library.choose(AppleMusic.section)
             lib.makeFirstResponder(library.search)
+        case "lyrics": lyrics.toggle()
+        case "lyricsEarlier": lyrics.move(to: lyrics.shift + 0.25)
+        case "lyricsLater": lyrics.move(to: lyrics.shift - 0.25)
+        case "lyricsReset": lyrics.move(to: 0)
         case "bookmarkCurrent": if let t = current { bookmark(t) }
         case "top":
             prefs.onTop.toggle()

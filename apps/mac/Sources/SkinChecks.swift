@@ -75,6 +75,7 @@
             sampleSongs()
             checkBlankSkin()
             checkScriptedParts()
+            checkFreeParts()
             checkPictureSkins()
             checkRowLayouts()
             checkMenuAndCard()
@@ -294,6 +295,122 @@
             let spent = (CACurrentMediaTime() - start - 0.32) / 10
             precondition(spent < 0.025, "A frame took \(spent) s")
             print("Scripted parts, states, colors, live redraws passed,", String(format: "%.1f ms a frame", max(0, spent) * 1000))
+        }
+
+        private func checkFreeParts() {
+            skin(
+                ##"""
+                {"name": "Drawn", "script": "skin.js", "layout": {"size": [300, 200], "parts": {
+                  "canvas.arm": {"frame": [100, 50, 10, 40], "pivot": [5, 0], "follow": "seek", "turn": [0, 90], "layer": 2},
+                  "cover": {"frame": [150, 20, 40, 40], "shape": "circle"},
+                  "video": {"frame": [200, 20, 40, 40], "radius": 4, "when": "!hasVideo"},
+                  "canvas.pad": [20, 120, 60, 60],
+                  "canvas.off": {"frame": [280, 180, 60, 60]},
+                  "volume": {"frame": [100, 150, 120, 12], "thumb": [12, 12], "reverse": true},
+                  "transport.play": [240, 100, 20, 20]
+                }}}
+                """##,
+                [
+                    "skin.js": """
+                    let seen = [];
+                    draw(["canvas.arm", "canvas.off"], (g, w, h) => g.color("#0000FF").rect(0, 0, w, h));
+                    draw("canvas.pad", (g, w, h) => { g.color(seen.length === 5 ? "#00FF00" : "#FF00FF").rect(0, 0, w, h); g.cover(40, 40, 20, 20, 0, 5); });
+                    player.on("press", "canvas.pad", (x, y) => { if (x === 10 && y === 10) seen.push("press"); });
+                    player.on("drag", "canvas.pad", (x, y, dx, dy) => { if (dx === 20 && dy === 5) seen.push("drag"); });
+                    player.on("release", "canvas.pad", (x, y) => { if (x === 30 && y === 15) seen.push("release"); });
+                    player.on("click", "canvas.pad", (name, x) => {
+                      if (name === "canvas.pad" && x === 30) seen.push("click");
+                      part("transport.play").animate({ x: 200, scale: 2 }, 0.1, "out", () => { if (part("transport.play").box.x === 200) seen.push("done"); });
+                    });
+                    """
+                ])
+            precondition(script?.problem == nil, script?.problem ?? "")
+            prefs.queue.select(3)
+            defer { prefs.queue.select(1) }
+            func expect(_ x: CGFloat, _ y: CGFloat, _ wanted: [Int], _ note: String) {
+                let found = rgb(picture(player), x, y)
+                precondition(zip(found, wanted).allSatisfy { abs($0 - $1) < 8 }, "\(note): \(found) not \(wanted)")
+            }
+            elapsed = 0
+            expect(105, 85, [0, 0, 255, 255], "a part at rest")
+            elapsed = duration
+            expect(70, 50, [0, 0, 255, 255], "a part turned around its pivot")
+            precondition(player.hits.last { $0.0 == "canvas.arm" }!.1.contains(P(x: 70, y: 50)), "its click area turns along")
+            elapsed = 50
+            expect(170, 40, [255, 0, 0, 255], "a cover")
+            precondition(rgb(picture(player), 152, 22) != [255, 0, 0, 255], "cut to a circle")
+            expect(220, 40, [255, 0, 0, 255], "a cover in place of a video")
+            expect(295, 195, [0, 0, 255, 255], "a part that reaches past the edge")
+            expect(70, 170, [255, 0, 0, 255], "the cover of another song")
+
+            func pointer(_ x: CGFloat, _ y: CGFloat, _ type: NSEvent.EventType) {
+                let event = NSEvent.mouseEvent(
+                    with: type, location: player.convert(P(x: x, y: y), to: nil), modifierFlags: [], timestamp: 0,
+                    windowNumber: main.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+                switch type {
+                case .leftMouseDown: player.mouseDown(with: event)
+                case .leftMouseDragged: player.mouseDragged(with: event)
+                default: player.mouseUp(with: event)
+                }
+            }
+            pointer(30, 130, .leftMouseDown)
+            pointer(50, 135, .leftMouseDragged)
+            pointer(50, 135, .leftMouseUp)
+            let end = Date() + 0.4
+            while Date() < end {
+                RunLoop.main.run(until: Date() + 0.035)
+                script!.tick([player])
+            }
+            precondition(script?.problem == nil, script?.problem ?? "")
+            expect(30, 130, [0, 255, 0, 255], "press, drag, release, click and an animation")
+            _ = picture(player)
+            pointer(108, 156, .leftMouseDown)
+            pointer(108, 156, .leftMouseUp)
+            precondition(prefs.volume > 95, "A reversed slider reads \(prefs.volume)")
+            print("Parts that turn, cut, animate, answer the pointer and run backwards passed")
+
+            skin(
+                ##"""
+                {"name": "Drawn", "script": "skin.js", "layout": {"size": [300, 200], "parts": {
+                  "key.search": [20, 20, 24, 24], "canvas.words": [60, 20, 40, 40],
+                  "text.line": {"frame": [20, 100, 260, 16], "text": "{previousLyric}/{lyric}/{nextLyric}"},
+                  "button.later": {"frame": [120, 20, 20, 20], "action": "lyricsLater"},
+                  "button.find": {"frame": [160, 20, 20, 20]}
+                }}}
+                """##,
+                [
+                    "skin.js": """
+                    draw("canvas.words", (g, w, h) => {
+                      const next = player.lyrics.find(line => line.time > player.position);
+                      const right = player.lyrics.length === 4 && next.text.startsWith("Round") && player.lyric.startsWith("Every");
+                      g.color(!right ? "#FF0000" : player.lyricsOffset < 0 ? "#00FF00" : "#0000FF").rect(0, 0, w, h);
+                    });
+                    player.on("click", "button.find", () => player.search("", "appleMusic"));
+                    """
+                ])
+            defer {
+                prefs.lyrics = nil
+                if lib.isVisible { action("ml") }
+            }
+            status = .playing
+            lyrics.rehearse()
+            script!.tick([player])
+            precondition(
+                skinText("{previousLyric}/{lyric}/{nextLyric}")
+                    == "Turning slowly in the dark/Every window holds a light/Round and round we drift away", lyrics.line())
+            expect(80, 40, [0, 0, 255, 255], "lyrics in a script")
+            press(player, "button.later")
+            precondition(lyrics.shift == -0.25 && message == "Lyrics 0.25 s later", message)
+            RunLoop.main.run(until: Date() + 0.04)
+            script!.tick([player])
+            expect(80, 40, [0, 255, 0, 255], "lyrics moved later")
+            if lib.isVisible { action("ml") }
+            press(player, "search")
+            precondition(lib.isVisible && library.section == "YouTube" && library.search.currentEditor() != nil, "Search button")
+            press(player, "button.find")
+            RunLoop.main.run(until: Date() + 0.1)
+            precondition(library.section == AppleMusic.section, "player.search")
+            print("Lyrics and search in skins passed")
         }
 
         private func checkRowLayouts() {

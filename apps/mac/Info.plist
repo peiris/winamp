@@ -5,7 +5,7 @@
 <key>CFBundleIdentifier</key><string>com.khpeiris.winamp</string>
 <key>CFBundleExecutable</key><string>Winamp</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>26</string>
+<key>CFBundleVersion</key><string>27</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>SUFeedURL</key><string>https://winampformac.com/appcast.xml</string>
 <key>SUPublicEDKey</key><string>lvnE3NwYxTZ7AtIB5rWS+pD0+3jxDPq6gAXwUZjJ5vg=</string>

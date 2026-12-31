@@ -436,6 +436,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             self.rebuild()
         }
     }
+    func searchAppleMusic(_ text: String) {
+        search.stringValue = text
+        findAppleMusic(text)
+        window?.makeFirstResponder(self)
+    }
     private func findAppleMusic(_ text: String) {
         lookup?.cancel()
         lookup = nil
@@ -704,6 +709,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     override func scrollWheel(with event: NSEvent) {
         suggestions.dismiss(in: self)
         additions.dismiss(in: self)
+        if touch("wheel", target(point(event)), event) { return }
         if !isQueue && scrollPart(event) { return }
         let steps = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 8 : event.scrollingDeltaY
         if steps != 0 { offset = min(maxOffset, max(0, offset - Int(steps.rounded(.awayFromZero)))) }

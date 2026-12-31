@@ -14,7 +14,7 @@ extension App {
         if let stream { streamSamples?.setVolume(volume, of: stream) }
     }
     var visualsRunning: Bool {
-        fullscreen != nil || ((scope.milkdrop.map { !$0.isHidden } ?? false || scope.preset != nil) && video.isVisible)
+        fullscreen != nil || visuals.isRunning || ((scope.milkdrop.map { !$0.isHidden } ?? false || scope.preset != nil) && video.isVisible)
     }
     func changeVolume(_ value: Int) {
         prefs.volume = min(100, max(0, value))
@@ -143,7 +143,8 @@ extension App {
             duration = track.duration ?? 0
         }
         let saved = offline.file(for: track)
-        let watching = track.video == true && prefs.closedVideo != true && !savedOnly && !testing
+        let showsVideo = SkinTheme.current.showsVideo
+        let watching = track.video == true && (showsVideo || prefs.closedVideo != true) && !savedOnly && !testing
         if saved == nil || watching, let yt = track.youtube {
             resolve(yt, from: position, saved: saved != nil)
             return
@@ -271,7 +272,7 @@ extension App {
                 }
             } catch { self.failed(error.localizedDescription) }
         }
-        if audio.media?.hasPictures == true, !testing, videoWanted || prefs.closedVideo != true {
+        if audio.media?.hasPictures == true, !testing, videoWanted || opensVideo {
             showVideo(movie: true)
         }
         let waiting = status == .paused
@@ -339,7 +340,7 @@ extension App {
                     metadata(title.hasPrefix("YouTube • ") && !result.title.isEmpty ? result.title : title)
                 }
                 startSource(result, at: min(position ?? Double(link.start), max(0, duration - 0.1)))
-                if !testing, videoWanted || (showsPictures(result) && prefs.closedVideo != true) {
+                if !testing, videoWanted || (showsPictures(result) && opensVideo) {
                     showVideo(movie: showsPictures(result))
                 }
             } catch {
@@ -361,8 +362,10 @@ extension App {
         }
     }
 
+    // A skin that shows the video itself makes the window for it unnecessary.
+    private var opensVideo: Bool { prefs.closedVideo != true && !SkinTheme.current.showsVideo }
     // YouTube gives every song a video that only shows its cover, so a song gets the visualizer instead.
-    private func showsPictures(_ source: YouTubeMusic.PlaybackSource?) -> Bool {
+    func showsPictures(_ source: YouTubeMusic.PlaybackSource?) -> Bool {
         guard let source, source.hls != nil else { return false }
         return current?.video ?? source.isVideo
     }
@@ -596,6 +599,7 @@ extension App {
         videoWanted = false
         usingHLS = false
         detachStream()
+        pictures.release()
         appleMusic.stop()
         if video.contentView is VideoView { hideVideo() }
         spectrum.reset()
@@ -711,6 +715,8 @@ extension App {
             }
         }
         if appleMusic.isStreaming { followAppleMusic() }
+        pictures.tick()
+        visuals.tick()
         mediaKeys.update()
         lyrics.update()
         let title = messageUntil > Date() ? message : nowPlaying ?? ""

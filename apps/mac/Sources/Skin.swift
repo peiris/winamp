@@ -170,6 +170,8 @@ final class AmpWindow: NSWindow {
 
 class Surface: NSView, SkinHost {
     let drawings = SkinDrawings()
+    var movements: [String: CGAffineTransform] = [:]
+    private var touched: P?
     var row: SkinRow?
     var hits: [(String, R)] = []
     private(set) static weak var painting: Surface?
@@ -347,12 +349,35 @@ class Surface: NSView, SkinHost {
     func hit(_ id: String, _ rect: R) { hits.append((id, rect)) }
     func target(_ point: P) -> String { hits.last(where: { $0.1.contains(point) })?.0 ?? "" }
     func point(_ event: NSEvent) -> P { convert(event.locationInWindow, from: nil) }
+    // Tells the skin's script where on its canvas the pointer is.
+    func touch(_ kind: String, _ id: String, _ event: NSEvent) -> Bool {
+        guard id.hasPrefix("canvas."), let script = app.script, script.listens(kind, id), let part = skinLayout?.part(id)
+        else { return false }
+        let p = point(event).applying((movements[id] ?? .identity).inverted())
+        let at = P(x: p.x - part.frame.minX, y: p.y - part.frame.minY)
+        let from = touched ?? at
+        let step = kind == "wheel"
+            ? P(x: event.scrollingDeltaX, y: event.scrollingDeltaY) : P(x: at.x - from.x, y: at.y - from.y)
+        touched = kind == "press" || kind == "drag" ? at : nil
+        script.fire(kind, id, [at.x, at.y, step.x, step.y])
+        needsDisplay = true
+        return true
+    }
+    private func holds(_ id: String) -> Bool {
+        ["press", "drag", "release"].contains { app.script?.listens($0, id) == true }
+    }
+    override func scrollWheel(with event: NSEvent) {
+        if !touch("wheel", target(point(event)), event) { super.scrollWheel(with: event) }
+    }
     override func mouseExited(with event: NSEvent) {
+        _ = touch("leave", hover, event)
         hover = ""
         needsDisplay = true
     }
     override func mouseMoved(with event: NSEvent) {
         let id = target(point(event))
+        if id != hover, hover.hasPrefix("canvas.") { _ = touch("leave", hover, event) }
+        _ = touch("move", id, event)
         if id != hover {
             hover = id
             toolTip = app.hint(id)
@@ -382,6 +407,7 @@ class Surface: NSView, SkinHost {
         } else if pressed.hasPrefix("menu:") {
             showHeading(pressed)
         } else if !dragPart(p, event) {
+            _ = touch("press", pressed, event)
             started(p, event)
             stopWhenHeld()
         }
@@ -398,7 +424,7 @@ class Surface: NSView, SkinHost {
         }
     }
     private var pressedDisplay: Bool {
-        ["visual", "info", "time", "details"].contains(pressed) || pressed.hasPrefix("canvas.")
+        ["visual", "info", "time", "details"].contains(pressed) || pressed.hasPrefix("canvas.") && !holds(pressed)
     }
     func started(_ p: P, _ event: NSEvent) { dragged(p, event) }
     func dragged(_ p: P, _ event: NSEvent) {}
@@ -426,7 +452,8 @@ class Surface: NSView, SkinHost {
             } else {
                 resizeWindow(width, height)
             }
-        default: if !dragPart(point(event), event) { dragged(point(event), event) }
+        default:
+            if !touch("drag", pressed, event), !dragPart(point(event), event) { dragged(point(event), event) }
         }
         needsDisplay = true
     }
@@ -442,8 +469,12 @@ class Surface: NSView, SkinHost {
             app.seek(value * app.duration)
             app.player.slider = nil
         }
+        _ = touch("release", id, event)
         guard !id.isEmpty && id == target(point(event)) else { return }
-        if let name = SkinArt.part(id) { app.script?.fire("click", name) }
+        activate(id, event)
+    }
+    func activate(_ id: String, _ event: NSEvent) {
+        if !touch("click", id, event), let name = SkinArt.part(id) { app.script?.fire("click", name) }
         if id.hasPrefix("item:") {
             clickItem(id)
         } else if id.hasPrefix("stars:"), let stars = Int(id.dropFirst(6)) {

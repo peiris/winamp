@@ -35,6 +35,9 @@ extension App {
         case "repeatOne": return prefs.queue.loop == 2
         case "muted": return prefs.muted
         case "appleMusic": return appleMusic.isStreaming
+        case "hasVideo": return pictures.hasPictures
+        case "lyrics": return lyrics.isOn
+        case "hasLyrics": return lyrics.showing
         case "eq": return prefs.eq
         case "autoEQ": return prefs.autoEQ
         case "drawer": return prefs.showEQ
@@ -88,6 +91,9 @@ extension App {
                 let total = trackTime(tracks.compactMap(\.duration).reduce(0, +))
                 return total + (tracks.contains { $0.duration == nil } ? "+" : "")
             case "message": return messageUntil > Date() ? message : ""
+            case "lyric": return lyrics.line()
+            case "nextLyric": return lyrics.line(1)
+            case "previousLyric": return lyrics.line(-1)
             case "status":
                 return ["playing", "paused", "stopped", "loading"].first {
                     skinCondition($0, in: player)
@@ -181,12 +187,75 @@ extension Surface {
         }
     }
 
+    // Where a part's own motion puts it now.
+    private func movement(of part: SkinLayout.Part) -> CGAffineTransform {
+        let motion = part.motion
+        let time = motion.playing ? app.playingTime : SkinPreview.isRequested ? 0 : CACurrentMediaTime()
+        let value = motion.follow.map { CGFloat(app.skinValue($0)) } ?? 0
+        func between(_ ends: [CGFloat], _ rest: CGFloat) -> CGFloat {
+            ends.count == 2 ? ends[0] + (ends[1] - ends[0]) * value : rest
+        }
+        var degrees = part.angle + between(motion.turn, 0)
+        degrees += CGFloat((time * motion.spin).truncatingRemainder(dividingBy: 360))
+        // Pictures and buttons turn by themselves.
+        if !["picture", "button"].contains(part.family) || part.pivot != nil { degrees += part.change.turn ?? 0 }
+        let size = between(motion.grow, 1) * (part.change.scale ?? 1)
+        let r = part.frame
+        let pivot = part.pivot.map { P(x: r.minX + $0.x, y: r.minY + $0.y) } ?? P(x: r.midX, y: r.midY)
+        let shift = motion.move.count == 2 ? P(x: motion.move[0] * value, y: motion.move[1] * value) : .zero
+        guard degrees != 0 || size != 1 || shift != .zero else { return .identity }
+        return CGAffineTransform(translationX: pivot.x + shift.x, y: pivot.y + shift.y)
+            .rotated(by: degrees * .pi / 180).scaledBy(x: size, y: size).translatedBy(x: -pivot.x, y: -pivot.y)
+    }
+    private func reach(of part: SkinLayout.Part) -> R {
+        let r = part.frame
+        let pivot = part.pivot.map { P(x: r.minX + $0.x, y: r.minY + $0.y) } ?? P(x: r.midX, y: r.midY)
+        let far = [P(x: r.minX, y: r.minY), P(x: r.maxX, y: r.minY), P(x: r.minX, y: r.maxY), P(x: r.maxX, y: r.maxY)]
+            .map { hypot($0.x - pivot.x, $0.y - pivot.y) }.max() ?? 0
+        let radius = far * max(1, part.motion.grow.max() ?? 1) * (part.change.scale ?? 1) + 2
+        let shift = part.motion.move.map { abs($0) }.max() ?? 0
+        return R(pivot.x - radius, pivot.y - radius, 2 * radius, 2 * radius).insetBy(dx: -shift, dy: -shift)
+    }
+    private func outline(of part: SkinLayout.Part) -> CGPath? {
+        let r = part.frame
+        if part.shape == "circle" { return CGPath(ellipseIn: r, transform: nil) }
+        if let text = part.shape, let path = SkinShape.path(text) {
+            var place = CGAffineTransform(translationX: r.minX, y: r.minY)
+            return path.copy(using: &place)
+        }
+        return part.radius.map {
+            let corner = min($0, min(r.width, r.height) / 2)
+            return CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil)
+        }
+    }
+
     func paintPart(_ part: SkinLayout.Part) {
         guard part.when.allSatisfy({ app.skinCondition($0, in: self) }) else { return }
         let opacity = part.change.opacity ?? 1
         guard opacity > 0 else { return }
         let cg = NSGraphicsContext.current?.cgContext
         cg?.saveGState()
+        let movement = movement(of: part)
+        var part = part
+        if part.pivot != nil { part.change.turn = nil }
+        let firstHit = hits.count
+        if part.motion.spin != 0 || part.motion.follow != nil {
+            let area = drawings.placed(reach(of: part))
+            animate(area, every: 1.0 / 40, playing: part.motion.playing)
+            drawings.area = area
+        }
+        if !movement.isIdentity { cg?.concatenate(movement) }
+        if let outline = outline(of: part) {
+            cg?.addPath(outline)
+            cg?.clip()
+        }
+        defer {
+            drawings.area = nil
+            if row == nil { movements[part.name] = movement.isIdentity ? nil : movement }
+            if !movement.isIdentity {
+                for i in firstHit..<hits.count { hits[i].1 = hits[i].1.applying(movement) }
+            }
+        }
         if opacity < 1 {
             cg?.setAlpha(opacity)
             SkinPreview.isLayered = true
@@ -263,6 +332,9 @@ extension Surface {
         case "mute":
             scale(21.5)
             speaker(.zero, muted: app.prefs.muted, down: down, hot: hot)
+        case "search":
+            scale(18)
+            icon("search", down: down, hot: hot) { lens(.zero, .keyInk) }
         case "repeat":
             scale(20.5)
             repeatGlyph(
@@ -325,6 +397,12 @@ extension Surface {
             }
             hit(id, r)
         case "cover": paintCover(subject, r)
+        case "video":
+            drawVideo(in: r, of: subject)
+            animate(placed(r), every: 1.0 / 30, playing: true)
+        case "visualizer":
+            if let image = app.visuals.picture(part.shader, r.size) { drawPicture(image, in: r) }
+            animate(placed(r), every: 1.0 / 40)
         case "stars":
             let ink = ink(part, .rowInk(selected: row?.selected == true, playing: row?.playing == true))
             stars(
@@ -392,6 +470,7 @@ extension Surface {
     private func slide(_ part: SkinLayout.Part, _ value: CGFloat, fill: Bool, shown: Bool = true) {
         let r = part.frame
         let id = part.name
+        let value = part.reverse ? 1 - value : value
         if part.style == .knob {
             let cg = NSGraphicsContext.current?.cgContext
             cg?.saveGState()
@@ -418,7 +497,7 @@ extension Surface {
             }
         } else {
             let x = r.minX + cap.width / 2 + value * (r.width - cap.width)
-            groove(R(r.minX, r.midY - depth / 2, r.width, depth), id, fillTo: fill && shown ? x : nil)
+            groove(R(r.minX, r.midY - depth / 2, r.width, depth), id, fillTo: fill && shown && !part.reverse ? x : nil)
             if shown {
                 thumb(
                     R(x - cap.width / 2, r.midY - cap.height / 2, cap.width, cap.height), id,
@@ -669,6 +748,15 @@ extension PlayerView {
 }
 
 extension Surface {
+    // Songs without a video show their cover.
+    func drawVideo(in r: R, of track: Track?, radius: CGFloat = 0) {
+        if let image = app.pictures.picture() {
+            drawPicture(image, in: r, radius: radius)
+        } else if let image = track.flatMap(app.catalog.art)?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            drawPicture(image, in: r, radius: radius)
+        }
+    }
+
     func paintCover(_ track: Track?, _ r: R) {
         guard let track else {
             ornament("cover", "empty", in: r, colors: [.display, .digits]) {}

@@ -261,7 +261,7 @@
             precondition(player.shaded && main.logicalSize == NSSize(width: 425, height: 30))
             press(player, "shade")
             precondition(!player.shaded && main.logicalSize == NSSize(width: 300, height: 200))
-            for part in ["\"nope\": 1", "\"seek\": [0, 0, 900, 9]"] {
+            for part in ["\"nope\": 1", "\"seek\": [301, 0, 90, 9]"] {
                 let file = try? SkinFile(
                     Data("{\"name\": \"A\", \"layout\": {\"size\": [300, 200], \"parts\": {\(part)}}}".utf8))
                 precondition(part.hasPrefix("\"nope") ? file?.warnings.count == 1 : file == nil)

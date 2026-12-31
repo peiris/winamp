@@ -242,12 +242,12 @@ extension Surface {
         }
         if app.messageUntil > Date() {
             title = app.message
-        } else if app.lyrics.showing {
+        } else if app.lyrics.showing, !SkinTheme.current.showsLyrics {
             let key = "\(look) \(r.width) \(app.lyrics.edition)"
             if lyricParts.key != key {
                 lyricParts = LyricParts(key: key, lines: app.lyrics.lines, width: r.width, make: line)
             }
-            title = lyricParts.text(at: app.deck?.heard ?? app.elapsed) ?? title
+            title = lyricParts.text(at: app.lyrics.time) ?? title
         }
         if title != tickerLine.title || look != tickerLook {
             titleStart = Date()
