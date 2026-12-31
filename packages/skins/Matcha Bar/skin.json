@@ -442,9 +442,8 @@
   },
   "visualizers": [
     {
-      "name": "Whisked Matcha",
-      "shader": "matcha.metal",
-      "images": ["art/picture-whisk.webp"]
+      "name": "Iced Matcha Latte",
+      "shader": "latte.metal"
     }
   ],
   "layout": {
