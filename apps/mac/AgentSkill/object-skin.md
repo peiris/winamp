@@ -4,6 +4,8 @@ The goal: the main window *is* the object. Someone who sees it without being tol
 
 You draw the object yourself, in layers, and place the player's controls on it with a layout. The picture is your reference for shape, proportions, materials, colors and light. Don't paste the picture in as the background: its parts could not move, press or light up.
 
+Only flat print comes out of the picture as it is: logos, badges, labels and lettering. Every solid part is drawn, including arms, knobs, faders, buttons and the body. A photographed part next to drawn ones looks pasted on, turns wrongly and leaves a hole behind it.
+
 Work in this order. Each step has a check, and the skin isn't finished until the last one passes.
 
 ## 1. Study the picture and plan
@@ -130,7 +132,7 @@ scripts/winamp-skin zoom "/path/to/picture.jpg" 50 0 100 50
 
 The four numbers are the left, top, right and bottom edges in percent of the picture. It prints the path of an enlarged cut.
 
-**Logos, badges and special lettering come straight from the picture.** A drawn copy of a logo is never quite right, so cut it out with `zoom`, copy the PNG into `art`, and place it as a `picture.<name>` on the spot where it sits. Do the same for a printed label, a dial face or anything else with fine print that you can't redraw exactly. A cut is a rectangle that still has the surface behind the logo in it. Either cut the whole plate, badge or panel that the logo sits on, up to its real edges, or make the body around it exactly the color at the cut's border. These small cut-outs can stay PNG. If the logo is too small, blurred or seen at too steep an angle in the picture to use, draw it as faithfully as you can, with its real name, letter shapes and colors.
+**Logos, badges and special lettering come straight from the picture.** A drawn copy of a logo is never quite right, so cut it out with `zoom`, copy the PNG into `art`, and place it as a `picture.<name>` on the spot where it sits. Do the same for a printed label or a dial face with fine print that you can't redraw exactly. Stop there: don't cut out parts of the object itself. A cut is a rectangle that still has the surface behind the logo in it. Either cut the whole plate, badge or panel that the logo sits on, up to its real edges, or make the body around it exactly the color at the cut's border. These small cut-outs can stay PNG. If the logo is too small, blurred or seen at too steep an angle in the picture to use, draw it as faithfully as you can, with its real name, letter shapes and colors.
 
 Plain words on the object are `text.<name>` parts in the layout, since `<text>` in an SVG comes out in the wrong typeface. Art files can't hold scripts, links or outside files.
 
