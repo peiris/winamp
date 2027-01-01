@@ -16,15 +16,35 @@ enum Shoutcast {
     }
     static func owns(_ url: URL) -> Bool { url.host?.lowercased() == "yp.shoutcast.com" }
 
-    static func stations(matching text: String) async throws -> [Station] {
-        var request = URLRequest(
-            url: URL(string: "https://directory.shoutcast.com/" + (text.isEmpty ? "Home/Top" : "Search/UpdateSearch"))!,
-            timeoutInterval: 15)
+    /// The directory has no genre listing of its own, so the names come from the menu on its front page.
+    static func genres() async throws -> [String: [String]] {
+        var request = URLRequest(url: URL(string: "https://directory.shoutcast.com/")!, timeoutInterval: 15)
+        request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
+        let (data, _) = try await Download.run(request, limit: 2_000_000)
+        let page = String(decoding: data, as: UTF8.self)
+        var names = [Int: String]()
+        var children: [(name: String, parent: Int)] = []
+        for match in page.matches(of: /loadStationsByGenre\('((?:[^'\\]|\\.)*)', (\d+), (\d+)\)/) {
+            guard let id = Int(match.2), let parent = Int(match.3),
+                let name = try? JSONDecoder().decode(String.self, from: Data("\"\(match.1)\"".utf8))
+            else { continue }
+            if parent == 0 { names[id] = name } else { children.append((name, parent)) }
+        }
+        var genres = Dictionary(names.values.map { ($0, [String]()) }) { first, _ in first }
+        for child in children {
+            if let parent = names[child.parent] { genres[parent]?.append(child.name) }
+        }
+        return genres
+    }
+    static func stations(matching text: String, genre: String? = nil) async throws -> [Station] {
+        let path = genre != nil ? "Home/BrowseByGenre" : text.isEmpty ? "Home/Top" : "Search/UpdateSearch"
+        var request = URLRequest(url: URL(string: "https://directory.shoutcast.com/" + path)!, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
-        request.httpBody = Data(("query=" + (text.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")).utf8)
+        request.httpBody = Data(
+            ((genre == nil ? "query=" : "genrename=") + ((genre ?? text).addingPercentEncoding(withAllowedCharacters: allowed) ?? "")).utf8)
         let (data, response) = try await Download.run(request, limit: 5_000_000)
         guard response.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode([Listing].self, from: data).prefix(500).compactMap { station in

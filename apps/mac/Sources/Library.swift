@@ -32,6 +32,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     var sortColumn = ""
     var ascending = true
     var stations: [Track] = []
+    var radioCountries = [String: String]()
+    var shoutcastGenres = [String: [String]]()
     private var servers: [Shoutcast.Station] = []
     private var serverDetails = [URL: String]()
     private var channels: [Track] = []
@@ -62,9 +64,14 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             ?? LibrarySearch(left: isQueue ? 193 : left, width: w, showsModes: modes)
         if section == "Podcasts" { bar.prompt = "Search podcasts" }
         if section == "SHOUTcast" { bar.prompt = "Search SHOUTcast" }
+        if section == "Radio Browser" { bar.prompt = "Search Radio Browser" }
+        if filtersInPlace { bar.prompt = "Search \(sectionName)" }
         if isTV { bar.prompt = "Search Internet TV" }
         if isAppleMusic { bar.prompt = "Search Apple Music" }
         return bar
+    }
+    private var filtersInPlace: Bool {
+        !isQueue && !isAppleMusic && !["YouTube", "Podcasts", "SHOUTcast", "Radio Browser"].contains(section)
     }
     var rows: [Track] = []
     override var skinWindow: SkinWindow? {
@@ -119,7 +126,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         setNeedsDisplay(searchBar.bounds)
         if isQueue {
             additions.update(in: self)
-        } else if section != "Podcasts", section != "SHOUTcast", !isTV, !isAppleMusic {
+        } else if section == "YouTube" {
             suggestions.update(in: self)
         }
     }
@@ -164,7 +171,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         search.stringValue = ""
         if section == "Podcasts" { findPodcasts("") }
         if section == "SHOUTcast" { findStations("") }
-        if isTV { findChannels("") }
+        if section == "Radio Browser" { findRadio("") }
+        if filtersInPlace { findChannels("") }
         if isAppleMusic { findAppleMusic("") }
         if showingResults {
             resetMusic()
@@ -193,7 +201,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             findStations(text)
             return
         }
-        if isTV {
+        if section == "Radio Browser", Track.link(text) == nil {
+            window?.makeFirstResponder(text.isEmpty ? search : self)
+            findRadio(text)
+            return
+        }
+        if isTV || filtersInPlace && Track.link(text) == nil {
             window?.makeFirstResponder(text.isEmpty ? search : self)
             findChannels(text)
             return
@@ -329,12 +342,12 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             if paneHeight > 0 { browse() }
             // Sorting or filtering must preserve the identity of duplicate queue entries.
             var indexes = Array(rows.indices)
-            if !filter.isEmpty {
+            for word in filter.split(separator: " ") {
                 indexes.removeAll {
-                    !rows[$0].title.localizedCaseInsensitiveContains(filter)
-                        && !detail(rows[$0]).localizedCaseInsensitiveContains(filter)
+                    !rows[$0].title.localizedCaseInsensitiveContains(word)
+                        && !detail(rows[$0]).localizedCaseInsensitiveContains(word)
                         && !(isCatalog && app.catalog.tags(rows[$0]).values.values.contains {
-                            $0.localizedCaseInsensitiveContains(filter)
+                            $0.localizedCaseInsensitiveContains(word)
                         })
                 }
             }
@@ -396,6 +409,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             podcastResults = nil
             app.appleMusic.clearResults()
         }
+        let entered = section != name
         section = name
         revealSection()
         if name != "YouTube" {
@@ -405,30 +419,96 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         needsLayout = true
         layoutSubtreeIfNeeded()
         if isAppleMusic { app.appleMusic.open() }
-        if name == "Radio Browser" && stations.isEmpty { loadRadio() }
-        if name == "SHOUTcast" && servers.isEmpty { findStations("") }
+        if name == "Radio Browser" && (entered || stations.isEmpty) { findRadio("") }
+        if name == "SHOUTcast" && (entered || servers.isEmpty) { findStations("") }
         if name == InternetTV.section && channels.isEmpty { loadChannels() }
         if name == "YouTube" && focusSearch { window?.makeFirstResponder(search) }
         rebuild()
     }
-    func loadRadio() {
-        loading = "Loading the station directory…"
-        needsDisplay = true
-        Task { @MainActor in
+    func findRadio(_ text: String) {
+        lookup?.cancel()
+        stations = []
+        loading = text.isEmpty ? "Loading the station directory…" : "Searching Radio Browser…"
+        selected = []
+        offset = 0
+        rebuild()
+        let picked = chosen[0]
+        lookup = Task { @MainActor [weak self] in
+            var found: [Track]?
+            var top = false
             for server in ["de1", "de2", "at1"] {
-                var request = URLRequest(
-                    url: URL(
-                        string:
-                            "https://\(server).api.radio-browser.info/json/stations/topclick/500?hidebroken=true"
-                    )!)
-                request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
-                request.timeoutInterval = 8
-                stations = (try? await Self.readStations(request)) ?? []
-                if !stations.isEmpty { break }
+                let base = "https://\(server).api.radio-browser.info/json/"
+                func read(_ path: String) -> URLRequest? {
+                    guard let url = URL(string: base + path) else { return nil }
+                    var request = URLRequest(url: url)
+                    request.setValue("Winamp/1.0", forHTTPHeaderField: "User-Agent")
+                    request.timeoutInterval = 8
+                    return request
+                }
+                if self?.radioCountries.isEmpty == true, let request = read("countries?hidebroken=true") {
+                    let countries = (try? await Self.readCountries(request)) ?? [:]
+                    guard !Task.isCancelled else { return }
+                    self?.radioCountries = countries
+                }
+                guard let self else { return }
+                var searches: [(name: String, country: String)] = []
+                if let code = picked.flatMap({ self.radioCountries[$0] }) {
+                    searches = [(text, code)]
+                } else if let match = Self.country(in: text, of: self.radioCountries) {
+                    searches = [(match.rest, match.code), (text, "")]
+                } else if !text.isEmpty {
+                    searches = [(text, "")]
+                }
+                top = searches.isEmpty
+                var paths = ["stations/topclick/500?hidebroken=true"]
+                if !top {
+                    paths = searches.map { search in
+                        var query = URLComponents()
+                        query.queryItems = [
+                            URLQueryItem(name: "name", value: search.name),
+                            URLQueryItem(name: "countrycode", value: search.country),
+                            URLQueryItem(name: "hidebroken", value: "true"), URLQueryItem(name: "order", value: "clickcount"),
+                            URLQueryItem(name: "reverse", value: "true"), URLQueryItem(name: "limit", value: "500"),
+                        ].filter { $0.value?.isEmpty == false }
+                        return "stations/search?" + (query.percentEncodedQuery ?? "")
+                    }
+                }
+                found = nil
+                var seen = Set<URL>()
+                for path in paths {
+                    guard let request = read(path), let list = try? await Self.readStations(request) else { continue }
+                    guard !Task.isCancelled else { return }
+                    found = (found ?? []) + list.filter { seen.insert($0.url).inserted }
+                }
+                if found?.isEmpty == false || found != nil && !top { break }
             }
-            loading = stations.isEmpty ? "Couldn’t load stations. Click Reload to try again." : ""
-            rebuild()
+            guard let self else { return }
+            self.lookup = nil
+            self.stations = found ?? []
+            self.loading =
+                found == nil || top
+                ? "Couldn’t load stations. Click Reload to try again." : "No stations found. Try a different search."
+            self.rebuild()
         }
+    }
+    private static func country(in text: String, of countries: [String: String]) -> (code: String, rest: String)? {
+        let words = text.lowercased().split(separator: " ")
+        let english = Locale(identifier: "en_US")
+        var best: (code: String, range: Range<Int>)?
+        for (name, code) in countries {
+            let names = [name.hasPrefix("The ") ? String(name.dropFirst(4)) : name, english.localizedString(forRegionCode: code) ?? ""]
+            for name in names {
+                let parts = name.lowercased().split(separator: " ")
+                guard !parts.isEmpty, parts.count <= words.count, parts.count > best?.range.count ?? 0 else { continue }
+                for start in 0...(words.count - parts.count) where Array(words[start..<start + parts.count]) == parts {
+                    best = (code, start..<start + parts.count)
+                    break
+                }
+            }
+        }
+        guard let best else { return nil }
+        let kept = words.indices.filter { !best.range.contains($0) }.map { words[$0] }
+        return (best.code, kept.joined(separator: " "))
     }
     func loadChannels() {
         guard channelMessage != "Loading the channel directory…" else { return }
@@ -449,16 +529,22 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         offset = 0
         rebuild()
     }
-    private func findStations(_ text: String) {
+    func findStations(_ text: String) {
         lookup?.cancel()
         servers = []
+        let genre = chosen[1] ?? chosen[0]
+        filter = genre == nil ? "" : text
         resultMessage = text.isEmpty ? "Loading the station directory…" : "Searching SHOUTcast…"
         selected = []
         offset = 0
         rebuild()
         lookup = Task { @MainActor [weak self] in
-            let found = try? await Shoutcast.stations(matching: text)
+            let found = try? await Shoutcast.stations(matching: text, genre: genre)
             guard let self, !Task.isCancelled else { return }
+            if self.shoutcastGenres.isEmpty {
+                self.shoutcastGenres = (try? await Shoutcast.genres()) ?? [:]
+                guard !Task.isCancelled else { return }
+            }
             self.lookup = nil
             self.servers = found ?? []
             self.serverDetails = Dictionary(self.servers.map { ($0.track.url, $0.details) }) { first, _ in first }
@@ -507,6 +593,20 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     private func detail(_ track: Track) -> String {
         section == "SHOUTcast"
             ? serverDetails[track.url] ?? "" : isTV ? channelInfo[track.url]?.details ?? "" : track.location
+    }
+    private nonisolated static func readCountries(_ request: URLRequest) async throws -> [String: String] {
+        struct Country: Decodable {
+            let name: String
+            let code: String
+            enum CodingKeys: String, CodingKey {
+                case name
+                case code = "iso_3166_1"
+            }
+        }
+        let (data, _) = try await Download.run(request, limit: 1_000_000)
+        return Dictionary(
+            try JSONDecoder().decode([Country].self, from: data).filter { !$0.name.isEmpty }.map { ($0.name, $0.code) }
+        ) { first, _ in first }
     }
     private nonisolated static func readStations(_ request: URLRequest) async throws -> [Track] {
         struct Station: Decodable {
@@ -1012,7 +1112,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             } else if isTV {
                 loadChannels()
             } else {
-                loadRadio()
+                findRadio(search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
             }
         default: break
         }

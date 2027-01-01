@@ -87,7 +87,7 @@ extension LibraryView {
     }
 
     var paneRows: Int {
-        guard !isQueue, ["Audio", "Offline", AppleMusic.section, InternetTV.section].contains(section),
+        guard !isQueue, ["Audio", "Offline", AppleMusic.section, InternetTV.section, "Radio Browser", "SHOUTcast"].contains(section),
             app.catalog.store.browsing
         else { return 0 }
         let room = listBottom - listTop
@@ -100,7 +100,9 @@ extension LibraryView {
     var detailTrack: Track? {
         selectedTracks.first ?? app.current.flatMap { current in rows.first { $0.url == current.url } } ?? rows.first
     }
+    private var paneCount: Int { section == "Radio Browser" ? 1 : 2 }
     private func paneRect(_ i: Int) -> R {
+        if paneCount == 1 { return R(left, listTop - 6.5, tableWidth, CGFloat(paneRows) * 19) }
         let half = floor((resultsWidth - 3) / 2)
         return R(left + CGFloat(i) * (half + 3), listTop - 6.5, half - barWidth, CGFloat(paneRows) * 19)
     }
@@ -134,6 +136,19 @@ extension LibraryView {
                 $0.isEmpty != $1.isEmpty
                     ? $1.isEmpty : $0.localizedStandardCompare($1) == .orderedAscending
             }
+        }
+        if section == "Radio Browser" {
+            groups = [radioCountries.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, []]
+            paneOffset[0] = max(0, min(paneOffset[0], groups[0].count + 1 - paneRows))
+            return
+        }
+        if section == "SHOUTcast" {
+            func ordered(_ list: some Sequence<String>) -> [String] {
+                list.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            }
+            groups = [ordered(shoutcastGenres.keys), ordered(chosen[0].flatMap { shoutcastGenres[$0] } ?? [])]
+            for i in 0...1 { paneOffset[i] = max(0, min(paneOffset[i], groups[i].count + 1 - paneRows)) }
+            return
         }
         if isTV {
             groups[0] = names(rows) { channelInfo[$0.url]?.country ?? "" }
@@ -306,10 +321,12 @@ extension LibraryView {
 
     func paintPanes() {
         let kinds =
-            isTV
-            ? [("Country", "country", "countries"), ("Category", "category", "categories")]
+            section == "SHOUTcast"
+            ? [("Genre", "genre", "genres"), ("Subgenre", "subgenre", "subgenres")]
+            : isTV || paneCount == 1
+                ? [("Country", "country", "countries"), ("Category", "category", "categories")]
             : [("Artist", "artist", "artists"), ("Album", "album", "albums")]
-        for i in 0...1 {
+        for i in 0..<paneCount {
             let r = paneRect(i)
             let head = R(r.minX - 1, r.minY - 20, r.width + barWidth + 1, 20)
             _ = paintHeader("browser", head)
@@ -427,6 +444,15 @@ extension LibraryView {
                 }
                 selected = []
                 offset = 0
+                let text = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if section == "Radio Browser" {
+                    findRadio(text)
+                    return true
+                }
+                if section == "SHOUTcast" {
+                    findStations(text)
+                    return true
+                }
                 rebuild()
                 if event.clickCount == 2, !rows.isEmpty, !isTV { app.add(rows, replace: true) }
             }
