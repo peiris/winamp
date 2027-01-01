@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [apps/mac/Info.plist]
+    paths: ['apps/mac/**']
 
 concurrency: release
 
@@ -16,7 +16,6 @@ jobs:
     outputs:
       version: ${{ steps.read.outputs.version }}
       build: ${{ steps.read.outputs.build }}
-      release: ${{ steps.read.outputs.release }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -26,18 +25,18 @@ jobs:
           value() { python3 -c 'import plistlib, sys; print(plistlib.load(open("apps/mac/Info.plist", "rb"))[sys.argv[1]])' "$1"; }
           build=$(value CFBundleVersion)
           live=$(curl -fsSL https://winampformac.com/appcast.xml | grep -o '<sparkle:version>[0-9]*' | grep -o '[0-9]*$' | sort -n | tail -1)
+          [ "$build" -gt "$live" ] || build=$((live + 1))
           echo "version=$(value CFBundleShortVersionString)" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "release=$([ "$build" -gt "$live" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
   app:
     needs: check
-    if: needs.check.outputs.release == 'true'
     runs-on: macos-26
     outputs:
       sha256: ${{ steps.image.outputs.sha256 }}
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      BUILD: ${{ needs.check.outputs.build }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -64,6 +63,12 @@ jobs:
             apps/mac/.build/projectm
             apps/mac/.build/avs
           key: ${{ steps.libraries.outputs.cache-primary-key }}
+      - name: Test
+        working-directory: apps/mac
+        timeout-minutes: 30
+        run: |
+          scripts/test-model.sh
+          scripts/check.sh
       - name: Signing keys
         env:
           DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
@@ -87,6 +92,7 @@ jobs:
       - name: Build and notarize
         working-directory: apps/mac
         run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" Info.plist
           scripts/build.sh
           pipx run dmgbuild==2.0.0 -s scripts/dmg.py Winamp dist/Winamp.dmg
           scripts/notarize.sh

@@ -173,7 +173,7 @@ scripts/site.sh
 
 `scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. It also writes `appcast.xml` there, the feed that installed copies read once a day and on **Check for Updates…**. Build 21 is ad hoc signed, has no Apple notarization and can’t update itself. Copies built since then can.
 
-When releasing a new build, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/lib/site.ts` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
+When releasing a new build by hand, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/lib/site.ts` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
 
 Then deploy the site from `apps/web`:
 
@@ -185,7 +185,7 @@ It builds the site, uploads new and changed assets to the Cloudflare R2 bucket `
 
 ### Automatic releases
 
-Pushing a commit to `main` that raises `CFBundleVersion` above the build in the live update feed starts [the release workflow](../../.github/workflows/release.yml). It builds, notarizes and checks the disk image on a GitHub Mac and uploads it and the update feed to the R2 bucket, without deploying the site. Then it makes a GitHub release tagged with the version and build such as `v1.0.29`, updates the cask in the [Homebrew tap](https://github.com/peiris/homebrew-winamp-tap), and publishes [`packages/pypi`](../../packages/pypi) to PyPI and [`packages/crate`](../../packages/crate) to crates.io as `winamp-for-mac`. Those two packages only hold the name and point to the site.
+Pushing a commit to `main` that changes anything in `apps/mac` starts [the release workflow](../../.github/workflows/release.yml). It numbers the build one above the build in the live update feed, or keeps `CFBundleVersion` from `Info.plist` when that is already higher, without committing the number back. It first runs `scripts/test-model.sh` and `scripts/check.sh` and stops without releasing when either fails. Then it builds, notarizes and checks the disk image on a GitHub Mac and uploads it and the update feed to the R2 bucket, without deploying the site. Then it makes a GitHub release tagged with the version and build such as `v1.0.29` and updates the cask in the [Homebrew tap](https://github.com/peiris/homebrew-winamp-tap).
 
 The workflow reads these repository secrets:
 
