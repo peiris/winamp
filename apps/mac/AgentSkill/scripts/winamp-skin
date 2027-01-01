@@ -129,9 +129,9 @@ zoom() {
     [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -le 100 ] || fail "The edges are whole numbers from 0 to 100: left top right bottom"
   done
   [ "$4" -gt "$2" ] && [ "$5" -gt "$3" ] || fail "Right must be more than left, and bottom more than top"
-  width="$(sips -g pixelWidth "$picture" 2>/dev/null | awk '/pixelWidth/ {print $2}')"
-  height="$(sips -g pixelHeight "$picture" 2>/dev/null | awk '/pixelHeight/ {print $2}')"
-  [ -n "$width" ] && [ -n "$height" ] || fail "Can't read $picture"
+  width="$(sips -g pixelWidth "$picture" 2>/dev/null | awk '$1 == "pixelWidth:" {print $2}')"
+  height="$(sips -g pixelHeight "$picture" 2>/dev/null | awk '$1 == "pixelHeight:" {print $2}')"
+  [[ "$width" =~ ^[0-9]+$ ]] && [[ "$height" =~ ^[0-9]+$ ]] || fail "Can't read $picture"
   x=$((width * $2 / 100)); y=$((height * $3 / 100)); w=$((width * ($4 - $2) / 100)); h=$((height * ($5 - $3) / 100))
   # sips centers the cut when an offset is 0.
   [ "$x" -eq 0 ] && x=1; [ "$y" -eq 0 ] && y=1

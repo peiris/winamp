@@ -7,6 +7,9 @@ on:
 
 concurrency: release
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -16,6 +19,8 @@ jobs:
       release: ${{ steps.read.outputs.release }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - id: read
         run: |
           value() { python3 -c 'import plistlib, sys; print(plistlib.load(open("apps/mac/Info.plist", "rb"))[sys.argv[1]])' "$1"; }
@@ -35,21 +40,36 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/cache@v4
+        with:
+          persist-credentials: false
+      - id: libraries
+        uses: actions/cache/restore@v4
         with:
           path: |
             apps/mac/.build/codecs
             apps/mac/.build/projectm
             apps/mac/.build/avs
-            apps/mac/.build/sparkle
-          key: mac-libraries-${{ hashFiles('apps/mac/scripts/codecs.sh', 'apps/mac/scripts/projectm.sh', 'apps/mac/scripts/avs.sh', 'apps/mac/scripts/sparkle.sh') }}
+          key: mac-libraries-${{ hashFiles('apps/mac/scripts/codecs.sh', 'apps/mac/scripts/projectm.sh', 'apps/mac/scripts/avs.sh') }}
+      - name: Build the libraries
+        working-directory: apps/mac
+        run: |
+          scripts/codecs.sh
+          scripts/projectm.sh
+          scripts/avs.sh
+      - if: steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            apps/mac/.build/codecs
+            apps/mac/.build/projectm
+            apps/mac/.build/avs
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
       - name: Signing keys
         env:
           DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
           DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
           NOTARY_APPLE_ID: ${{ secrets.NOTARY_APPLE_ID }}
           NOTARY_PASSWORD: ${{ secrets.NOTARY_PASSWORD }}
-          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           keychain=$RUNNER_TEMP/release.keychain-db
           password=$(uuidgen)
@@ -63,41 +83,59 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           xcrun notarytool store-credentials winamp --apple-id "$NOTARY_APPLE_ID" --team-id 2DRA3464QW \
             --password "$NOTARY_PASSWORD" --keychain "$keychain"
-          echo "$SPARKLE_PRIVATE_KEY" > "$RUNNER_TEMP/sparkle.key"
           echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-          echo "SPARKLE_KEY_FILE=$RUNNER_TEMP/sparkle.key" >> "$GITHUB_ENV"
-      - name: Build, notarize and sign the update feed
-        id: image
+      - name: Build and notarize
         working-directory: apps/mac
         run: |
           scripts/build.sh
           pipx run dmgbuild==2.0.0 -s scripts/dmg.py Winamp dist/Winamp.dmg
           scripts/notarize.sh
+          security delete-keychain "$NOTARY_KEYCHAIN"
+      - name: Sign the update feed
+        id: image
+        working-directory: apps/mac
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          export SPARKLE_KEY_FILE=$RUNNER_TEMP/sparkle.key
+          trap 'rm -f "$SPARKLE_KEY_FILE"' EXIT
+          (umask 077 && echo "$SPARKLE_PRIVATE_KEY" > "$SPARKLE_KEY_FILE")
           scripts/site.sh
           echo "sha256=$(shasum -a 256 dist/Winamp.dmg | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: image
-          path: apps/web/public/winamp-${{ env.VERSION }}.dmg
+          path: |
+            apps/web/public/winamp-${{ env.VERSION }}.dmg
+            apps/web/public/appcast.xml
           compression-level: 0
+
+  upload:
+    needs: [check, app]
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: image
+      - run: npm install --global cf@0.15.0
       - name: Upload the disk image and update feed
-        working-directory: apps/web/public
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 67a4a78ff37ea5d2dad3aef5383a1a72
         run: |
-          npm install --global cf@0.15.0
           cf r2 buckets objects upload "winamp-$VERSION.dmg" --bucket-name winamp \
             --content-type application/x-apple-diskimage --file "winamp-$VERSION.dmg"
           cf r2 buckets objects upload appcast.xml --bucket-name winamp --content-type application/xml --file appcast.xml
           cf cache purge -z winampformac.com --force --body '{"purge_everything":true}'
 
   publish:
-    needs: [check, app]
+    needs: [check, app, upload]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
       BUILD: ${{ needs.check.outputs.build }}
@@ -105,6 +143,8 @@ jobs:
       PACKAGE: ${{ needs.check.outputs.version }}.${{ needs.check.outputs.build }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v5
         with:
           name: image
@@ -128,17 +168,41 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit --all --message "Winamp for Mac $VERSION, build $BUILD"
           git push
+
+  pypi:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PACKAGE: ${{ needs.check.outputs.version }}.${{ needs.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Build the PyPI package
         run: |
-          sed -i "s/^version = .*/version = \"$PACKAGE\"/" packages/pypi/pyproject.toml packages/crate/Cargo.toml
+          sed -i "s/^version = .*/version = \"$PACKAGE\"/" packages/pypi/pyproject.toml
           pipx run build --outdir pypi packages/pypi
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
         with:
           packages-dir: pypi
           skip-existing: true
+
+  crate:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE: ${{ needs.check.outputs.version }}.${{ needs.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: crates.io
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
+          sed -i "s/^version = .*/version = \"$PACKAGE\"/" packages/crate/Cargo.toml
           curl -fsS -o /dev/null -A winamp-for-mac-release "https://crates.io/api/v1/crates/winamp-for-mac/$PACKAGE" && exit
           cargo publish --manifest-path packages/crate/Cargo.toml --allow-dirty

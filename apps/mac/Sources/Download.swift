@@ -7,6 +7,7 @@ final class Download: NSObject, URLSessionDataDelegate {
     private var data = Data()
     private var count = 0
     private var problem: Error?
+    private var follows: (URL) -> Bool = { _ in true }
     private var done: CheckedContinuation<(Data, HTTPURLResponse), Error>?
 
     private init(_ limit: Int, _ file: FileHandle?) {
@@ -20,12 +21,14 @@ final class Download: NSObject, URLSessionDataDelegate {
         return data
     }
     static func run(
-        _ request: URLRequest, in session: URLSession = .shared, limit: Int, to file: FileHandle? = nil
+        _ request: URLRequest, in session: URLSession = .shared, limit: Int, to file: FileHandle? = nil,
+        follows: ((URL) -> Bool)? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url.flatMap(secure) else { throw URLError(.unsupportedURL) }
         var request = request
         request.url = url
         let download = Download(limit, file)
+        if let follows { download.follows = follows }
         let task = session.dataTask(with: request)
         task.delegate = download
         return try await withTaskCancellationHandler {
@@ -46,6 +49,12 @@ final class Download: NSObject, URLSessionDataDelegate {
         return parts.url
     }
 
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(request.url.map(follows) == true ? request : nil)
+    }
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive part: Data) {
         guard problem == nil else { return }
         count += part.count

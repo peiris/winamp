@@ -195,8 +195,9 @@ final class Plugin {
             update()
             done.call(withArguments: [status, text])
         }
+        let hosts = (info.hosts ?? []).map { $0.lowercased() }
         guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased(),
-            (info.hosts ?? []).contains(where: { $0.lowercased() == host })
+            hosts.contains(host)
         else {
             DispatchQueue.main.async { answer(0, "This address is not listed under hosts in plugin.json") }
             return
@@ -214,7 +215,9 @@ final class Plugin {
         }
         Task { @MainActor in
             do {
-                let (data, response) = try await Download.run(request, limit: 1_000_000)
+                let (data, response) = try await Download.run(
+                    request, limit: 1_000_000,
+                    follows: { $0.scheme == "https" && hosts.contains($0.host?.lowercased() ?? "") })
                 answer(response.statusCode, String(decoding: data, as: UTF8.self))
             } catch { answer(0, error.localizedDescription) }
         }

@@ -86,6 +86,10 @@ const config: NextConfig = {
       ],
     },
     {
+      source: '/player/api/:path*',
+      headers: [{ key: 'Content-Security-Policy', value: "default-src 'none'; sandbox" }],
+    },
+    {
       source: '/player/assets/:path*',
       headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
     },

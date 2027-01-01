@@ -31,6 +31,15 @@ async function stations(text: string) {
   })
 }
 
+const types = new Set([
+  'audio/mpeg', 'audio/aac', 'audio/aacp', 'audio/ogg', 'audio/opus', 'audio/flac', 'audio/mp4', 'audio/webm',
+  'application/ogg', 'video/nsv', 'video/ogg', 'video/mp4', 'video/webm',
+])
+const aliases: Record<string, string> = {
+  'audio/mp3': 'audio/mpeg', 'audio/x-mpeg': 'audio/mpeg', 'audio/x-mp3': 'audio/mpeg', 'audio/x-aac': 'audio/aac',
+  'audio/x-flac': 'audio/flac', 'audio/x-ogg': 'audio/ogg',
+}
+
 async function stream(id: string, signal: AbortSignal) {
   if (!/^\d{1,12}$/.test(id)) throw new Failure('This station is unavailable.')
   const list = await open(`https://yp.shoutcast.com/sbin/tunein-station.pls?id=${id}`, { secure: true, signal })
@@ -38,13 +47,15 @@ async function stream(id: string, signal: AbortSignal) {
   for (const server of servers.slice(0, 3)) {
     try {
       const reply = await open(server, { signal })
-      const type = reply.headers['content-type'] ?? 'audio/mpeg'
-      if (reply.statusCode !== 200 || !/^(audio|video|application\/ogg)/.test(type)) {
+      const sent = String(reply.headers['content-type'] ?? 'audio/mpeg').split(';')[0].trim().toLowerCase()
+      const type = aliases[sent] ?? sent
+      if (reply.statusCode !== 200 || !types.has(type)) {
         reply.destroy()
         continue
       }
       const headers: Record<string, string> = {
         'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': 'attachment; filename="stream"',
       }
       return new Response(Readable.toWeb(reply) as ReadableStream, { headers })
     } catch (error) {
