@@ -72,7 +72,8 @@ extension App {
             prefs.recent.insert(t, at: 0)
             prefs.recent = Array(prefs.recent.prefix(200))
             if !usingHLS, let item = stream?.currentItem, item.duration.isNumeric {
-                offline.save(t, from: source?.audio ?? t.url)
+                let fetched = (item.asset as? AVURLAsset)?.url
+                offline.save(t, from: fetched.flatMap { $0.isFileURL ? $0 : nil } ?? source?.audio ?? t.url)
             }
             prefs.counts[t.location, default: 0] += 1
             catalog.update(t) { $0.played = Date().timeIntervalSince1970 }
@@ -421,6 +422,7 @@ extension App {
         stream = nil
         streamTitles = nil
         streamSamples = nil
+        try? FileManager.default.removeItem(at: AudioFeed.folder)
     }
 
     func startStream(_ url: URL, start: Double = 0, hls: Bool = false) {
@@ -429,18 +431,25 @@ extension App {
         if status != .paused { status = .loading }
         usingHLS = hls
         elapsed = start
-        let asset = AVURLAsset(
-            url: url,
-            options: source != nil
-                ? [AVURLAssetHTTPUserAgentKey: YouTubeMusic.agent]
-                : InternetTV.headers[url].map { ["AVURLAssetHTTPHeaderFieldsKey": $0] })
         if !hls, source != nil {
             // A default mix can deliver only silence on fragmented AAC. Bind
             // the EQ and analyzer to the asset's actual audio track.
             preparing = Task { @MainActor in
-                let audio = try? await asset.loadTracks(withMediaType: .audio).first
+                var file: URL?
+                do {
+                    file = try await AudioFeed.file(of: url)
+                } catch is AudioFeed.Refused {
+                    if let video = current?.youtube?.video, let fresh = try? await music.freshSource(video),
+                        !Task.isCancelled
+                    {
+                        source = fresh
+                        if let audio = fresh.audio { file = try? await AudioFeed.file(of: audio) }
+                    }
+                } catch {}
+                let asset = file.map { AVURLAsset(url: $0) }
+                let audio = try? await asset?.loadTracks(withMediaType: .audio).first
                 guard !Task.isCancelled else { return }
-                if let audio {
+                if let asset, let audio {
                     installStream(asset, audio: audio)
                 } else if let fallback = source?.hls {
                     startStream(fallback, start: elapsed, hls: true)
@@ -449,6 +458,11 @@ extension App {
                 }
             }
         } else {
+            let asset = AVURLAsset(
+                url: url,
+                options: source != nil
+                    ? [AVURLAssetHTTPUserAgentKey: YouTubeMusic.agent]
+                    : InternetTV.headers[url].map { ["AVURLAssetHTTPHeaderFieldsKey": $0] })
             installStream(asset, audio: nil)
         }
     }

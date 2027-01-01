@@ -109,6 +109,10 @@ final class OfflineLibrary {
         defer { try? handle.close() }
         var offset = 0
         var total = Int.max
+        if source.isFileURL {
+            try handle.write(contentsOf: Data(contentsOf: source, options: .mappedIfSafe))
+            total = 0
+        }
         while offset < total {
             let response = try await chunk(source, from: offset, to: handle)
             let end = Int(try handle.offset())
