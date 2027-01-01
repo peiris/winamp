@@ -258,6 +258,7 @@
       "smooth": true
     },
     "capSocket": "none",
+    "casing": "none",
     "groove.balance": {
       "follow": "offcenter",
       "frames": 28,
@@ -282,6 +283,39 @@
       "frames": 28,
       "image": "art/groove.volume.svg",
       "scale": 2.6666666666666665,
+      "smooth": true
+    },
+    "header": {
+      "image": "art/header.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        8,
+        0,
+        8,
+        0
+      ],
+      "smooth": true
+    },
+    "headerCell": {
+      "image": "art/headerCell.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "smooth": true
+    },
+    "miniDisplay": {
+      "image": "art/miniDisplay.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        8,
+        8,
+        8,
+        8
+      ],
       "smooth": true
     },
     "picture.eq": {
@@ -409,6 +443,14 @@
     "picture.libraryTopRightOff": {
       "image": "art/picture.libraryTopRightOff.svg",
       "scale": 2.6666666666666665,
+      "smooth": true
+    },
+    "picture.listThumb": {
+      "image": "art/picture.listThumb.svg",
+      "smooth": true
+    },
+    "picture.listThumbHeld": {
+      "image": "art/picture.listThumbHeld.svg",
       "smooth": true
     },
     "picture.main": {
@@ -653,6 +695,17 @@
       "scale": 2.6666666666666665,
       "smooth": true
     },
+    "popup": {
+      "image": "art/popup.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "smooth": true
+    },
     "scrollKey.down": {
       "image": "art/scrollKey.down.svg",
       "scale": 2.6666666666666665,
@@ -727,7 +780,8 @@
       "scale": 2.6666666666666665,
       "smooth": true
     },
-    "scrollTrack": "none",
+    "searchLip": "none",
+    "segmentLine": "none",
     "thumb.balance": {
       "image": "art/thumb.balance.svg",
       "scale": 2.6666666666666665,
@@ -768,7 +822,73 @@
       "scale": 2.6666666666666665,
       "smooth": true
     },
-    "tray": "none"
+    "tray": "none",
+    "trim": "none",
+    "window.dialog": {
+      "image": "art/window.dialog.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        28,
+        28,
+        28,
+        28
+      ],
+      "smooth": true
+    },
+    "window.notification": {
+      "image": "art/window.notification.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        28,
+        28,
+        28,
+        28
+      ],
+      "smooth": true
+    },
+    "window.visualizer": {
+      "image": "art/window.visualizer.svg",
+      "scale": 2.6666666666666665,
+      "slice": [
+        28,
+        28,
+        28,
+        28
+      ],
+      "smooth": true
+    },
+    "windowKey.close": {
+      "image": "art/windowKey.close.svg",
+      "smooth": true
+    },
+    "windowKey.close:pressed": {
+      "image": "art/windowKey.close-pressed.svg",
+      "smooth": true
+    },
+    "windowKey.menu": {
+      "image": "art/windowKey.menu.svg",
+      "smooth": true
+    },
+    "windowKey.menu:pressed": {
+      "image": "art/windowKey.menu-pressed.svg",
+      "smooth": true
+    },
+    "windowKey.minimize": {
+      "image": "art/windowKey.minimize.svg",
+      "smooth": true
+    },
+    "windowKey.minimize:pressed": {
+      "image": "art/windowKey.minimize-pressed.svg",
+      "smooth": true
+    },
+    "windowKey.shade": {
+      "image": "art/windowKey.shade.svg",
+      "smooth": true
+    },
+    "windowKey.shade:pressed": {
+      "image": "art/windowKey.shade-pressed.svg",
+      "smooth": true
+    }
   },
   "author": "Kasun Peiris",
   "colors": {
@@ -802,6 +922,7 @@
       "#188408"
     ]
   },
+  "corners": 0,
   "fonts": {
     "digits": {
       "cell": [
@@ -1500,10 +1621,11 @@
     ]
   },
   "name": "Winamp Classic",
+  "script": "skin.js",
   "windows": {
     "library": {
       "min": [
-        275,
+        306,
         145
       ],
       "parts": {
