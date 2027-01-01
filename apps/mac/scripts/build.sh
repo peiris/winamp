@@ -23,7 +23,7 @@ cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Asset
   Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin \
   SKINS.md "$res/"
 cp .build/sparkle/LICENSE "$res/Sparkle-License.txt"
-cp -R Assets/Visualizers Assets/AVS Assets/Plugins AgentSkill "$res/"
+cp -R Assets/Visualizers Assets/AVS Assets/Plugins AgentSkill Skins "$res/"
 cp .build/projectm/LICENSE.txt "$res/projectM-License.txt"
 cp .build/avs/LICENSE.txt "$res/AVS-License.txt"
 {

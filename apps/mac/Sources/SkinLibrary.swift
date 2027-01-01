@@ -19,6 +19,8 @@ final class SkinLibrary {
             : app.settingsURL.deletingLastPathComponent().appendingPathComponent("Skins", isDirectory: true)
     }
 
+    static let shipped = Bundle.main.resourceURL?.appendingPathComponent("Skins", isDirectory: true)
+
     private static func stamp(_ folder: URL, _ files: [String] = []) -> String {
         ([SkinFile.fileName] + files).map { name in
             let facts = try? FileManager.default.attributesOfItem(
@@ -77,10 +79,16 @@ final class SkinLibrary {
     @discardableResult
     func reload() -> String? {
         var problem: String?
-        let folders =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
-        SkinTheme.installed = folders.sorted { $0.path < $1.path }.compactMap { url in
+        func skins(in folder: URL?) -> [URL] {
+            guard let folder else { return [] }
+            let found = try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            return (found ?? []).sorted { $0.path < $1.path }
+        }
+        let shipped = app.testing ? [] : skins(in: Self.shipped)
+        let names = Set(shipped.map(\.lastPathComponent))
+        let folders = shipped + skins(in: folder).filter { !names.contains($0.lastPathComponent) }
+        SkinTheme.installed = folders.compactMap { url in
             guard FileManager.default.fileExists(atPath: url.appendingPathComponent(SkinFile.fileName).path)
             else { return nil }
             do {
