@@ -93,7 +93,7 @@ In the playlist, L, Shift–L and Control–L append files, folders and URLs. Us
 | PL | Playlist editor with selection, reordering, sort, add, remove and playlist management |
 | ML | Media Library with search, bookmarks, radio, library and playback history |
 
-Winamp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
+Winamp registers with [macOS Now Playing](https://developer.apple.com/documentation/mediaplayer/mpremotecommandcenter) for background playback controls and seeking. Control Center shows the song's title, artist, album and cover. For a radio station it shows the song the station announces, with the station's name in place of the album. The [Mac keyboard settings](https://support.apple.com/en-la/102439) determine whether to hold **Fn** for standard function keys. The speaker keys control system volume. A system shortcut assigned to a function key takes precedence.
 
 [Player and equalizer during playback](Docs/playing.pdf)
 
