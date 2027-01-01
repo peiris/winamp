@@ -3,11 +3,14 @@ import AppKit
 /// Quartz exposes smooth triangle meshes through PDF shading type 5. Keeping the projected
 /// vertices in this form lets the window, Retina screens and PDF use the same geometry.
 struct QuartzMesh {
+    // Quartz leaks two row buffers on every draw of a mesh with more than 100 vertices in a row (macOS 26.5).
+    static let widestRow = 100
     private var vertices = Data()
     private let size: CGSize
     private let columns: Int
 
     init(size: CGSize, columns: Int) {
+        precondition(columns <= Self.widestRow)
         self.size = size
         self.columns = columns
     }

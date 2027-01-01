@@ -298,7 +298,7 @@ enum Hardware: Hashable {
     }
 
     private func model(_ m: Model) -> QuartzMesh {
-        let slices = max(6, Int(ceil(m.radius * 1.7)))
+        let slices = min((QuartzMesh.widestRow - 1) / 4 - 1, max(6, Int(ceil(m.radius * 1.7))))
         var mesh = QuartzMesh(size: CGSize(width: m.width, height: m.height), columns: 4 * (slices + 1) + 1)
         let light = normalize(SIMD3<Double>(-0.46, -0.91, 0.85))
         let eye = normalize(SIMD3<Double>(0, 0.23, 1))

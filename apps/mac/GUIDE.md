@@ -173,7 +173,7 @@ scripts/site.sh
 
 `scripts/build.sh` signs with the Developer ID certificate of team 2DRA3464QW when it is in the keychain, and ad hoc otherwise. `scripts/notarize.sh` needs that certificate and an app-specific password, stored once with `xcrun notarytool store-credentials Winamp --team-id 2DRA3464QW`.
 
-`scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. It also writes `appcast.xml` there, the feed that installed copies read once a day and on **Check for Updates…**. Build 21 is ad hoc signed, has no Apple notarization and can’t update itself. Copies built since then can.
+`scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. It also writes `appcast.xml` there, the feed that installed copies read once an hour and on **Check for Updates…**. A new build downloads in the background and installs when the app quits, unless the person turned that off in the update window. Build 21 is ad hoc signed, has no Apple notarization and can’t update itself. Copies built since then can.
 
 When releasing a new build by hand, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/lib/site.ts` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
 

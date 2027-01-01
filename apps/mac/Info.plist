@@ -10,6 +10,8 @@
 <key>SUFeedURL</key><string>https://winampformac.com/appcast.xml</string>
 <key>SUPublicEDKey</key><string>lvnE3NwYxTZ7AtIB5rWS+pD0+3jxDPq6gAXwUZjJ5vg=</string>
 <key>SUEnableAutomaticChecks</key><true/>
+<key>SUAutomaticallyUpdate</key><true/>
+<key>SUScheduledCheckInterval</key><integer>3600</integer>
 <key>SUVerifyUpdateBeforeExtraction</key><true/>
 <key>SUEnableInstallerLauncherService</key><true/>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
