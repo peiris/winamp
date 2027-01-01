@@ -97,6 +97,10 @@ Winamp registers with [macOS Now Playing](https://developer.apple.com/documentat
 
 [Player and equalizer during playback](Docs/playing.pdf)
 
+### Notch player
+
+Turn on **Options → Notch Player** to keep a small player around the notch of a MacBook. It shows the cover on the left and the sound on the right while a song plays or is paused. Point at it to open it. It then shows the title, artist and album, or the line being sung when lyrics are on, with a seek bar and the previous, play and next buttons. Click anywhere else on it to bring Winamp to the front. On a Mac without a notch it hangs from the top center of the screen and also shows the title. It uses the color of the skin, and it stays off full-screen windows.
+
 ### Equalizer and playback sources
 
 Click **ON** or the LCD's **EQ** indicator to toggle the equalizer. Drag the preamp or individual bands, scroll over a slider to adjust it, or double-click to reset. Click the +12, 0 or −12 dB label to set all ten bands while leaving the preamp unchanged. Double-click balance to center it. The crossfade arrows adjust the duration when crossfade is on.

@@ -37,6 +37,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let catalog = Catalog()
     let appleMusic = AppleMusic()
     let notifier = Notifier()
+    let notch = NotchPlayer()
     let lyrics = Lyrics()
     var fullscreen: FullscreenWindow?
     var videoWanted = false

@@ -66,6 +66,7 @@
 - **The classic keys.** Z, X, C, V and B for previous, play, pause, stop and next, right where you left them. The keys on your Mac keyboard for play and skip work too.
 - **Windows that snap.** The player, playlist and library stick together. Move one and the rest follow.
 - **Now playing.** A small notice tells you when a new song starts.
+- **Notch player.** Keep the song around the notch of your MacBook, and point at it for the controls.
 - **Minibrowser.** A small web browser inside the player. Click a link to a song or station and it plays.
 - **Plug-ins.** Add extras such as a sleep timer and sound effects, or write your own with the [plug-in guide](apps/mac/PLUGINS.md).
 - **Works with VoiceOver.** Every button can be read aloud and used from the keyboard.
