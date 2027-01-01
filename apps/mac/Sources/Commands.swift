@@ -319,6 +319,8 @@ extension App: NSMenuDelegate {
             item("System Default", "output:", on: chosen == nil)
             line()
             for device in AudioOutput.devices() { item(device.name, "output:" + device.uid, on: chosen == device.uid) }
+            line()
+            item("AirPlay Speakers…", "airplay")
         case "Scaling":
             for (i, value) in Settings.scales.enumerated() {
                 item("\(Settings.scalePercentages[i])%", "scale\(i)", on: prefs.scale == value)
@@ -496,6 +498,11 @@ extension App: NSMenuDelegate {
         case "browser": toggleBrowser()
         case "pluginsReload": plugins.reload()
         case "pluginsFolder": NSWorkspace.shared.open(plugins.folder)
+        case "airplay":
+            if AudioOutput.chosen != nil { setOutput(nil) }
+            if let sound = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension?output") {
+                NSWorkspace.shared.open(sound)
+            }
         case "fadeStart": prefs.fadeStart = prefs.fadeStart != true
         case "fadePause": prefs.fadePause = prefs.fadePause != true
         case "fadeSeek": prefs.fadeSeek = prefs.fadeSeek != true

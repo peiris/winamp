@@ -126,6 +126,8 @@ Both kinds move to another preset every 30 seconds while music plays. **Next Sce
 
 **Options → Audio Output** sends the sound to one device while the Mac keeps using another. **System Default** follows the Mac again. If the device is unplugged, the player uses the system default until it returns.
 
+AirPlay speakers such as a Sonos or HomePod are chosen on the Mac, not in the player. **AirPlay Speakers…** sets the player to **System Default** and opens the Mac's Sound settings, where you pick the speaker. Sound over AirPlay arrives about two seconds late.
+
 **Options → Fading** fades the sound in on start, on pause and stop, after seeking and at the end of a song, each on its own switch and all with the one length chosen below them. **Remove Silence Around Songs** skips silence quieter than −60 dB in the first and last ten seconds of a local file.
 
 An audio CD appears in the Media Library under **Audio CD**. Play it from there, or choose **File → Audio CD** to rip it to FLAC, Apple Lossless, AAC, WAV or AIFF in `~/Music/Winamp`. Track names come from the disc as macOS shows it.
