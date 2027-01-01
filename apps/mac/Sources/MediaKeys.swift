@@ -150,11 +150,10 @@ final class MediaKeys {
         let tags = app.catalog.tags(track)
         return (tags[.title].isEmpty ? track.title : tags[.title], tags[.artist], tags[.album])
     }
-    // Ask for the cover once a song, because a file without one would be read again and again. Keep it here,
-    // because the system empties the catalog's cache when it likes.
+    // Keep the cover here, because the system empties the catalog's cache when it likes.
     private func picture(_ track: Track) -> NSImage? {
-        if cover?.song != track.location { cover = (track.location, app.catalog.art(track)) }
-        if let image = app.catalog.loadedArt(track) { cover?.image = image }
+        if cover?.song != track.location { cover = (track.location, nil) }
+        if cover?.image == nil { cover?.image = app.catalog.art(track) }
         return cover?.image
     }
     func forgetCover(_ track: Track) { if cover?.song == track.location { cover = nil } }
