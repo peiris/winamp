@@ -2,7 +2,7 @@ import AppKit
 
 final class FileDialog: DialogSurface {
     enum Mode {
-        case audio, playlists, folders, save, equalizer, saveEqualizer, saveWebPage
+        case audio, playlists, folders, save, equalizer, saveEqualizer, saveWebPage, skins
 
         var saves: Bool { [.save, .saveEqualizer, .saveWebPage].contains(self) }
         var suggestion: String {
@@ -16,6 +16,7 @@ final class FileDialog: DialogSurface {
             case .equalizer, .saveEqualizer: return ["eqf", "q1"].contains(ext)
             case .saveWebPage: return ["html", "htm"].contains(ext)
             case .playlists: return Playlist.lists.contains(ext)
+            case .skins: return SkinLibrary.packageTypes.contains(ext)
             case .audio: return Playlist.audio.contains(ext) || Mode.playlists.accepts(url)
             }
         }
@@ -49,6 +50,7 @@ final class FileDialog: DialogSurface {
         case .equalizer: title = "Load Equalizer File"
         case .saveEqualizer: title = "Save Equalizer File"
         case .saveWebPage: title = "Save as Web Page"
+        case .skins: title = "Import Skin"
         }
         let available =
             (app.main.screen ?? NSScreen.main)?.visibleFrame.size ?? NSSize(width: 1024, height: 768)

@@ -290,7 +290,7 @@ extension App: NSMenuDelegate {
                     on: SkinTheme.current === skin)
             }
             line()
-            item("New Skin…", "newSkin")
+            item("Import Skin…", "importSkin")
             item("Let AI Agents Make Skins", "agentSkill", on: AgentSkill.isAdded)
             item("Pick a Part", "pickPart", on: inspector.isOn)
             if !SkinTheme.current.sounds.isEmpty { item("Skin Sounds", "skinSounds", on: skinSounds) }
@@ -763,7 +763,7 @@ extension App: NSMenuDelegate {
             } else if stream != nil || appleMusic.isStreaming {
                 flash("Local files only")
             }
-        case "newSkin": newSkin()
+        case "importSkin": importSkin()
         case "agentSkill": AgentSkill.toggle()
         case "update": updates.check()
         case "skinSounds": skinSounds.toggle()

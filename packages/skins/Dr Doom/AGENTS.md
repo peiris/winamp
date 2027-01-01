@@ -4,7 +4,7 @@ This guide is written for AI agents and for people working by hand. A skin is a 
 
 ## Work on a skin
 
-1. In the player, choose **Options → Skins → New Skin…**. It creates `~/Library/Application Support/winamp/Skins/<name>/` with a starter `skin.json` and a copy of this guide named `AGENTS.md`, and selects the skin.
+1. Make the folder `~/Library/Application Support/winamp/Skins/<name>/` with a `skin.json` that starts as `{"format": 1, "name": "<name>", "colors": {}, "art": {}}`, then choose the skin under **Options → Skins**.
 2. Edit the files in that folder. The player redraws each time a file is saved. If there is a mistake, it keeps the last working version and shows the problem in the song display.
 3. To look at the result, render every window to one image and open it:
 

@@ -196,38 +196,6 @@ final class SkinLibrary {
             Loaded(theme: theme, warnings: skin.warnings, files: skin.files, stamp: stamp)
         )
     }
-
-    func create(_ name: String) throws -> URL {
-        let target = destination(for: name)
-        guard !FileManager.default.fileExists(atPath: target.path) else {
-            throw SkinError("There is already a skin named “\(name)”.")
-        }
-        guard let guide = Bundle.main.url(forResource: "SKINS", withExtension: "md") else {
-            throw SkinError("The skin guide is missing from the app.")
-        }
-        let title = String(decoding: try JSONEncoder().encode(name), as: UTF8.self)
-        let starter = """
-            {
-              "format": 1,
-              "name": \(title),
-              "colors": {
-                "case": "#CBD2DF",
-                "display": "#294980",
-                "displayText": "#FFFFFF",
-                "lamp": "#409FFF"
-              },
-              "art": {}
-            }
-
-            """
-        _ = try SkinFile(Data(starter.utf8))
-        let text = try String(contentsOf: guide, encoding: .utf8).replacing(
-            "/Applications/Winamp.app", with: Bundle.main.bundlePath)
-        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-        try Data(starter.utf8).write(to: target.appendingPathComponent(SkinFile.fileName))
-        try Data(text.utf8).write(to: target.appendingPathComponent("AGENTS.md"))
-        return target
-    }
 }
 
 extension App {
@@ -295,26 +263,10 @@ extension App {
         player.themes.select(prefs.theme)
         if let problem { flash("Skin: " + problem, seconds: 8) }
     }
-    func newSkin() {
-        guard let name = prompt("New Skin", placeholder: "Skin name") else { return }
-        do {
-            let folder = try skins.create(name)
-            selectSkin(folder.lastPathComponent)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(
-                "Read AGENTS.md in \"\(folder.path)\", then edit that Winamp for Mac skin. Here is what I want: ",
-                forType: .string)
-            PlayerDialog(
-                "New Skin",
-                text: """
-                    \(name) is ready, and instructions for your AI agent are on the clipboard. \
-                    Paste them to your agent and describe the skin you want.
-
-                    The player updates each time your agent saves. To point at something, choose \
-                    Options, Skins, Pick a Part and click it, then paste what it copies.
-                    """,
-                links: [("Open Folder", folder)]
-            ).run()
-        } catch { PlayerDialog("New Skin", text: error.localizedDescription).showError() }
+    func importSkin() {
+        let panel = FileDialog(
+            .skins, directory: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first)
+        guard panel.run() else { return }
+        for file in panel.urls { installSkin(file) }
     }
 }

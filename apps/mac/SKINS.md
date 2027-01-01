@@ -4,7 +4,7 @@ This guide is written for AI agents and for people working by hand. A skin is a 
 
 ## Work on a skin
 
-1. In the player, choose **Options → Skins → New Skin…**. It creates `~/Library/Application Support/winamp/Skins/<name>/` with a starter `skin.json` and a copy of this guide named `AGENTS.md`, and selects the skin.
+1. Make the folder `~/Library/Application Support/winamp/Skins/<name>/` with a `skin.json` that starts as `{"format": 1, "name": "<name>", "colors": {}, "art": {}}`, then choose the skin under **Options → Skins**.
 2. Edit the files in that folder. The player redraws each time a file is saved. If there is a mistake, it keeps the last working version and shows the problem in the song display.
 3. To look at the result, render every window to one image and open it:
 
@@ -434,7 +434,7 @@ draw("menuRow", (g, s) => {
 - **Windows:** `playlist`, `library`, `video`, `config`, `shade`, `top`, `time`, `ticker`, `hotkeys`, `arrange`, `notifications`, `fullscreen`, `milkdrop`, `nextScene`, `skinScene`, `classic`, `vis0` to `vis2`, `analyzerColors`, `thinBands`, `peaks`, `barFall`, `peakFall`, `scopeStyle`, `scene`, `scale0` to `scale3`
 - **Songs:** `enqueue`, `info`, `details`, `bookmark`, `edit`, `delete`, `crop`, `clear`, `selectAll`, `invert`, `none`, `reverse`, `random`, `sortTitle`, `sortFile`, `sortPath`, `copyURL`, `reveal`, `stars`, `addTo`
 - **Library:** `newPlaylist`, `newSmart`, `newPodcast`, `watchFolder`, `rescan`, `updatePodcasts`, `browsing`, `column`, `navPlay`, `navEnqueue`, `navRename`, `navDelete`
-- **Rest:** `skin`, `newSkin`, `pickPart`, `skinSounds`, `skinsFolder`, `preset`, `saveEQ`, `loadEQF`, `saveEQF`, `search`, `searchAppleMusic`, `help`, `guide`, `about`
+- **Rest:** `skin`, `importSkin`, `pickPart`, `skinSounds`, `skinsFolder`, `preset`, `saveEQ`, `loadEQF`, `saveEQF`, `search`, `searchAppleMusic`, `help`, `guide`, `about`
 
 Items that open a submenu use their title in lowercase without spaces, such as `skins`, `visualization`, `scaling`, `add`, `select`, `sort`, `manage` and `equalizerpresets`. Give the rest a plain mark or nothing.
 
