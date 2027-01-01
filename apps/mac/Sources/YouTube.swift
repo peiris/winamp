@@ -236,7 +236,17 @@ actor YouTubeMusic {
     }
 
     func source(_ video: String) async throws -> PlaybackSource {
-        let result = try await request("player", ["videoId": video])
+        try await configure()
+        let sent = visitor
+        var result = try await request("player", ["videoId": video])
+        // YouTube answers a request without a visitor ID with "Sign in to confirm you're not a bot".
+        // That answer carries a new visitor ID, and the same request with it plays.
+        if result["playabilityStatus"]["status"].string == "LOGIN_REQUIRED",
+            let issued = result["responseContext"]["visitorData"].string, !issued.isEmpty, issued != sent
+        {
+            visitor = issued
+            result = try await request("player", ["videoId": video])
+        }
         let status = result["playabilityStatus"]
         guard status["status"].string == "OK" else {
             throw Failure(status["reason"].string ?? "YouTube declined playback of this item.")
