@@ -56,6 +56,7 @@
             let ticket = generation
             mediaKeys.handle(.play)
             precondition(status == .playing && generation == ticket)
+            checkNowPlaying()
             action("shuffle")
             mediaKeys.handle(.next)
             precondition(current?.url != order[1])
@@ -111,6 +112,47 @@
             library.showResults(Array(tracks.reversed()))
             precondition(current?.url == order[0] && status == .playing)
             print("Search order, selection, transport, shuffle, repeat, media commands and F7–F12 passed")
+        }
+
+        // What macOS is told about the song, for Control Center and everything else that shows it.
+        private func checkNowPlaying() {
+            let track = current!
+            let known = catalog.song(track)
+            func info(_ key: String) -> Any? {
+                mediaKeys.update()
+                return MPNowPlayingInfoCenter.default().nowPlayingInfo?[key]
+            }
+            func expect(_ title: String, _ artist: String?, _ album: String?) {
+                precondition(info(MPMediaItemPropertyTitle) as? String == title)
+                precondition(info(MPMediaItemPropertyArtist) as? String == artist)
+                precondition(info(MPMediaItemPropertyAlbumTitle) as? String == album)
+            }
+            mediaKeys.connect()
+            defer {
+                mediaKeys.disconnect()
+                onAir = nil
+                catalog.update(track) { $0 = known }
+                catalog.forgetArt(track)
+            }
+            expect(track.title, nil, nil)
+            precondition(info(MPMediaItemPropertyArtwork) == nil)
+            catalog.update(track) {
+                $0.tags[.title] = "Song"
+                $0.tags[.artist] = "Artist"
+                $0.tags[.album] = "Album"
+            }
+            expect("Song", "Artist", "Album")
+            // Covers load after the song starts.
+            catalog.showArt(NSImage(size: NSSize(width: 64, height: 64), flipped: false) { _ in true }, for: track)
+            let art = info(MPMediaItemPropertyArtwork) as? MPMediaItemArtwork
+            precondition(art?.bounds.size == CGSize(width: 64, height: 64))
+            catalog.forgetArt(track)
+            precondition(info(MPMediaItemPropertyArtwork) == nil)
+            onAir = "Singer - Tune"
+            expect("Tune", "Singer", track.title)
+            onAir = "Station news"
+            expect("Station news", nil, track.title)
+            print("Now Playing title, artist, album and cover passed")
         }
     }
 #endif

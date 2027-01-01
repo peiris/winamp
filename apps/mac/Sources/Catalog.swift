@@ -274,10 +274,12 @@ final class Catalog {
     func forgetArt(_ track: Track) {
         pictures.removeObject(forKey: track.location as NSString)
         pictureRequests[track.location] = nil
+        app.mediaKeys.forgetCover(track)
     }
+    func loadedArt(_ track: Track) -> NSImage? { pictures.object(forKey: track.location as NSString) }
     func art(_ track: Track) -> NSImage? {
         let key = track.location
-        if let image = pictures.object(forKey: key as NSString) { return image }
+        if let image = loadedArt(track) { return image }
         // The system empties this cache when it likes, and a download can fail, so ask again after a while.
         guard !app.testing, -(pictureRequests[key]?.timeIntervalSinceNow ?? -.infinity) > 15 else { return nil }
         pictureRequests[key] = Date()

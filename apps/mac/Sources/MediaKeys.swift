@@ -16,6 +16,7 @@ final class MediaKeys {
     private var targets = [(MPRemoteCommand, Any)]()
     private var scanTimer: Timer?
     private var published: Snapshot?
+    private var cover: (song: String, image: NSImage?)?
 
     func connect() {
         guard targets.isEmpty else { return }
@@ -69,6 +70,7 @@ final class MediaKeys {
         MPNowPlayingInfoCenter.default().playbackState = .stopped
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         published = nil
+        cover = nil
     }
 
     func cancelScan() {
@@ -132,12 +134,30 @@ final class MediaKeys {
     // The system interpolates elapsed time. Only republish when something
     // changes, or after an explicit seek.
     private struct Snapshot: Equatable {
-        let title: String
+        let title, artist, album: String
+        let cover: NSImage?
         let index, count, generation: Int
         let duration: Double
         let status: Playback
         let advancing: Bool
     }
+    // A station's own name goes where the album would, below the song it announces.
+    private func labels(_ track: Track) -> (title: String, artist: String, album: String) {
+        if app.onAir != nil {
+            let (artist, title) = app.artistAndTitle
+            return (title, artist, track.title)
+        }
+        let tags = app.catalog.tags(track)
+        return (tags[.title].isEmpty ? track.title : tags[.title], tags[.artist], tags[.album])
+    }
+    // Ask for the cover once a song, because a file without one would be read again and again. Keep it here,
+    // because the system empties the catalog's cache when it likes.
+    private func picture(_ track: Track) -> NSImage? {
+        if cover?.song != track.location { cover = (track.location, app.catalog.art(track)) }
+        if let image = app.catalog.loadedArt(track) { cover?.image = image }
+        return cover?.image
+    }
+    func forgetCover(_ track: Track) { if cover?.song == track.location { cover = nil } }
     func update(afterSeek: Bool = false) {
         guard !targets.isEmpty else { return }
         guard let track = app.current, app.status != .stopped || published != nil else {
@@ -147,8 +167,10 @@ final class MediaKeys {
         }
         let advancing =
             app.status == .playing && (app.stream == nil || app.stream?.timeControlStatus == .playing)
+        let labels = labels(track)
         let state = Snapshot(
-            title: app.nowPlaying ?? track.title, index: app.prefs.queue.index, count: app.prefs.queue.tracks.count,
+            title: labels.title, artist: labels.artist, album: labels.album, cover: picture(track),
+            index: app.prefs.queue.index, count: app.prefs.queue.tracks.count,
             generation: app.generation, duration: app.duration, status: app.status, advancing: advancing)
         guard afterSeek || state != published else { return }
         var info: [String: Any] = [
@@ -158,6 +180,11 @@ final class MediaKeys {
             MPNowPlayingInfoPropertyPlaybackQueueIndex: state.index,
             MPNowPlayingInfoPropertyPlaybackQueueCount: state.count,
         ]
+        if !state.artist.isEmpty { info[MPMediaItemPropertyArtist] = state.artist }
+        if !state.album.isEmpty { info[MPMediaItemPropertyAlbumTitle] = state.album }
+        if let image = state.cover {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
         if state.duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = state.duration }
         if ((published?.duration ?? 0) > 0) != (state.duration > 0) { enableSeeking(state.duration > 0) }
         published = state
