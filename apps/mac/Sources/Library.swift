@@ -53,7 +53,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     }
     var filter = ""
     var dragIndex: Int?
-    var collapsed = Set<String>()
+    var collapsed: Set = [NetEaseMusic.section]
     let search = PlayerField(frame: .zero)
     let suggestions = SearchSuggestions()
     let additions = PlaylistSearch()
@@ -68,10 +68,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if filtersInPlace { bar.prompt = "Search \(sectionName)" }
         if isTV { bar.prompt = "Search Internet TV" }
         if isAppleMusic { bar.prompt = "Search Apple Music" }
+        if isNetEase { bar.prompt = "Search NetEase Cloud Music" }
         return bar
     }
     private var filtersInPlace: Bool {
-        !isQueue && !isAppleMusic && !["YouTube", "Podcasts", "SHOUTcast", "Radio Browser"].contains(section)
+        !isQueue && !isAppleMusic && !isNetEase && !["YouTube", "Podcasts", "SHOUTcast", "Radio Browser"].contains(section)
     }
     var rows: [Track] = []
     override var skinWindow: SkinWindow? {
@@ -174,6 +175,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if section == "Radio Browser" { findRadio("") }
         if filtersInPlace { findChannels("") }
         if isAppleMusic { findAppleMusic("") }
+        if isNetEase { findNetEase("") }
         if showingResults {
             resetMusic()
             offset = 0
@@ -214,6 +216,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         if isAppleMusic, Track.link(text) == nil {
             window?.makeFirstResponder(text.isEmpty ? search : self)
             findAppleMusic(text)
+            return
+        }
+        if isNetEase, Track.link(text) == nil {
+            window?.makeFirstResponder(text.isEmpty ? search : self)
+            findNetEase(text)
             return
         }
         guard !text.isEmpty else {
@@ -260,6 +267,10 @@ final class LibraryView: Surface, NSTextFieldDelegate {
     private func loadMore() {
         if isAppleMusic {
             loadMoreAppleMusic()
+            return
+        }
+        if isNetEase {
+            loadMoreNetEase()
             return
         }
         guard showingResults, filter.isEmpty, lookup == nil, let token = nextPage,
@@ -397,6 +408,10 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             choose("YouTube")
             return
         }
+        if name == NetEaseMusic.signIn {
+            app.netease.showSignIn()
+            return
+        }
         selected = []
         offset = 0
         horizontal = 0
@@ -408,9 +423,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             paneOffset = [0, 0]
             podcastResults = nil
             app.appleMusic.clearResults()
+            app.netease.clearResults()
         }
         let entered = section != name
         section = name
+        if isNetEase { collapsed.remove(NetEaseMusic.section) }
         revealSection()
         if name != "YouTube" {
             resetMusic()
@@ -419,6 +436,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         needsLayout = true
         layoutSubtreeIfNeeded()
         if isAppleMusic { app.appleMusic.open() }
+        if isNetEase { app.netease.open(name) }
         if name == "Radio Browser" && (entered || stations.isEmpty) { findRadio("") }
         if name == "SHOUTcast" && (entered || servers.isEmpty) { findStations("") }
         if name == InternetTV.section && channels.isEmpty { loadChannels() }
@@ -590,6 +608,37 @@ final class LibraryView: Surface, NSTextFieldDelegate {
             if loaded != nil { self.rebuild() }
         }
     }
+    private func findNetEase(_ text: String) {
+        lookup?.cancel()
+        lookup = nil
+        if section != NetEaseMusic.section { choose(NetEaseMusic.section) }
+        app.netease.clearResults()
+        selected = []
+        offset = 0
+        sortColumn = ""
+        if !text.isEmpty { app.netease.beginSearch() }
+        rebuild()
+        guard !text.isEmpty else { return }
+        lookup = Task { @MainActor [weak self] in
+            var message = "No songs found. Try a different search."
+            do { try await app.netease.search(text) } catch { message = error.localizedDescription }
+            guard let self, !Task.isCancelled else { return }
+            self.lookup = nil
+            app.netease.endSearch(message)
+            self.rebuild()
+        }
+    }
+    private func loadMoreNetEase() {
+        guard section == NetEaseMusic.section, app.netease.hasMore, filter.isEmpty, lookup == nil,
+            offset + 2 * visibleCount > rows.count
+        else { return }
+        lookup = Task { @MainActor [weak self] in
+            let loaded: Void? = try? await app.netease.loadMore()
+            guard let self, !Task.isCancelled else { return }
+            self.lookup = nil
+            if loaded != nil { self.rebuild() }
+        }
+    }
     private func detail(_ track: Track) -> String {
         section == "SHOUTcast"
             ? serverDetails[track.url] ?? "" : isTV ? channelInfo[track.url]?.details ?? "" : track.location
@@ -700,6 +749,8 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                     ? "No matches for “\(filter)”"
                     : isAppleMusic
                         ? (showingAppleMusicResults ? app.appleMusic.searchMessage : app.appleMusic.message)
+                    : isNetEase
+                        ? app.netease.message(in: section)
                     : section == "Radio Browser"
                         ? loading
                         : section == "SHOUTcast"
@@ -759,8 +810,7 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         paintLayoutList(r, "sidebar")
         paintFrame(r, NSColor(0x151925))
         if own == nil { hit("sidebar", R(sidebar, r.minY, 12, r.height)) }
-        let tree = tree
-        let height = treeHeight(tree) + 7
+        let height = treeHeight + 7
         let overflow = height > r.height
         let barWidth: CGFloat = overflow ? 12 : 0
         treeOffset = max(0, min(treeOffset, height - r.height))
@@ -769,45 +819,45 @@ final class LibraryView: Surface, NSTextFieldDelegate {
         var y = r.minY + 3.5 - treeOffset
         NSGraphicsContext.saveGraphicsState()
         r.clip()
-        for group in tree {
-            let visible = collapsed.contains(group.id) ? [] : group.items
-            for (id, name) in [(group.id, group.name)] + visible {
-                defer { y += 20 }
-                guard y + 19 > r.minY, y < r.maxY else { continue }
-                let row = R(x0 + 8.5, y, r.width - 2.5 - barWidth, 19)
-                let dropping = pressed.hasPrefix("row") && hover == "nav:" + id
-                let child = id != group.id
-                let folds = !child && !group.items.isEmpty
-                let closed = collapsed.contains(id)
-                hit("nav:" + id, row.intersection(r))
-                if folds { hit("fold:" + id, R(x0 + 8.5, y, 19, 19).intersection(r)) }
-                let done = paintLine(
-                    .sidebar, row, name, on: section == id || dropping, hot: hover == "nav:" + id,
-                    more: ["child": child, "folds": folds, "open": !closed, "section": id]
-                ) {
-                    if section == id || dropping { fill(row, NSColor(0x577ab4, .selection)) }
+        for entry in sidebarLines {
+            defer { y += 20 }
+            guard y + 19 > r.minY, y < r.maxY else { continue }
+            let id = entry.id
+            let row = R(x0 + 8.5, y, r.width - 2.5 - barWidth, 19)
+            let dropping = pressed.hasPrefix("row") && hover == "nav:" + id
+            let child = entry.level > 0
+            let closed = collapsed.contains(id)
+            // The box of a folding line, and the dotted line under it.
+            let box = x0 + (child ? 32.5 : 19)
+            hit("nav:" + id, row.intersection(r))
+            if entry.folds { hit("fold:" + id, R(box - (child ? 9.5 : 10.5), y, 19, 19).intersection(r)) }
+            let done = paintLine(
+                .sidebar, row, entry.name, on: section == id || dropping, hot: hover == "nav:" + id,
+                more: ["child": child, "level": entry.level, "folds": entry.folds, "open": !closed, "section": id]
+            ) {
+                if section == id || dropping { fill(row, NSColor(0x577ab4, .selection)) }
+            }
+            if done { continue }
+            func dots(_ x: CGFloat, _ length: CGFloat) {
+                for k in stride(from: 0, to: length, by: 2.5) { fill(R(x, y + k, 1, 1), NSColor(0xbbcbea)) }
+            }
+            if entry.passes, !SkinTheme.current.hasArt(for: "treeLine") { dots(x0 + 19, 19) }
+            if child {
+                let rail = x0 + (entry.level == 1 ? 19 : 32.5)
+                let reach: CGFloat = entry.folds ? 7 : 9.5
+                ornament("treeLine", in: R(rail, y, reach, 19), colors: [.listInk], state: ["last": entry.last]) {
+                    dots(rail, entry.last ? 9.5 : 19)
+                    fill(R(rail, y + 9.5, reach, 1), NSColor(0x9baecb))
                 }
-                if done { continue }
-                if child {
-                    ornament(
-                        "treeLine", in: R(x0 + 19, y, 9.5, 19), colors: [.listInk],
-                        state: ["last": id == group.items.last?.id]
-                    ) {
-                        for k in stride(from: 0, to: id == group.items.last?.id ? 9.5 : 19, by: 2.5) {
-                            fill(R(x0 + 19, y + CGFloat(k), 1, 1), NSColor(0xbbcbea))
-                        }
-                        fill(R(x0 + 19, y + 9.5, 9.5, 1), NSColor(0x9baecb))
-                    }
-                }
-                let x: CGFloat = x0 + (child ? 32.5 : group.items.isEmpty ? 12 : 29)
-                let ink = NSColor.rowInk(selected: section == id || dropping)
-                label(name, R(x, y, sidebar - x, 19), 13, ink, role: .list)
-                if folds {
-                    icon(closed ? "unfold" : "fold", P(x: x0 + 19, y: y + 9.5), 11, on: !closed, ink: ink) {
-                        outline(R(x0 + 14.5, y + 5, 9.0, 9.0), NSColor(0xdce7fc))
-                        line(x0 + 16.3, y + 9.5, x0 + 21.5, y + 9.5, ink, 0.9)
-                        if closed { line(x0 + 19, y + 7, x0 + 19, y + 12, ink, 0.9) }
-                    }
+            }
+            let x = child ? box + (entry.level == 2 ? 13.5 : entry.folds ? 10 : 0) : x0 + (entry.folds ? 29 : 12)
+            let ink = NSColor.rowInk(selected: section == id || dropping)
+            label(entry.name, R(x, y, sidebar - x, 19), 13, ink, role: .list)
+            if entry.folds {
+                icon(closed ? "unfold" : "fold", P(x: box, y: y + 9.5), 11, on: !closed, ink: ink) {
+                    outline(R(box - 4.5, y + 5, 9.0, 9.0), NSColor(0xdce7fc))
+                    line(box - 2.7, y + 9.5, box + 2.5, y + 9.5, ink, 0.9)
+                    if closed { line(box, y + 7, box, y + 12, ink, 0.9) }
                 }
             }
         }
@@ -1107,6 +1157,11 @@ final class LibraryView: Surface, NSTextFieldDelegate {
                 let text = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !text.isEmpty { findAppleMusic(text) }
                 app.appleMusic.load()
+            } else if isNetEase {
+                let text = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if section == NetEaseMusic.section, !text.isEmpty { findNetEase(text) }
+                app.netease.reload(section)
+                rebuild()
             } else if section == "SHOUTcast" {
                 findStations(search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
             } else if isTV {

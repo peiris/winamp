@@ -573,7 +573,7 @@ draw("thumb.volume", (g, s) => g.color(s.value > 0.8 ? "#FF3300" : "#33FF66").ro
 | `title` | `scroll` is true when people want long titles to move |
 | `value` | 0 to 1, for `groove` and `thumb` |
 | Songs in `row.playlist`, `row.player`, `row.library` | `title`, `artist`, `song`, `album`, `year`, `genre`, `duration` (text), `seconds`, `rating`, `index`, and `cover`, which is true if there is one. `row.library` also has `columns`, a list of `{ name, text, x, width }` in the places of the headings |
-| `row.sidebar`, `treeLine` | `child`, `folds`, `open`. `last` for the last line of a group |
+| `row.sidebar`, `treeLine` | `child`, `level` (0 to 2), `folds`, `open`. `last` for the last line of a group |
 | `row.dialog` | `detail`, and `kind`, which is `song`, `folder` or `file` |
 | `row.suggestion` | `duration`, `added`, `video` |
 | `menuRow` | `shortcut`, `command`, `submenu`, and `on` for a check mark |

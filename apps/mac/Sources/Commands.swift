@@ -161,6 +161,7 @@ extension App: NSMenuDelegate {
             item("Play URL…", "url", "l")
             item("Search YouTube", "search", "f")
             item("Search Apple Music", "searchAppleMusic")
+            sub(NetEaseMusic.section)
             sub("Play Bookmark")
             line()
             item("Add Files to Library…", "addFiles")
@@ -171,6 +172,17 @@ extension App: NSMenuDelegate {
             item("Save Playlist…", "save", "s")
             line()
             item("Close Window", "close", "w")
+        case NetEaseMusic.section:
+            item("Search NetEase Cloud Music", "searchNetEase")
+            line()
+            let person = netease.account
+            if let person, person.signedIn {
+                item("Sign Out" + (person.name.map { " " + $0 } ?? ""), "neteaseSignOut")
+            } else {
+                item("Sign In…", "neteaseSignIn")
+                item("Show Playlists of a Profile…", "neteaseProfile")
+                if person != nil { item("Hide Playlists of the Profile", "neteaseForget") }
+            }
         case "Audio CD":
             for disc in AudioCD.discs {
                 let name = disc.lastPathComponent
@@ -255,9 +267,12 @@ extension App: NSMenuDelegate {
                 item("Edit…", "navRename")
                 item("Delete Smart List", "navDelete")
                 line()
-            } else if target.hasPrefix("music:") {
+            } else if target.hasPrefix("music:") || target.hasPrefix("netease:") && target != NetEaseMusic.signIn {
                 item("Play", "navPlay")
                 item("Enqueue", "navEnqueue")
+                line()
+            } else if target == NetEaseMusic.section {
+                sub(NetEaseMusic.section)
                 line()
             } else if target.hasPrefix("podcast:") {
                 item("Unsubscribe", "navDelete")
@@ -559,6 +574,10 @@ extension App: NSMenuDelegate {
                 if id != "newPlaylist" { flash("Saved " + name) }
             }
         case "navPlay", "navEnqueue":
+            if netease.owns(library.navTarget) {
+                netease.queue(library.navTarget, replace: id == "navPlay")
+                break
+            }
             library.choose(library.navTarget)
             add(library.rows, replace: id == "navPlay")
         case "navRename":
@@ -655,7 +674,7 @@ extension App: NSMenuDelegate {
         case "save": savePlaylist()
         case "url", "addURL":
             if let s = prompt(
-                id == "url" ? "Play URL" : "Enqueue", placeholder: "YouTube link, station URL or search")
+                id == "url" ? "Play URL" : "Enqueue", placeholder: "YouTube or NetEase link, station URL or search")
             {
                 enter(s, enqueue: id == "addURL")
             }
@@ -667,10 +686,17 @@ extension App: NSMenuDelegate {
             if !lib.isVisible { action("ml") }
             lib.makeKeyAndOrderFront(nil)
             library.choose(id == "search" ? "YouTube" : "Bookmarks")
-        case "searchAppleMusic":
+        case "neteaseSignIn": netease.showSignIn()
+        case "neteaseSignOut": netease.signOut()
+        case "neteaseForget": netease.forgetProfile()
+        case "neteaseProfile":
+            if let text = prompt("NetEase Profile", placeholder: "Profile number or the address of its page") {
+                netease.showProfile(text)
+            }
+        case "searchAppleMusic", "searchNetEase":
             if !lib.isVisible { action("ml") }
             lib.makeKeyAndOrderFront(nil)
-            library.choose(AppleMusic.section)
+            library.choose(id == "searchNetEase" ? NetEaseMusic.section : AppleMusic.section)
             lib.makeFirstResponder(library.search)
         case "lyrics": lyrics.toggle()
         case "lyricsEarlier": lyrics.move(to: lyrics.shift + 0.25)

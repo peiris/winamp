@@ -18,6 +18,7 @@
 - **Your own music.** Drop files or folders on the player, or pick songs from the Music library on your Mac. It opens 76 kinds of files, from MP3 and FLAC to old game music.
 - **Apple Music.** Search the whole Apple Music catalog and play it in Winamp, along with the songs in your Music library. Songs from the catalog need an Apple Music subscription.
 - **YouTube.** Search for any song or video, or paste a link. No account needed.
+- **NetEase Cloud Music.** Search it, play its charts, or paste a link to a song, album or playlist. Sign in to reach your own playlists and the songs in your membership.
 - **Internet radio.** Thousands of live stations, with 18 favorites ready to go.
 - **Internet TV.** Over 18,000 free live channels from around the world, with news, sports, music, movies and more. Browse by country or category, or search by name. The old Winamp TV stations on SHOUTcast are in the list too.
 - **Podcasts.** Follow a show and new episodes turn up on their own.
@@ -101,7 +102,7 @@ Winamp for Mac is an independent player, built from scratch. It’s inspired by 
 
 ## Credits
 
-Made by Kasun Peiris, [@khpeiris](https://x.com/khpeiris) on X. Winamp for Mac is not affiliated with or endorsed by Winamp or YouTube.
+Made by Kasun Peiris, [@khpeiris](https://x.com/khpeiris) on X. Winamp for Mac is not affiliated with or endorsed by Winamp, YouTube or NetEase.
 
 The color themes come from [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin). The bolt is adapted from the [Winamp logo](https://commons.wikimedia.org/wiki/File:Winamp-logo.svg) by Emrrans and Pduive23. The typeface is [Geist](apps/web/public/fonts/LICENSE.txt). The [guide](apps/mac/GUIDE.md) lists everything else the player is built on.
 

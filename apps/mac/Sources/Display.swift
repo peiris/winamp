@@ -79,7 +79,8 @@ extension PlayerView {
         } else {
             source =
                 app.current?.youtube != nil
-                ? "YOUTUBE" : app.current?.url.isFileURL == false ? "STREAM" : "STEREO"
+                ? "YOUTUBE"
+                : app.current?.netease != nil ? "NETEASE" : app.current?.url.isFileURL == false ? "STREAM" : "STEREO"
         }
         let badge = R(121, 77, 50.5, 11)
         ornament("badge", "channels", in: badge, colors: [.digits, .display], state: ["text": source]) {

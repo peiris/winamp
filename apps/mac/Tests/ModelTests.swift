@@ -14,6 +14,23 @@ import Foundation
         precondition(Track.link("https://www.youtube.com/watch?v=bad") == nil)
         precondition(Track.link("https://notyoutube.com/watch?v=" + id)?.youtube == nil)
         precondition(Track.link("javascript:alert(1)") == nil)
+        for address in [
+            "https://music.163.com/#/song?id=5257138", "https://music.163.com/song?id=5257138&uct2=x", "music.163.com/song/5257138/",
+            "https://y.music.163.com/m/song?app_version=9&id=5257138", "http://music.163.com/song/media/outer/url?id=5257138.mp3",
+        ] {
+            let song = Track.link(address)
+            precondition(song?.netease == NetEase(.song, 5_257_138), address)
+            precondition(song?.location == "https://music.163.com/song?id=5257138" && song?.title == "NetEase • 5257138")
+        }
+        for address in [
+            "https://music.163.com/#/playlist?id=3778678", "https://music.163.com/#/discover/toplist?id=3778678",
+            "https://music.163.com/#/my/m/music/playlist?id=3778678", "https://y.music.163.com/m/playlist?id=3778678",
+        ] { precondition(Track.link(address)?.netease == NetEase(.playlist, 3_778_678), address) }
+        precondition(Track.link("https://music.163.com/#/album?id=1582613")?.netease?.kind == .album)
+        for address in ["https://music.163.com/", "https://music.163.com/#/song?id=x", "https://music.163.com/#/user/home?id=1"] {
+            precondition(Track.link(address) == nil, address)
+        }
+        precondition(Track.link("https://music.163.com.example.org/song?id=1")?.netease == nil)
         let local = URL(fileURLWithPath: "/tmp/playlist.m3u8")
         let tracks = Playlist.parse(
             "#EXTM3U\n#EXTINF:-1,Test\nAudio file.aiff\nhttps://youtu.be/" + id, relativeTo: local)

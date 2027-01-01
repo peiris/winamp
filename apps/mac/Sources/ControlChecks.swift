@@ -567,7 +567,7 @@
                 "Audio", "Offline", "Most Played", "Recently Added", "Recently Played", "Never Played",
                 AppleMusic.section, "Playlists", "YouTube", "Bookmarks",
             ] {
-                library.treeOffset = name == "Bookmarks" ? library.treeHeight(library.tree) : 0
+                library.treeOffset = ["Bookmarks", "Playlists"].contains(name) ? library.treeHeight : 0
                 press(library, "nav:" + name)
                 precondition(library.section == name)
             }

@@ -16,7 +16,8 @@ extension LibraryView {
     var isTV: Bool { !isQueue && section == InternetTV.section }
     var isCatalog: Bool { !isQueue && !Self.lists.contains(section) }
     var isAppleMusic: Bool { !isQueue && app.appleMusic.owns(section) }
-    var isDirectory: Bool { isAppleMusic || !isQueue && ["Radio Browser", "SHOUTcast", InternetTV.section].contains(section) }
+    var isNetEase: Bool { !isQueue && app.netease.owns(section) }
+    var isDirectory: Bool { isAppleMusic || isNetEase || !isQueue && ["Radio Browser", "SHOUTcast", InternetTV.section].contains(section) }
     var savedPlaylist: Int? {
         guard section.hasPrefix("playlist:") else { return nil }
         return app.catalog.store.playlists.firstIndex { "playlist:" + $0.id == section }
@@ -27,10 +28,11 @@ extension LibraryView {
     }
     var sectionName: String { name(of: section) }
     func name(of id: String) -> String {
-        tree.lazy.flatMap { [($0.id, $0.name)] + $0.items.map { ($0.id, $0.name) } }.first { $0.0 == id }?.1 ?? id
+        (tree.lazy.flatMap { [(id: $0.id, name: $0.name)] + $0.items }.first { $0.id == id }
+            ?? app.netease.items.first { $0.id == id })?.name ?? id
     }
     func plays(all section: String) -> Bool {
-        ["playlist:", "smart:", "music:", "cd:"].contains { section.hasPrefix($0) } || showingAppleMusicResults
+        ["playlist:", "smart:", "music:", "cd:"].contains { section.hasPrefix($0) } || showingAppleMusicResults || isNetEase
     }
 
     var tree: [(id: String, name: String, items: [(id: String, name: String)])] {
@@ -44,7 +46,9 @@ extension LibraryView {
         return cd + [
             (
                 "Online Media", "Online Media",
-                ["YouTube", AppleMusic.section, "Radio Browser", "SHOUTcast", InternetTV.section].map { (id: $0, name: $0) }
+                ["YouTube", AppleMusic.section, NetEaseMusic.section, "Radio Browser", "SHOUTcast", InternetTV.section].map {
+                    (id: $0, name: $0 == NetEaseMusic.section ? "NetEase Music" : $0)
+                }
             ),
             ("Local Library", "Local Library", local + store.smart.map { (id: "smart:" + $0.id, name: $0.name) }),
             (
@@ -56,28 +60,43 @@ extension LibraryView {
             ("Bookmarks", "Bookmarks", []),
         ]
     }
-    func treeHeight(_ tree: [(id: String, name: String, items: [(id: String, name: String)])]) -> CGFloat {
-        tree.reduce(0) { $0 + 20 * CGFloat(1 + (collapsed.contains($1.id) ? 0 : $1.items.count)) }
+    struct SidebarLine {
+        let id: String
+        let name: String
+        let level: Int
+        let folds: Bool
+        let last: Bool
+        // The dotted line of the group above goes on beside this one.
+        var passes = false
     }
+    // What the folds leave open, from top to bottom.
+    var sidebarLines: [SidebarLine] {
+        tree.flatMap { group -> [SidebarLine] in
+            let head = SidebarLine(id: group.id, name: group.name, level: 0, folds: !group.items.isEmpty, last: false)
+            guard !collapsed.contains(group.id) else { return [head] }
+            return [head] + group.items.enumerated().flatMap { i, item -> [SidebarLine] in
+                let inner = item.id == NetEaseMusic.section ? app.netease.items : []
+                let last = i == group.items.count - 1
+                let line = SidebarLine(id: item.id, name: item.name, level: 1, folds: !inner.isEmpty, last: last)
+                guard !collapsed.contains(item.id) else { return [line] }
+                return [line] + inner.enumerated().map {
+                    SidebarLine(id: $1.id, name: $1.name, level: 2, folds: false, last: $0 == inner.count - 1, passes: !last)
+                }
+            }
+        }
+    }
+    var treeHeight: CGFloat { 20 * CGFloat(sidebarLines.count) }
     private var sidebarRect: R { skinLayout?.part("sidebar")?.frame ?? R(7, 48, sidebar - 7, h - 90) }
     func treeBar(_ r: R) -> LibraryScrollBar {
         LibraryScrollBar(
             viewport: R(r.minX, r.minY, r.width - 12, r.height), page: r.height,
-            maximum: max(0, treeHeight(tree) + 7 - r.height), position: treeOffset, width: 12, arrows: false)
+            maximum: max(0, treeHeight + 7 - r.height), position: treeOffset, width: 12, arrows: false)
     }
     func revealSection() {
-        guard !isQueue else { return }
-        var y: CGFloat = 0
-        for group in tree {
-            for id in [group.id] + (collapsed.contains(group.id) ? [] : group.items.map(\.id)) {
-                if id == section {
-                    if y < treeOffset { treeOffset = y }
-                    if y + 27 > treeOffset + sidebarRect.height { treeOffset = y + 27 - sidebarRect.height }
-                    return
-                }
-                y += 20
-            }
-        }
+        guard !isQueue, let place = sidebarLines.firstIndex(where: { $0.id == section }) else { return }
+        let y = 20 * CGFloat(place)
+        if y < treeOffset { treeOffset = y }
+        if y + 27 > treeOffset + sidebarRect.height { treeOffset = y + 27 - sidebarRect.height }
     }
     // Every scroll bar draws the same part names. A prefix keeps their clicks apart.
     func paintBar(_ bar: LibraryScrollBar, _ name: String) {
@@ -115,6 +134,7 @@ extension LibraryView {
     func catalogRows() -> [Track] {
         let catalog = app.catalog
         if isAppleMusic { return app.appleMusic.tracks(in: section) }
+        if isNetEase { return app.netease.tracks(in: section) }
         if let i = savedPlaylist { return catalog.store.playlists[i].tracks }
         if let podcast { return podcast.episodes }
         if section.hasPrefix("cd:") { return AudioCD.tracks(on: URL(fileURLWithPath: String(section.dropFirst(3)))) }

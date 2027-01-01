@@ -36,6 +36,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let offline = OfflineLibrary()
     let catalog = Catalog()
     let appleMusic = AppleMusic()
+    let netease = NetEaseMusic()
     let notifier = Notifier()
     let lyrics = Lyrics()
     var fullscreen: FullscreenWindow?
@@ -58,6 +59,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var streamTitles: StreamTitles?
     var opening: MediaFile?
     var triedDecoders = false
+    var passedOver = 0
+    var renewedAt = Date.distantPast
     // What a radio or TV station says it is playing.
     var onAir: String?
     var status = Playback.stopped {
@@ -225,7 +228,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         RunLoop.main.add(timer, forMode: .common)
         Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { _ in self.save() }
         #if CHECKS
-            if testing { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.runChecks() } }
+            if testing {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.runChecks() }
+            } else if CommandLine.arguments.contains("--netease") {
+                checkNetEase()
+            }
         #endif
     }
     func application(_ sender: NSApplication, open urls: [URL]) {

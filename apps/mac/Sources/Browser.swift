@@ -5,10 +5,19 @@ final class BrowserView: Surface, WKNavigationDelegate, NSTextFieldDelegate {
     static let home = URL(string: "https://winampformac.com/")!
     private let web: WKWebView
     private let address = NSTextField()
+    private let title: String
+    private let close: String
+    private let start: URL
 
-    override init(frame: R) {
+    init(
+        frame: R, store: WKWebsiteDataStore = .nonPersistent(), title: String = "MINIBROWSER", close: String = "browser",
+        start: URL = home
+    ) {
+        self.start = start
+        self.title = title
+        self.close = close
         let setup = WKWebViewConfiguration()
-        setup.websiteDataStore = .nonPersistent()
+        setup.websiteDataStore = store
         setup.mediaTypesRequiringUserActionForPlayback = .all
         web = WKWebView(frame: .zero, configuration: setup)
         super.init(frame: frame)
@@ -40,7 +49,7 @@ final class BrowserView: Surface, WKNavigationDelegate, NSTextFieldDelegate {
             enclosure.edge(NSColor(0x0a1326), 0.9)
             Hardware.glass.draw(content, radius: corner(9.1))
         }
-        titlebar("MINIBROWSER", "browser")
+        titlebar(title, close)
         button("left", "", R(9, 26, 20, 18), enabled: web.canGoBack)
         button("right", "", R(31, 26, 20, 18), enabled: web.canGoForward)
         button("reload", web.isLoading ? "Stop" : "Reload", R(54, 26, 58, 18))
@@ -62,7 +71,7 @@ final class BrowserView: Surface, WKNavigationDelegate, NSTextFieldDelegate {
         case "left": web.goBack()
         case "right": web.goForward()
         case "reload": if web.isLoading { web.stopLoading() } else { web.reload() }
-        case "home": open(Self.home)
+        case "home": open(start)
         case "page", "address": break
         default: super.clicked(id, event)
         }

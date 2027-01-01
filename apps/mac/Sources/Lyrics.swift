@@ -2,7 +2,7 @@ import AVFoundation
 import CryptoKit
 import Foundation
 
-// Timed lyrics from LRCLIB, matched to the singing and kept on disk.
+// Timed lyrics from LRCLIB and NetEase Cloud Music, matched to the singing and kept on disk.
 final class Lyrics {
     private struct Match: Decodable {
         var trackName: String?
@@ -104,6 +104,16 @@ final class Lyrics {
         let tags = app.catalog.tags(track), length = app.duration
         search = Task { @MainActor [weak self] in
             do {
+                // NetEase timed these lyrics to this very recording, so they need no matching.
+                if let song = track.netease, let text = try? await app.netease.lyrics(of: song), !LyricTiming.parse(text).isEmpty {
+                    guard let self, !Task.isCancelled else { return }
+                    self.search = nil
+                    var sheet = LyricSheet(versions: [text])
+                    sheet.checked = true
+                    sheet.save(to: self.file(for: track))
+                    self.hold(sheet)
+                    return
+                }
                 let versions = try await Self.find(tags[.artist], tags[.title], length: length)
                 guard let self, !Task.isCancelled else { return }
                 self.search = nil
@@ -139,7 +149,7 @@ final class Lyrics {
         nextCheck = Date().addingTimeInterval(0.5)
         if lines.isEmpty, patience < Date() { show(sheet) }
         guard listener == nil else { return }
-        if app.offline.file(for: track) == nil, let source = app.source?.audio, nextSave < Date() {
+        if app.offline.file(for: track) == nil, app.source?.canSave != false, let source = app.source?.audio, nextSave < Date() {
             nextSave = Date().addingTimeInterval(10)
             app.offline.save(track, from: source)
         }
@@ -182,7 +192,31 @@ final class Lyrics {
         return app.settingsURL.deletingLastPathComponent().appendingPathComponent("Lyrics/" + name + ".json")
     }
 
+    // NetEase knows many songs that LRCLIB doesn't, above all Chinese ones.
     private static func find(_ artist: String, _ title: String, length: Double) async throws -> [String] {
+        var versions: [String] = []
+        var problem: Error?
+        do { versions = try await searchLRCLIB(artist, title, length: length) } catch { problem = error }
+        if !versions.isEmpty { return versions }
+        if !artist.isEmpty, !title.isEmpty, let text = try? await searchNetEase(artist, title, length: length) { return [text] }
+        if let problem { throw problem }
+        return []
+    }
+    private static func searchNetEase(_ artist: String, _ title: String, length: Double) async throws -> String? {
+        let name = words(plain(title)), singer = words(artist)
+        let songs = try await app.netease.matches(plain(artist) + " " + plain(title)).filter {
+            let tags = app.catalog.tags($0)
+            let lead = tags[.artist].components(separatedBy: CharacterSet(charactersIn: ",&;")).first ?? ""
+            return words(plain(tags[.title])) == name && !lead.isEmpty && singer.contains(words(lead))
+                && abs(($0.duration ?? 0) - length) <= 3
+        }.sorted { abs($0.duration! - length) < abs($1.duration! - length) }
+        for case let song? in songs.prefix(3).map(\.netease) {
+            let text = try await app.netease.lyrics(of: song)
+            if !LyricTiming.parse(text).isEmpty { return text }
+        }
+        return nil
+    }
+    private static func searchLRCLIB(_ artist: String, _ title: String, length: Double) async throws -> [String] {
         let short = plain(title)
         let whole = words(artist + " " + title)
         var queries = [["artist_name": artist, "track_name": title]]

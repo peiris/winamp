@@ -64,6 +64,7 @@ final class Catalog {
         var browsing = true
         var details = true
         var appleMusic: Bool?
+        var netease: NetEaseAccount?
     }
     var store = Store() { didSet { changed = true } }
     private var changed = false
@@ -95,6 +96,7 @@ final class Catalog {
         watch()
         refreshPodcasts()
         if store.appleMusic == true { app.appleMusic.open() }
+        app.netease.restore()
     }
     func save() throws {
         guard changed else { return }
@@ -288,8 +290,11 @@ final class Catalog {
                 ["hq720", "hqdefault"].compactMap { URL(string: "https://i.ytimg.com/vi/\(id)/\($0).jpg") }
             } ?? [app.appleMusic.cover(track) ?? podcast(owning: track)?.image].compactMap { $0 }
         let url = track.url
+        let song = track.netease
         Task.detached { [weak self] in
             var data = try? Data(contentsOf: saved)
+            var remote = remote
+            if data == nil, let song, let cover = await app.netease.cover(of: song) { remote = [cover] }
             if data == nil, url.isFileURL {
                 data = (try? TagFile(url))?.art ?? Self.folderPicture(url)
             } else if data == nil {

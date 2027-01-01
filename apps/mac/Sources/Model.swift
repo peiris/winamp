@@ -38,6 +38,37 @@ struct YouTube: Equatable {
     }
 }
 
+// A song, playlist or album on NetEase Cloud Music. The site writes its own addresses after a #.
+struct NetEase: Equatable {
+    enum Kind: String { case song, playlist, album }
+    let kind: Kind
+    let id: Int
+    var url: URL { URL(string: "https://music.163.com/\(kind.rawValue)?id=\(id)")! }
+
+    static func owns(_ url: URL) -> Bool {
+        ["music.163.com", "y.music.163.com"].contains(url.host?.lowercased())
+    }
+    init(_ kind: Kind, _ id: Int) {
+        self.kind = kind
+        self.id = id
+    }
+    init?(_ url: URL) {
+        guard Self.owns(url), ["https", "http"].contains(url.scheme?.lowercased()) else { return nil }
+        let page = URLComponents(url: url, resolvingAgainstBaseURL: false)?.fragment.flatMap {
+            $0.hasPrefix("/") ? URLComponents(string: $0) : nil
+        }
+        guard let address = page ?? URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let path = address.path.split(separator: "/").map(String.init)
+        let kinds = ["song": Kind.song, "playlist": .playlist, "toplist": .playlist, "album": .album]
+        guard let place = path.firstIndex(where: { kinds[$0] != nil }), let kind = kinds[path[place]],
+            // A direct link to the sound ends in .mp3.
+            let text = address.queryItems?.first(where: { $0.name == "id" })?.value ?? path.dropFirst(place + 1).first,
+            let id = Int(text.prefix { $0.isASCII && $0.isNumber }), id > 0
+        else { return nil }
+        self.init(kind, id)
+    }
+}
+
 struct Track: Codable, Equatable {
     var url: URL
     var title: String
@@ -45,6 +76,7 @@ struct Track: Codable, Equatable {
     var album: String?
     var video: Bool?
     var youtube: YouTube? { YouTube(url) }
+    var netease: NetEase? { NetEase(url) }
     var location: String {
         guard url.isFileURL else { return url.absoluteString }
         return url.fragment.map { url.path + "#" + $0 } ?? url.path
@@ -55,6 +87,7 @@ struct Track: Codable, Equatable {
         self.title =
             title
             ?? (yt.map { "YouTube • " + ($0.video ?? $0.list ?? "") }
+                ?? NetEase(url).map { "NetEase • \($0.id)" }
                 ?? (url.isFileURL
                     ? url.deletingPathExtension().lastPathComponent : url.host ?? url.absoluteString))
     }
@@ -62,11 +95,13 @@ struct Track: Codable, Equatable {
         var text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         for domain in [
             "youtube.com/", "youtu.be/", "music.youtube.com/", "www.youtube.com/", "m.youtube.com/",
+            "music.163.com/", "y.music.163.com/",
         ] where text.lowercased().hasPrefix(domain) { text = "https://" + text }
         guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()),
             url.host != nil,
             !YouTube.owns(url) || YouTube(url) != nil
         else { return nil }
+        if NetEase.owns(url) { return NetEase(url).map { Track($0.url) } }
         return Track(url)
     }
 }

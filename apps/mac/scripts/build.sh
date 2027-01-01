@@ -19,7 +19,7 @@ rm -rf "$sparkle"/{Headers,PrivateHeaders,Modules} "$sparkle"/Versions/B/{Header
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp Info.plist "$app/Contents/"
-cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Assets/ColorThemes.json Assets/ytms-License.txt \
+cp Assets/Modern-License.txt Assets/Icon-Credits.txt Assets/Bookmarks.json Assets/ColorThemes.json Assets/ytms-License.txt Assets/cliamp-License.txt \
   Assets/Real-ESRGAN-License.txt Assets/SkinEnhancer.bin \
   SKINS.md "$res/"
 cp .build/sparkle/LICENSE "$res/Sparkle-License.txt"

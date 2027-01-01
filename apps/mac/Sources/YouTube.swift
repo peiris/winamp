@@ -25,6 +25,8 @@ actor YouTubeMusic {
         let sampleRate: Int?
         let loudness: Double?
         let isVideo: Bool
+        // A preview or a song that someone pays for stays online.
+        var canSave = true
     }
     private struct JSON {
         let value: Any?

@@ -50,7 +50,8 @@ extension App {
         catalog.scan()
         prefs.queue.resetShuffle()
         if replace {
-            playAt(0)
+            // A chart may begin with a song that needs a membership.
+            playAt(0, advancing: tracks.count > 1 && tracks[0].netease != nil ? (1, false) : nil)
         } else {
             flash("Enqueued \(tracks.count)")
             refresh()
@@ -71,7 +72,7 @@ extension App {
             prefs.recent.removeAll { $0.url == t.url }
             prefs.recent.insert(t, at: 0)
             prefs.recent = Array(prefs.recent.prefix(200))
-            if !usingHLS, let item = stream?.currentItem, item.duration.isNumeric {
+            if !usingHLS, source?.canSave != false, let item = stream?.currentItem, item.duration.isNumeric {
                 let fetched = (item.asset as? AVURLAsset)?.url
                 offline.save(t, from: fetched.flatMap { $0.isFileURL ? $0 : nil } ?? source?.audio ?? t.url)
             }
@@ -87,6 +88,7 @@ extension App {
         }
         status = .playing
         advancing = nil
+        passedOver = 0
     }
     func prepareTransport() {
         if status == .stopped && lib.isVisible { library.cueResults() }
@@ -155,6 +157,10 @@ extension App {
                 playAppleMusic(song, track, from: position ?? 0)
                 return
             }
+            if let item = track.netease {
+                playNetEase(item, from: position)
+                return
+            }
             if Shoutcast.owns(track.url) {
                 let ticket = generation
                 resolution = Task { @MainActor in
@@ -193,6 +199,61 @@ extension App {
         do {
             begin(try Deck(saved, pictures: !testing), track, from: position, crossfade: crossfade, handover: handover)
         } catch { failed(error.localizedDescription) }
+    }
+    private func playNetEase(_ item: NetEase, from position: Double?) {
+        let ticket = generation
+        resolution = Task { @MainActor in
+            do {
+                var song = item
+                if item.kind != .song {
+                    let items = try await netease.tracks(of: item)
+                    guard generation == ticket, !Task.isCancelled else { return }
+                    guard let first = items.first?.netease else {
+                        throw NetEaseService.Failure.unavailable("No playable songs in this NetEase playlist.")
+                    }
+                    let slot = prefs.queue.index
+                    prefs.queue.tracks.replaceSubrange(slot...slot, with: items)
+                    prefs.queue.resetShuffle()
+                    refresh()
+                    if items.count > 1, advancing == nil { advancing = (1, false) }
+                    song = first
+                } else if current?.title.hasPrefix("NetEase • ") == true,
+                    let named = try? await netease.tracks(of: item).first
+                {
+                    // A pasted link has only a number.
+                    guard generation == ticket, !Task.isCancelled else { return }
+                    metadata(named.title)
+                }
+                let result = try await netease.source(of: song)
+                guard generation == ticket, !Task.isCancelled, let track = current else { return }
+                source = YouTubeMusic.PlaybackSource(
+                    audio: result.url, hls: nil, title: track.title, duration: result.duration, kbps: result.kbps,
+                    sampleRate: result.sampleRate, loudness: nil, isVideo: false,
+                    canSave: !result.isPreview && !result.isPaid)
+                duration = result.duration
+                metadata(track.title)
+                startStream(result.url, start: min(position ?? 0, max(0, duration - 0.1)))
+                if result.isPreview { flash("Preview. The whole song needs a NetEase VIP membership", seconds: 4) }
+            } catch {
+                guard generation == ticket, !Task.isCancelled, !passOver(error) else { return }
+                unreachable(error)
+            }
+        }
+    }
+    // Charts mix in songs that need a membership. Moving through a list goes past them.
+    private func passOver(_ error: Error) -> Bool {
+        guard let failure = error as? NetEaseService.Failure, failure.concernsOneSong, let step = advancing,
+            prefs.queue.loop != 2, passedOver < min(prefs.queue.tracks.count, 100) - 1
+        else { return false }
+        passedOver += 1
+        if prefs.queue.advance(step.delta, automatic: step.automatic) {
+            playAt(prefs.queue.index, keepOrder: true, advancing: step)
+        } else {
+            stop()
+            passedOver = 0
+        }
+        flash("Skipped songs that NetEase can’t play for you", seconds: 4)
+        return true
     }
     private func playAppleMusic(_ song: AppleMusicSong, _ track: Track, from position: Double) {
         appleMusic.begin()
@@ -281,7 +342,11 @@ extension App {
         let known = prefs.recent.first {
             $0.youtube?.video != nil && $0.youtube?.video == track.youtube?.video
         }
-        metadata(track.title.hasPrefix("YouTube • ") ? known?.title ?? track.title : track.title)
+        if track.title.hasPrefix("NetEase • ") {
+            metadata((prefs.recent + prefs.library).first { $0.url == track.url && $0.title != track.title }?.title ?? track.title)
+        } else {
+            metadata(track.title.hasPrefix("YouTube • ") ? known?.title ?? track.title : track.title)
+        }
         if !waiting { playing() }
         if !crossfade, advancing?.automatic != true { fadeIn(prefs.fadeStart) }
     }
@@ -431,7 +496,7 @@ extension App {
         if status != .paused { status = .loading }
         usingHLS = hls
         elapsed = start
-        if !hls, source != nil {
+        if !hls, source != nil, current?.netease == nil {
             // A default mix can deliver only silence on fragmented AAC. Bind
             // the EQ and analyzer to the asset's actual audio track.
             preparing = Task { @MainActor in
@@ -534,6 +599,7 @@ extension App {
     }
     func failed(_ error: String) {
         stop()
+        passedOver = 0
         flash(error, seconds: 8)
         if testing {
             print("ERROR", error)
@@ -723,6 +789,15 @@ extension App {
                     let position = elapsed
                     detachStream()
                     openRemote([track.url], for: track, from: position)
+                } else if current?.netease != nil, -renewedAt.timeIntervalSinceNow > 60 {
+                    // The address of the sound lasts for 20 minutes, which a long pause can outlive.
+                    renewedAt = Date()
+                    if status == .paused {
+                        detachStream()
+                        restored = true
+                    } else {
+                        playAt(prefs.queue.index, keepOrder: true, from: elapsed, advancing: advancing)
+                    }
                 } else {
                     unreachable(p.currentItem?.error)
                 }
