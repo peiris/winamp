@@ -175,7 +175,7 @@ scripts/site.sh
 
 `scripts/site.sh` checks the signature, version, build number and architectures of the app in the disk image and copies it to `apps/web/public`. It also writes `appcast.xml` there, the feed that installed copies read once an hour and on **Check for Updates…**. A new build downloads in the background and installs when the app quits, unless the person turned that off in the update window. Build 21 is ad hoc signed, has no Apple notarization and can’t update itself. Copies built since then can.
 
-When releasing a new build by hand, raise `CFBundleVersion` in `Info.plist` first, because an update is only offered when that number is higher than the installed one. When `CFBundleShortVersionString` changes too, so does the name of the disk image, so update the download details in `README.md`, `apps/web/lib/site.ts` and `apps/web/next.config.ts`. The disk image, feed and app stay out of Git.
+`scripts/site.sh` copies the disk image twice, as `winamp-<version>.dmg`, which the update feed and the Homebrew cask point to, and as `winamp.dmg`, which the site and `README.md` link to and which always holds the newest release. The disk image, feed and app stay out of Git.
 
 Then deploy the site from `apps/web`:
 
@@ -185,9 +185,24 @@ pnpm run deploy
 
 It builds the site, uploads new and changed assets to the Cloudflare R2 bucket `winamp`, which is public at `assets.winampformac.com`, and deploys the pages to the Vercel project `peiris/winamp`. The assets are the skins, pictures, fonts, disk image, update feed and everything in the web player except its code. It needs the Cloudflare CLI, `cf`, signed in with `cf auth login`, and Vercel signed in with `npx vercel login`. The old addresses of the assets on `winampformac.com` lead to the new ones. DNS for the domain is on Cloudflare too.
 
-### Automatic releases
+### Versions and releases
 
-Pushing a commit to `main` that changes anything in `apps/mac` starts [the release workflow](../../.github/workflows/release.yml). It numbers the build one above the build in the live update feed, or keeps `CFBundleVersion` from `Info.plist` when that is already higher, without committing the number back. It first runs `scripts/test-model.sh` and `scripts/check.sh` and stops without releasing when either fails. Then it builds, notarizes and checks the disk image on a GitHub Mac and uploads it and the update feed to the R2 bucket, without deploying the site. Then it makes a GitHub release tagged with the version and build such as `v1.0.29` and updates the cask in the [Homebrew tap](https://github.com/peiris/homebrew-winamp-tap).
+Versions follow [Semantic Versioning](https://semver.org/): the first number rises for a change that breaks what people rely on, the second for new features and the third for fixes alone. `CFBundleShortVersionString` in `Info.plist` holds that version. `CFBundleVersion` is the build, a whole number that rises by one with every release, because [Sparkle compares it](https://sparkle-project.org/documentation/publishing/) to decide whether an installed copy is out of date.
+
+To release, write what changed under `## [Unreleased]` in [`CHANGELOG.md`](../../CHANGELOG.md) as you go. Then, in one commit:
+
+1. Set the new version and the next build in `Info.plist`.
+2. Set the same version in `apps/web/lib/site.ts`.
+3. Rename `## [Unreleased]` in `CHANGELOG.md` to the version and date, such as `## [1.1.0] - 2027-01-05`, and add an empty `## [Unreleased]` above it.
+
+Push the commit, then tag it and push the tag:
+
+```sh
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+The tag starts [the release workflow](../../.github/workflows/release.yml). Pushing to `main` alone releases nothing. The workflow stops when the tag, `Info.plist`, `site.ts` and `CHANGELOG.md` disagree about the version, or when the build is not above the one in the live update feed. It then runs `scripts/test-model.sh` and `scripts/check.sh` and stops without releasing when either fails. Then it builds, notarizes and checks the disk image on a GitHub Mac and uploads it and the update feed to the R2 bucket, without deploying the site. Then it makes a GitHub release for the tag with that version's section of the changelog as its notes, and updates the cask in the [Homebrew tap](https://github.com/peiris/homebrew-winamp-tap). Deploy the site afterwards so it shows the new version.
 
 The workflow reads these repository secrets:
 

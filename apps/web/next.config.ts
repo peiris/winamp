@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import type { NextConfig } from 'next'
 
-const image = '/winamp-1.0.dmg'
+const image = '/winamp.dmg'
 const assets = 'https://assets.winampformac.com'
 const visual0Port = process.env.VISUAL0_PORT ?? 4577
 const visual0 = `http://localhost:${visual0Port} http://127.0.0.1:${visual0Port}`
@@ -59,7 +59,7 @@ const config: NextConfig = {
   turbopack: { rules: { '*.css': { loaders: ['@tailwindcss/turbopack'] } } },
   redirects: async () => {
     if (process.env.NODE_ENV === 'development') return []
-    const old = ['/WinAmp-mac-1.0.zip', '/winamp-mac-1.0.zip', '/winamp-mac-1.0.dmg', image]
+    const old = ['/WinAmp-mac-1.0.zip', '/winamp-mac-1.0.zip', '/winamp-mac-1.0.dmg', '/winamp-1.0.dmg', image]
     return [
       ...old.map(source => ({ source, destination: assets + image, permanent: false })),
       ...['/assets/:path+', '/skins/:path+', '/appcast.xml'].map(source => ({

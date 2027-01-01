@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://winampformac.com/winamp-1.0.dmg"><img src="apps/mac/Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
+  <a href="https://assets.winampformac.com/winamp.dmg"><img src="apps/mac/Docs/download.svg" width="208" height="50" alt="Download for Free"></a><br>
   Free, for any Mac with macOS 14 or later
 </p>
 
@@ -74,7 +74,7 @@
 
 ## How to install
 
-Download [Winamp for Mac 1.0](https://winampformac.com/winamp-1.0.dmg) (15.1 MB) and open it. Drag Winamp into **Applications**, then open it from there.
+Download [Winamp for Mac](https://assets.winampformac.com/winamp.dmg) (15.1 MB) and open it. Drag Winamp into **Applications**, then open it from there.
 
 If you use [Homebrew](https://brew.sh/), you can paste this into Terminal instead:
 
