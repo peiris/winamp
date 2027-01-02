@@ -431,7 +431,7 @@ draw("menuRow", (g, s) => {
 
 - **Files:** `open`, `folder`, `url`, `load`, `save`, `saveWeb`, `addFiles`, `addFolder`, `addURL`, `close`, `quit`, `hide`
 - **Playing:** `play`, `pause`, `stop`, `next`, `previous`, `back`, `forward`, `shuffle`, `all`, `one`, `mute`, `after`, `manual`, `jump`, `jumpTime`, `bookmarkCurrent`, `bookmarks`, `evenVolume`
-- **Windows:** `playlist`, `library`, `video`, `config`, `shade`, `top`, `time`, `ticker`, `hotkeys`, `arrange`, `notifications`, `fullscreen`, `milkdrop`, `nextScene`, `skinScene`, `classic`, `vis0` to `vis2`, `analyzerColors`, `thinBands`, `peaks`, `barFall`, `peakFall`, `scopeStyle`, `scene`, `scale0` to `scale3`
+- **Windows:** `playlist`, `library`, `video`, `config`, `shade`, `top`, `time`, `ticker`, `hotkeys`, `arrange`, `notifications`, `notch`, `fullscreen`, `milkdrop`, `nextScene`, `skinScene`, `classic`, `vis0` to `vis2`, `analyzerColors`, `thinBands`, `peaks`, `barFall`, `peakFall`, `scopeStyle`, `scene`, `scale0` to `scale3`
 - **Songs:** `enqueue`, `info`, `details`, `bookmark`, `edit`, `delete`, `crop`, `clear`, `selectAll`, `invert`, `none`, `reverse`, `random`, `sortTitle`, `sortFile`, `sortPath`, `copyURL`, `reveal`, `stars`, `addTo`
 - **Library:** `newPlaylist`, `newSmart`, `newPodcast`, `watchFolder`, `rescan`, `updatePodcasts`, `browsing`, `column`, `navPlay`, `navEnqueue`, `navRename`, `navDelete`
 - **Rest:** `skin`, `importSkin`, `pickPart`, `skinSounds`, `skinsFolder`, `preset`, `saveEQ`, `loadEQF`, `saveEQF`, `search`, `searchAppleMusic`, `help`, `guide`, `about`

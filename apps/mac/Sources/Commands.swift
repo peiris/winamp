@@ -20,7 +20,7 @@ extension App: NSMenuDelegate {
             "eq": "Equalizer • Local files and compatible streams",
             "cross": "Crossfade local tracks", "autoEQ": "Remember EQ for this file",
             "fadeUp": "Increase fade time", "fadeDown": "Decrease fade time", "system": "Main menu",
-            "about": "About Winamp", "playPause": "Play or pause, hold to stop",
+            "about": "About Winamp", "showPlayer": "Show Winamp", "playPause": "Play or pause, hold to stop",
             "top": "Always on top", "ticker": "Scroll title", "hotkeys": "Global hotkeys",
             "themeSwitch": "Apply selected theme", "themePrevious": "Previous theme",
             "themeNext": "Next theme",
@@ -275,6 +275,7 @@ extension App: NSMenuDelegate {
             item("Time Remaining", "time", on: prefs.remaining)
             item("Even Volume", "evenVolume", on: prefs.evenVolume == true)
             item("Song Notifications", "notifications", on: prefs.quietSongs != true)
+            item("Notch Player", "notch", on: prefs.notch == true)
             sub("Audio Output")
             sub("Fading")
             sub("Plug-ins")
@@ -511,6 +512,9 @@ extension App: NSMenuDelegate {
             prefs.trimSilence = prefs.trimSilence != true
             Deck.trimsSilence = prefs.trimSilence == true
         case "notifications": prefs.quietSongs = prefs.quietSongs != true
+        case "notch":
+            prefs.notch = prefs.notch != true
+            flash("Notch player " + (prefs.notch == true ? "on" : "off"))
         case "browsing":
             catalog.store.browsing.toggle()
             library.chosen = [nil, nil]

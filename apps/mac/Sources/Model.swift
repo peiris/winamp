@@ -164,6 +164,7 @@ struct Settings: Codable {
     var trimSilence: Bool?
     var manualAdvance: Bool?
     var quietSongs: Bool?
+    var notch: Bool?
     var milkdrop: Bool?
     var closedVideo: Bool?
     var lyrics: Bool?

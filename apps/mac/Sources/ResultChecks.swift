@@ -57,6 +57,7 @@
             mediaKeys.handle(.play)
             precondition(status == .playing && generation == ticket)
             checkNowPlaying()
+            checkNotch(order)
             action("shuffle")
             mediaKeys.handle(.next)
             precondition(current?.url != order[1])
@@ -153,6 +154,64 @@
             onAir = "Station news"
             expect("Station news", nil, track.title)
             print("Now Playing title, artist, album and cover passed")
+        }
+
+        // Starts and ends with the second of three songs playing.
+        private func checkNotch(_ order: [URL]) {
+            let screen = R(-200, 100, 1512, 982)
+            let notched = NotchPlayer.Place(screen: screen, notch: R(463, 1050, 185, 32), menuBar: 32)
+            let plain = NotchPlayer.Place(screen: screen, notch: nil, menuBar: 0)
+            precondition(plain.height == 24 && !plain.hasNotch)
+            for place in [notched, plain] {
+                let (closed, open) = (place.frame(place.closed), place.frame(place.open))
+                precondition(closed.maxY == screen.maxY && open.maxY == screen.maxY && open.contains(closed.insetBy(dx: 1, dy: 1)))
+            }
+            let around = notched.frame(notched.closed)
+            precondition(around.minX < 463 - 32 && around.maxX > 648 + 32 && around.height == 32)
+
+            notch.update()
+            precondition(!notch.isVisible, "The notch player is off until someone turns it on")
+            action("notch")
+            defer {
+                notch.hide()
+                prefs.notch = nil
+            }
+            let card = notch.card
+            for place in [notched, plain] {
+                notch.show(at: place)
+                precondition(notch.isVisible && !notch.isOpen && card.window?.canHide == false)
+                card.displayIfNeeded()
+                precondition(card.hits.map(\.0) == ["showPlayer"] && card.size == place.closed)
+                notch.open(true, animated: false)
+                precondition(card.size == place.open)
+                let middle = card.w / 2, row = place.height + 113
+                click(card, middle, row, "playPause")
+                precondition(status == .paused)
+                notch.update()
+                card.displayIfNeeded()
+                notch.update()
+                precondition(card.layer?.needsDisplay() == false)
+                seek(duration / 4)
+                notch.update()
+                precondition(card.layer?.needsDisplay() == true, "A paused song shows where it was moved to")
+                click(card, middle, row, "playPause")
+                precondition(status == .playing)
+                click(card, middle + 54, row, "next")
+                precondition(current?.url == order[2])
+                click(card, middle - 54, row, "previous")
+                precondition(current?.url == order[1])
+                card.needsDisplay = true
+                click(card, middle, place.height + 80, "seek")
+                precondition(abs(elapsed - duration / 2) < 0.1 && player.slider == nil)
+                notch.open(false, animated: false)
+                precondition(card.size == place.closed)
+                notch.hide()
+            }
+            action("stop")
+            notch.update()
+            precondition(!notch.isVisible)
+            playAt(prefs.queue.index)
+            print("Notch player placement, opening, transport and seeking passed")
         }
     }
 #endif

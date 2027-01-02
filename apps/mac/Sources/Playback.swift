@@ -744,13 +744,14 @@ extension App {
         visuals.tick()
         mediaKeys.update()
         lyrics.update()
+        notch.update()
         let title = messageUntil > Date() ? message : nowPlaying ?? ""
         let scrolling = prefs.scrollTitle && player.tickerOverflows
         if status == .stopped && lastIdleTitle == title && !scrolling {
             return
         }
         let moving = status == .playing && (prefs.visual != 2 || deck != nil)
-        if prefs.visual != 2 || visualsRunning {
+        if prefs.visual != 2 || visualsRunning || notch.isVisible {
             let active =
                 status == .playing && !appleMusic.isStreaming
                 && (stream == nil || stream?.timeControlStatus == .playing)

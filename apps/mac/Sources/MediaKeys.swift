@@ -142,7 +142,7 @@ final class MediaKeys {
         let advancing: Bool
     }
     // A station's own name goes where the album would, below the song it announces.
-    private func labels(_ track: Track) -> (title: String, artist: String, album: String) {
+    func labels(_ track: Track) -> (title: String, artist: String, album: String) {
         if app.onAir != nil {
             let (artist, title) = app.artistAndTitle
             return (title, artist, track.title)
