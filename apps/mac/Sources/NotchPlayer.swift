@@ -226,6 +226,8 @@ final class NotchPlayer: NSObject {
         panel.hasShadow = false
         panel.level = .statusBar
         panel.hidesOnDeactivate = false
+        // Hiding Winamp puts its windows away, which is when these controls are needed most.
+        panel.canHide = false
         panel.acceptsMouseMovedEvents = true
         // Not over the full-screen windows of other apps, where it would cover a film.
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
@@ -253,7 +255,11 @@ final class NotchPlayer: NSObject {
         }
         follow(NSEvent.mouseLocation)
         let names = card.names
-        let state = [names.title, names.artist, names.album, "\(app.status)", app.lyrics.line(), SkinTheme.current.id.uuidString]
+        // While a song plays, the time is drawn on a schedule of its own.
+        let time = app.status == .playing ? "" : "\(app.elapsed) \(app.duration)"
+        let state = [
+            names.title, names.artist, names.album, "\(app.status)", time, app.lyrics.line(), SkinTheme.current.id.uuidString,
+        ]
         let isDue = app.status == .playing && -drawn.timeIntervalSinceNow > 0.045
         if state != shown || isDue {
             shown = state

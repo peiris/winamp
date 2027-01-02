@@ -179,7 +179,7 @@
             let card = notch.card
             for place in [notched, plain] {
                 notch.show(at: place)
-                precondition(notch.isVisible && !notch.isOpen)
+                precondition(notch.isVisible && !notch.isOpen && card.window?.canHide == false)
                 card.displayIfNeeded()
                 precondition(card.hits.map(\.0) == ["showPlayer"] && card.size == place.closed)
                 notch.open(true, animated: false)
@@ -187,6 +187,13 @@
                 let middle = card.w / 2, row = place.height + 113
                 click(card, middle, row, "playPause")
                 precondition(status == .paused)
+                notch.update()
+                card.displayIfNeeded()
+                notch.update()
+                precondition(card.layer?.needsDisplay() == false)
+                seek(duration / 4)
+                notch.update()
+                precondition(card.layer?.needsDisplay() == true, "A paused song shows where it was moved to")
                 click(card, middle, row, "playPause")
                 precondition(status == .playing)
                 click(card, middle + 54, row, "next")
